@@ -1247,7 +1247,10 @@ export const AnimalIdCard: React.FC<{
    *  never an empty "kg" or a dash. Surfaces that don't need them simply omit the props. */
   age?: string
   weight?: string
-}> = ({ identifiers, enclosure, site, tag, groupCount, photo, photoPos, size = 94, titleExtra, name, age, weight }) => {
+  /** Extra FIRST row above the identifiers (user call 2026-09-11 — e.g. the "Probable (3)"
+   *  parentage marker on Live Birth fetal rows): the text stack grows to 4 rows. */
+  topLine?: React.ReactNode
+}> = ({ identifiers, enclosure, site, tag, groupCount, photo, photoPos, size = 94, titleExtra, name, age, weight, topLine }) => {
   const theme = useTheme() as any
   const c = cc(theme)
   const ids = identifiers.slice(0, 2)
@@ -1331,6 +1334,7 @@ export const AnimalIdCard: React.FC<{
 
       {/* identifier stack — primary bold navy, everything else the quiet dark green */}
       <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
+        {topLine}
         {ids.map((id, i) => (
           <Box key={id.label} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
             <Typography

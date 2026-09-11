@@ -313,11 +313,12 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
 
   /* site rides the card ONLY when the visible list spans >1 site (hard rule) */
   const babiesMultiSite = useMemo(() => !siteFilter && new Set(visibleBabies.map(b => b.site).filter(Boolean)).size > 1, [visibleBabies, siteFilter])
+  const fetalMultiSite = useMemo(() => !siteFilter && new Set(visibleFetal.map(f => f.site).filter(Boolean)).size > 1, [visibleFetal, siteFilter])
   const mothersMultiSite = useMemo(() => !siteFilter && new Set(motherRows.map(m => m.site).filter(Boolean)).size > 1, [motherRows, siteFilter])
 
   /* ── cells ── */
 
-  const animalCardCell = (aid: string, opts: { name?: string; site?: string; enclosure?: string; sex?: string; multiSite: boolean; identifier?: string; idType?: string }) => {
+  const animalCardCell = (aid: string, opts: { name?: string; site?: string; enclosure?: string; sex?: string; multiSite: boolean; identifier?: string; idType?: string; topLine?: React.ReactNode }) => {
     const syn = synthAnimalIdentity(aid)
     const hasRealId = !!opts.identifier && opts.identifier !== aid
     const t = (opts.idType || '').toLowerCase()
@@ -339,7 +340,48 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
         size={75}
         photo={syn.hasPhoto ? heroPhoto?.src : undefined}
         photoPos={heroPhoto?.bgPos}
+        topLine={opts.topLine}
       />
+    )
+  }
+
+  /** Fetal-row Mother cell (user call 2026-09-11): the mother as THE animal card. A
+   *  probable mother shows the first candidate's card wearing a `Probable (N)` marker as
+   *  the stack's FIRST row (4 text rows); tap opens the candidate sheet. Unknown stays text. */
+  const motherCardCell = (ref: ParentRef) => {
+    if (ref.kind === 'unknown' || !ref.ids.length) {
+      return <Typography sx={{ fontSize: '1rem', color: c.neutralSecondary }}>Unknown</Typography>
+    }
+    const aid = ref.ids[0]
+    const rec = byId[aid]
+    const probable = ref.kind === 'probable'
+    const card = animalCardCell(aid, {
+      name: rec?.name,
+      site: rec?.site,
+      enclosure: rec?.enclosure,
+      sex: 'female',
+      multiSite: fetalMultiSite,
+      identifier: rec?.ring || rec?.chip || undefined,
+      idType: rec?.idType,
+      topLine: probable ? (
+        <Typography sx={{ fontSize: 14, fontWeight: 700, color: skin.ACCENT_INK, textDecoration: 'underline', textUnderlineOffset: 3, whiteSpace: 'nowrap' }}>
+          Probable ({ref.ids.length})
+        </Typography>
+      ) : undefined
+    })
+
+    if (!probable) return card
+
+    return (
+      <Box
+        onClick={e => {
+          e.stopPropagation()
+          setSheet({ kind: 'parents', which: 'mother', ids: ref.ids })
+        }}
+        sx={{ cursor: 'pointer', minWidth: 0, width: '100%' }}
+      >
+        {card}
+      </Box>
     )
   }
 
@@ -478,12 +520,12 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
       )
     },
     {
-      minWidth: 150,
-      flex: 1,
+      minWidth: 360,
+      flex: 1.4,
       sortable: false,
       field: 'motherCol',
       headerName: 'Mother',
-      renderCell: (p: GridRenderCellParams) => parentCell((p.row as FetusRec).mother, 'mother')
+      renderCell: (p: GridRenderCellParams) => motherCardCell((p.row as FetusRec).mother)
     },
     {
       minWidth: 180,
@@ -865,6 +907,7 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
                 columns={fetalCols}
                 rows={fetalTable.rows}
                 total={fetalTable.total}
+                rowHeight={128}
                 paginationModel={fetalTable.paginationModel}
                 setPaginationModel={fetalTable.setPaginationModel}
                 sortModel={fetalTable.sortModel}
