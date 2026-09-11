@@ -141,7 +141,8 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
 
   /* ── page scope: range (governs everything) + site ── */
   const [periodMode, setPeriodMode] = useState<'quick' | 'range'>('quick')
-  const [preset, setPreset] = useState<'last_1y' | 'last_2y' | 'last_3y'>('last_1y')
+  // 3Y default (user call 2026-09-11) — births are sparse; one year opens too empty
+  const [preset, setPreset] = useState<'last_1y' | 'last_2y' | 'last_3y'>('last_3y')
   const [yearFrom, setYearFrom] = useState<number | null>(null)
   const [yearTo, setYearTo] = useState<number | null>(null)
   const [siteFilter, setSiteFilter] = useState<string | null>(null)
