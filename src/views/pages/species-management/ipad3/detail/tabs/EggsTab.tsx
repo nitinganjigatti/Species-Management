@@ -601,7 +601,7 @@ const EggSheet: React.FC<{ egg: EggDetail | null; onClose: () => void }> = ({ eg
                   <Typography sx={{ fontSize: 15, color: skin.HERO_MUTE, mt: 1, fontVariantNumeric: 'tabular-nums' }}>
                     <Box component='span' sx={{ color: skin.HERO_SOFT, fontWeight: 600 }}>UEID :</Box> {egg.ueid}
                   </Typography>
-                  <Typography sx={{ fontSize: '13.5px', color: skin.HERO_MUTE, mt: 2 }}>Updated {fmtD(last?.date || egg.collectedDate)}</Typography>
+                  <Typography sx={{ fontSize: '13.5px', color: skin.HERO_MUTE, mt: 2 }}>Last updated {fmtD(last?.date || egg.collectedDate)}</Typography>
                 </Box>
                 <Box sx={{ ml: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2.5, flexShrink: 0 }}>
                   <Box
