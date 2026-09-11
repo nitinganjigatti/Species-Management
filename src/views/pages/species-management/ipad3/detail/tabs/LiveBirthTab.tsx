@@ -630,33 +630,19 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
       sortable: false,
       field: 'animal',
       headerName: 'Mother',
-      renderCell: (p: GridRenderCellParams) => {
-        const probable = p.row.kind === 'probable'
-        const card = animalCardCell(p.row.antzId, {
+      renderCell: (p: GridRenderCellParams) =>
+        // NO probable marker on aggregated mother rows (user call 2026-09-11): probability
+        // is per BIRTH EVENT — a row spanning 8 litters can't carry one marker. The truth
+        // lives one tap in: the row's births sheet titles "Probable (N)" (clickable).
+        animalCardCell(p.row.antzId, {
           name: p.row.name,
           site: p.row.site,
           enclosure: p.row.enclosure,
           sex: 'female',
           multiSite: mothersMultiSite,
           identifier: p.row.identifier,
-          idType: p.row.idType,
-          probable: probable ? p.row.candidateIds.length : undefined
+          idType: p.row.idType
         })
-        if (!probable) return card
-
-        // marked card taps to the candidate sheet; the rest of the row still opens her births
-        return (
-          <Box
-            onClick={e => {
-              e.stopPropagation()
-              setSheet({ kind: 'parents', which: 'mother', ids: p.row.candidateIds })
-            }}
-            sx={{ cursor: 'pointer', minWidth: 0, width: '100%' }}
-          >
-            {card}
-          </Box>
-        )
-      }
     },
     ...motherPrefs.filter(p => p.on).map(p => motherColDefs[p.key]).filter(Boolean)
   ]
