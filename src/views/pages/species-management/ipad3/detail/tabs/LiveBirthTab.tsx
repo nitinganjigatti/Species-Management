@@ -121,6 +121,7 @@ type SheetSpec =
   | { kind: 'litter'; litterId: string }
   | { kind: 'parents'; which: 'mother' | 'father'; ids: string[] }
   | { kind: 'mother'; motherId: string }
+  | { kind: 'mothergroup'; ids: string[] }
   | { kind: 'month'; y: number; m: number }
 
 /** Births-view lifecycle tabs — babies split by fate; fetus records ride as their own tabs. */
@@ -267,16 +268,41 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
     [scopedFetal, activeBirthTab, query]
   )
 
-  /* mothers rollup — windowed: recomputed from the scoped babies (known mothers only) */
+  /* mothers rollup — windowed, recomputed from the scoped babies. KNOWN mothers get their
+     own row; PROBABLE candidate-sets get a row too (user call 2026-09-11) — the first
+     candidate's card wearing the global Probable (N) marker; unknowns can't be shown. */
   const motherRows = useMemo(() => {
-    const map = new Map<string, { antzId: string; litterIds: Set<string>; loose: number; born: number; alive: number; lost: number; lastBirth: string }>()
+    interface Agg {
+      key: string
+      kind: 'known' | 'probable'
+      antzId: string
+      candidateIds: string[]
+      litterIds: Set<string>
+      loose: number
+      born: number
+      alive: number
+      lost: number
+      lastBirth: string
+    }
+    const map = new Map<string, Agg>()
     scopedBabies.forEach(b => {
-      if (b.mother.kind !== 'known') return
-      const mid = b.mother.ids[0]
-      let row = map.get(mid)
+      if (b.mother.kind === 'unknown') return
+      const key = b.mother.kind === 'known' ? b.mother.ids[0] : `pg:${b.mother.ids.join('|')}`
+      let row = map.get(key)
       if (!row) {
-        row = { antzId: mid, litterIds: new Set(), loose: 0, born: 0, alive: 0, lost: 0, lastBirth: b.birthDate }
-        map.set(mid, row)
+        row = {
+          key,
+          kind: b.mother.kind,
+          antzId: b.mother.ids[0],
+          candidateIds: b.mother.ids,
+          litterIds: new Set(),
+          loose: 0,
+          born: 0,
+          alive: 0,
+          lost: 0,
+          lastBirth: b.birthDate
+        }
+        map.set(key, row)
       }
       row.born += 1
       if (b.alive) row.alive += 1
@@ -291,8 +317,10 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
         const rec = byId[r.antzId]
 
         return {
-          id: r.antzId,
+          id: r.key,
+          kind: r.kind,
           antzId: r.antzId,
+          candidateIds: r.candidateIds,
           name: rec?.name,
           site: rec?.site,
           enclosure: rec?.enclosure,
@@ -335,7 +363,7 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
     ]
   }
 
-  const animalCardCell = (aid: string, opts: { name?: string; site?: string; enclosure?: string; sex?: string; multiSite: boolean; identifier?: string; idType?: string; topLine?: React.ReactNode }) => (
+  const animalCardCell = (aid: string, opts: { name?: string; site?: string; enclosure?: string; sex?: string; multiSite: boolean; identifier?: string; idType?: string; probable?: number }) => (
     <AnimalIdCard
       identifiers={realIdentifiers(aid, opts.identifier, opts.idType)}
       enclosure={opts.multiSite ? undefined : opts.enclosure}
@@ -345,7 +373,8 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
       size={75}
       photo={synthAnimalIdentity(aid).hasPhoto ? heroPhoto?.src : undefined}
       photoPos={heroPhoto?.bgPos}
-      topLine={opts.topLine}
+      // the GLOBAL probable condition (kit AnimalIdCard, user call 2026-09-11)
+      probable={opts.probable}
     />
   )
 
@@ -367,11 +396,7 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
       multiSite: fetalMultiSite,
       identifier: rec?.ring || rec?.chip || undefined,
       idType: rec?.idType,
-      topLine: probable ? (
-        <Typography sx={{ fontSize: 14, fontWeight: 700, color: skin.ACCENT_INK, textDecoration: 'underline', textUnderlineOffset: 3, whiteSpace: 'nowrap' }}>
-          Probable ({ref.ids.length})
-        </Typography>
-      ) : undefined
+      probable: probable ? ref.ids.length : undefined
     })
 
     if (!probable) return card
@@ -605,16 +630,33 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
       sortable: false,
       field: 'animal',
       headerName: 'Mother',
-      renderCell: (p: GridRenderCellParams) =>
-        animalCardCell(p.row.antzId, {
+      renderCell: (p: GridRenderCellParams) => {
+        const probable = p.row.kind === 'probable'
+        const card = animalCardCell(p.row.antzId, {
           name: p.row.name,
           site: p.row.site,
           enclosure: p.row.enclosure,
           sex: 'female',
           multiSite: mothersMultiSite,
           identifier: p.row.identifier,
-          idType: p.row.idType
+          idType: p.row.idType,
+          probable: probable ? p.row.candidateIds.length : undefined
         })
+        if (!probable) return card
+
+        // marked card taps to the candidate sheet; the rest of the row still opens her births
+        return (
+          <Box
+            onClick={e => {
+              e.stopPropagation()
+              setSheet({ kind: 'parents', which: 'mother', ids: p.row.candidateIds })
+            }}
+            sx={{ cursor: 'pointer', minWidth: 0, width: '100%' }}
+          >
+            {card}
+          </Box>
+        )
+      }
     },
     ...motherPrefs.filter(p => p.on).map(p => motherColDefs[p.key]).filter(Boolean)
   ]
@@ -729,6 +771,22 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
             { label: 'Litters', value: row?.litters ?? 0 },
             { label: 'Born', value: list.length },
             { label: 'Alive', value: list.filter(b => b.alive).length }
+          ],
+          rows: [...list].sort((a, b) => b.birthDate.localeCompare(a.birthDate)).map(b => babyRow(b, ms))
+        }
+      }
+      case 'mothergroup': {
+        const sig = sheet.ids.join('|')
+        const list = scopedBabies.filter(b => b.mother.kind === 'probable' && b.mother.ids.join('|') === sig)
+        const ms = multiSite(list.map(b => b.site))
+
+        return {
+          title: `Probable (${sheet.ids.length}) — Births`,
+          icon: 'mdi:gender-female',
+          stats: [
+            { label: 'Born', value: list.length },
+            { label: 'Alive', value: list.filter(b => b.alive).length },
+            { label: 'Candidates', value: sheet.ids.length }
           ],
           rows: [...list].sort((a, b) => b.birthDate.localeCompare(a.birthDate)).map(b => babyRow(b, ms))
         }
@@ -942,10 +1000,12 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
             setPaginationModel={motherTable.setPaginationModel}
             sortModel={motherTable.sortModel}
             handleSortModel={motherTable.handleSortModel}
-            onRowClick={(p: any) => setSheet({ kind: 'mother', motherId: p.row.antzId })}
+            onRowClick={(p: any) =>
+              setSheet(p.row.kind === 'probable' ? { kind: 'mothergroup', ids: p.row.candidateIds } : { kind: 'mother', motherId: p.row.antzId })
+            }
           />
         ) : (
-          <EmptyState message='No known mothers in this window.' />
+          <EmptyState message='No mothers in this window.' />
         )}
       </SectionCard>
 

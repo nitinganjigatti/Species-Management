@@ -1247,10 +1247,14 @@ export const AnimalIdCard: React.FC<{
    *  never an empty "kg" or a dash. Surfaces that don't need them simply omit the props. */
   age?: string
   weight?: string
-  /** Extra FIRST row above the identifiers (user call 2026-09-11 — e.g. the "Probable (3)"
-   *  parentage marker on Live Birth fetal rows): the text stack grows to 4 rows. */
+  /** Extra FIRST row above the identifiers: the text stack grows to 4 rows. */
   topLine?: React.ReactNode
-}> = ({ identifiers, enclosure, site, tag, groupCount, photo, photoPos, size = 94, titleExtra, name, age, weight, topLine }) => {
+  /** Parentage-status CONDITION of the global card (user call 2026-09-11): the animal is
+   *  only a probable match among N candidates — renders the standard accent underlined
+   *  "Probable (N)" as the stack's first row (4-row card, photo top-aligned). THE grammar;
+   *  never hand-roll the marker on a surface. */
+  probable?: number
+}> = ({ identifiers, enclosure, site, tag, groupCount, photo, photoPos, size = 94, titleExtra, name, age, weight, topLine, probable }) => {
   const theme = useTheme() as any
   const c = cc(theme)
   const ids = identifiers.slice(0, 2)
@@ -1263,10 +1267,19 @@ export const AnimalIdCard: React.FC<{
     .replace(/\s*kgs?\.?$/i, '')
     .trim()
 
+  const firstRow =
+    topLine ??
+    (probable && probable > 0 ? (
+      <Typography sx={{ fontSize: 14, fontWeight: 700, color: skin.ACCENT_INK, textDecoration: 'underline', textUnderlineOffset: 3, whiteSpace: 'nowrap' }}>
+        Probable ({probable})
+      </Typography>
+    ) : undefined)
+
   return (
     // width 100% so the age/weight stat block can right-align inside table cells.
-    // A topLine makes the stack 4 rows — the photo then TOP-aligns (user call 2026-09-11).
-    <Box sx={{ display: 'flex', alignItems: topLine ? 'flex-start' : 'center', gap: 3, minWidth: 0, width: '100%' }}>
+    // A first row (topLine/probable) makes the stack 4 rows — the photo then TOP-aligns
+    // (user call 2026-09-11).
+    <Box sx={{ display: 'flex', alignItems: firstRow ? 'flex-start' : 'center', gap: 3, minWidth: 0, width: '100%' }}>
       {/* identity block — photo or the mint placeholder with the logomark watermark */}
       <Box
         sx={{
@@ -1335,7 +1348,7 @@ export const AnimalIdCard: React.FC<{
 
       {/* identifier stack — primary bold navy, everything else the quiet dark green */}
       <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
-        {topLine}
+        {firstRow}
         {ids.map((id, i) => (
           <Box key={id.label} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
             <Typography
