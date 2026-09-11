@@ -47,6 +47,7 @@ interface SpeciesDetailViewProps {
   onTabChange: (tab: SpeciesDetailTab) => void
   onBack: () => void
   showEggs?: boolean
+  showLiveBirth?: boolean
   alerts?: DetailAlerts | null
   onAlertClick?: (key: string) => void
   children: React.ReactNode
@@ -378,6 +379,7 @@ const SpeciesDetailView: React.FC<SpeciesDetailViewProps> = ({
   onTabChange,
   onBack,
   showEggs,
+  showLiveBirth,
   alerts,
   onAlertClick,
   children
@@ -442,9 +444,16 @@ const SpeciesDetailView: React.FC<SpeciesDetailViewProps> = ({
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  const TABS = showEggs
-    ? BASE_TABS.flatMap(t => (t.value === 'circle' ? [t, { labelKey: 'Eggs', value: 'eggs' as SpeciesDetailTab }] : [t]))
-    : BASE_TABS
+  // Breeding tab slot after Circle of Life: Eggs for egg-layers, Live Birth for mammals.
+  const TABS = BASE_TABS.flatMap(t =>
+    t.value === 'circle'
+      ? [
+          t,
+          ...(showEggs ? [{ labelKey: 'Eggs', value: 'eggs' as SpeciesDetailTab }] : []),
+          ...(showLiveBirth ? [{ labelKey: 'Live Birth', value: 'livebirth' as SpeciesDetailTab }] : [])
+        ]
+      : [t]
+  )
 
   // ── The holding, as CC states it: every figure filtered, not listed. ──
   const m = h?.males ?? 0

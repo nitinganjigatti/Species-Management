@@ -512,6 +512,7 @@ export type SpeciesDetailTab =
   | 'housing'
   | 'circle'
   | 'eggs'
+  | 'livebirth'
   | 'assessments'
   | 'medical'
   | 'hospital'

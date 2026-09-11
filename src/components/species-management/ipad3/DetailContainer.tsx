@@ -9,6 +9,7 @@ import * as detailApi from 'src/lib/api/species-management/detail'
 import { HeroPhotoContext, HERO_PHOTOS } from 'src/views/pages/species-management/ipad3/detail/detailUi'
 import { getSpeciesEggs } from 'src/lib/api/species-management/eggs'
 import { getSpeciesBreeding } from 'src/lib/api/species-management/breeding-eggs'
+import { getSpeciesLiveBirths } from 'src/lib/api/species-management/breeding-births'
 import type { SpeciesDetailTab } from 'src/types/species-management/detail'
 import SpeciesDetailView from 'src/views/pages/species-management/ipad3/detail/SpeciesDetailView'
 import OverviewTab from 'src/views/pages/species-management/ipad3/detail/tabs/OverviewTab'
@@ -19,6 +20,7 @@ import PairingTab from 'src/views/pages/species-management/ipad3/detail/tabs/Pai
 import HousingTab from 'src/views/pages/species-management/ipad3/detail/tabs/HousingTab'
 import CircleOfLifeTab from 'src/views/pages/species-management/ipad3/detail/tabs/CircleOfLifeTab'
 import EggsTab from 'src/views/pages/species-management/ipad3/detail/tabs/EggsTab'
+import LiveBirthTab from 'src/views/pages/species-management/ipad3/detail/tabs/LiveBirthTab'
 import AssessmentsTab from 'src/views/pages/species-management/ipad3/detail/tabs/AssessmentsTab'
 import MedicalTab from 'src/views/pages/species-management/ipad3/detail/tabs/MedicalTab'
 import HospitalTab from 'src/views/pages/species-management/ipad3/detail/tabs/HospitalTab'
@@ -54,6 +56,7 @@ const IpadDetailContainer = () => {
     'housing',
     'circle',
     'eggs',
+    'livebirth',
     'assessments',
     'medical',
     'hospital',
@@ -112,7 +115,7 @@ const IpadDetailContainer = () => {
   const animals = useTabQuery(
     ['sm-animals', id],
     () => detailApi.getSpeciesAnimals(id),
-    tab === 'housing' || tab === 'pairing' || tab === 'population' || tab === 'ledger'
+    tab === 'housing' || tab === 'pairing' || tab === 'population' || tab === 'ledger' || tab === 'livebirth'
   )
   const births = useTabQuery(['sm-births', id], () => detailApi.getSpeciesBirths(id), tab === 'circle' || tab === 'overview' || tab === 'eggs')
   const deaths = useTabQuery(['sm-deaths', id], () => detailApi.getSpeciesDeaths(id), tab === 'circle' || tab === 'overview')
@@ -131,6 +134,11 @@ const IpadDetailContainer = () => {
         birthsRecorded: births.data?.total
       }),
     tab === 'eggs' && !!header.data
+  )
+  const liveBirths = useTabQuery(
+    ['sm-livebirths', id, animals.data?.animals?.length],
+    () => getSpeciesLiveBirths(id, animals.data?.animals ?? []),
+    tab === 'livebirth' && !!animals.data
   )
   const assessments = useTabQuery(['sm-assessments', id], () => detailApi.getSpeciesAssessments(id), tab === 'assessments')
   const preventive = useTabQuery(['sm-preventive', id], () => detailApi.getSpeciesPreventive(id), tab === 'medical')
@@ -172,6 +180,8 @@ const IpadDetailContainer = () => {
         )
       case 'eggs':
         return eggs.isLoading || breeding.isLoading ? <Loading /> : <EggsTab eggs={eggs.data} breeding={breeding.data} />
+      case 'livebirth':
+        return animals.isLoading || liveBirths.isLoading ? <Loading /> : <LiveBirthTab data={liveBirths.data} />
       case 'assessments':
         return assessments.isLoading ? <Loading /> : <AssessmentsTab assessments={assessments.data} />
       case 'medical':
@@ -197,6 +207,9 @@ const IpadDetailContainer = () => {
   // backend will drive this later).
   const showEggs = ['Aves', 'Reptilia'].includes(String(header.data?.class))
 
+  // Live Birth is the mammal counterpart of the Eggs tab (same taxonomy mapping rule).
+  const showLiveBirth = String(header.data?.class) === 'Mammalia'
+
   return (
     <V2TypeScale>
       {/* One provider for every tab: AnimalIdCard/AnimalCardRow photo variants resolve here. */}
@@ -208,6 +221,7 @@ const IpadDetailContainer = () => {
           onTabChange={setTab}
           onBack={() => router.push('/species-management/ipad-3/list/')}
           showEggs={showEggs}
+          showLiveBirth={showLiveBirth}
           alerts={alerts}
           onAlertClick={() => setTab('assessments')}
         >
