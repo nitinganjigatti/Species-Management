@@ -448,17 +448,20 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
       headerName: 'Litter',
       renderCell: (p: GridRenderCellParams) => {
         const b = p.row as BabyRecord
-        if (!b.litterId) return <Typography sx={{ fontSize: '1rem', color: c.neutralSecondary }}>—</Typography>
+        // NO species-wide ordinal (user-caught 2026-09-11: "Litter 86" reads as her 86th) —
+        // antz litter_no is per-mother context only; here the litter shows as its SIZE.
+        const l = b.litterId ? littersAll.find(x => x.litterId === b.litterId) : undefined
+        if (!l) return <Typography sx={{ fontSize: '1rem', color: c.neutralSecondary }}>—</Typography>
 
         return (
           <Typography
             onClick={e => {
               e.stopPropagation()
-              setSheet({ kind: 'litter', litterId: b.litterId as string })
+              setSheet({ kind: 'litter', litterId: l.litterId })
             }}
             sx={{ fontSize: '1rem', fontWeight: 600, color: skin.ACCENT_INK, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}
           >
-            Litter {b.litterNo}
+            Litter of {l.babyIds.length}
           </Typography>
         )
       }
@@ -675,13 +678,8 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
             .sort((a, b) => b.start.localeCompare(a.start))
             .map(l => ({
               key: l.litterId,
-              title: `Litter ${l.litterNo}`,
+              title: `Litter of ${l.babyIds.length}`,
               caption: fmtD(l.start) === fmtD(l.end) ? fmtD(l.start) : `${fmtD(l.start)} – ${fmtD(l.end)}`,
-              trailing: (
-                <Typography sx={{ fontSize: '15px', fontWeight: 700, color: c.OnSurfaceVariant, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-                  {l.babyIds.length} born
-                </Typography>
-              ),
               onOpen: () => setSheet({ kind: 'litter', litterId: l.litterId })
             }))
         }
@@ -693,7 +691,7 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
         const ms = multiSite(members.map(b => b.site))
 
         return {
-          title: `Litter ${l.litterNo}`,
+          title: `Litter — ${fmtD(l.start)}`,
           icon: 'mdi:baby-face-outline',
           stats: [
             { label: 'Born', value: members.length },
