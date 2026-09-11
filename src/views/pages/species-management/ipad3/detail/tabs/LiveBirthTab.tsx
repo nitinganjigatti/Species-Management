@@ -45,6 +45,7 @@ import SignalsBand from 'src/views/pages/species-management/ipad3/detail/tabs/me
 import { SiteFilterControl } from 'src/views/pages/species-management/ipad3/detail/tabs/MedicalTab'
 import { useSortableTable } from 'src/views/pages/species-management/ipad3/detail/useSortableTable'
 import type { BabyRecord, FetusRec, LitterRec, LiveBirths, ParentRef } from 'src/lib/api/species-management/breeding-births'
+import type { AnimalRecord } from 'src/types/species-management/detail'
 
 const cc = (theme: any) => theme.palette.customColors as Record<string, string>
 
@@ -57,6 +58,66 @@ const fmtD = (iso?: string) => {
 
   return isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
 }
+
+/* ── DATA-ONLY identity helpers (user call 2026-09-11 — nothing invented on this tab):
+   real ring/chip + AID when the record has one, the real AID alone when it doesn't. ── */
+
+const realIdentifiers = (aid: string, identifier?: string, idType?: string) => {
+  const hasRealId = !!identifier && identifier !== aid
+  if (!hasRealId) return [{ label: 'AID', value: aid }]
+  const t = (idType || '').toLowerCase()
+  const idLabel = t.includes('ring') ? 'Ring' : t.includes('chip') || t.includes('transponder') ? 'Chip' : idType || 'ID'
+
+  return [
+    { label: idLabel, value: identifier as string },
+    { label: 'AID', value: aid }
+  ]
+}
+
+const rowOfBaby = (b: BabyRecord, rec: AnimalRecord | undefined, showSite: boolean, withDate = true): ListRow => ({
+  key: b.antzId,
+  isAnimal: true,
+  aid: b.antzId,
+  tag: genderTagOf(b.sex),
+  title: b.name && b.name !== b.antzId ? b.name : b.antzId,
+  enclosure: b.enclosure,
+  site: showSite ? b.site : undefined,
+  identifiers: realIdentifiers(b.antzId, rec?.ring || rec?.chip || undefined, rec?.idType),
+  caption: withDate ? fmtD(b.birthDate) : undefined,
+  trailing: b.alive ? undefined : <StatusChip label='Dead' tone='error' />
+})
+
+const rowOfAdult = (aid: string, rec: AnimalRecord | undefined, showSite: boolean): ListRow => ({
+  key: aid,
+  isAnimal: true,
+  aid,
+  tag: rec ? genderTagOf(rec.gender) : undefined,
+  title: rec?.name && rec.name !== aid ? rec.name : aid,
+  enclosure: rec?.enclosure,
+  site: showSite ? rec?.site : undefined,
+  identifiers: realIdentifiers(aid, rec?.ring || rec?.chip || undefined, rec?.idType)
+})
+
+/** The litter bottom sheet — header IS the litter's short detail (user call 2026-09-11):
+ *  size + date in the title, Born/Alive/sex counts/Site as stats, babies with state below. */
+const litterSheetView = (
+  l: { start: string; site?: string; alive: number; males: number; females: number; undetermined: number },
+  members: BabyRecord[],
+  byId: Record<string, AnimalRecord>,
+  multiSite: boolean
+): SheetView => ({
+  title: `Litter of ${members.length} — ${fmtD(l.start)}`,
+  icon: 'mdi:baby-face-outline',
+  stats: [
+    { label: 'Born', value: members.length },
+    { label: 'Alive', value: l.alive },
+    ...(l.males > 0 ? [{ label: 'M', value: l.males }] : []),
+    ...(l.females > 0 ? [{ label: 'F', value: l.females }] : []),
+    ...(l.undetermined > 0 ? [{ label: 'UD', value: l.undetermined }] : []),
+    ...(l.site ? [{ label: 'Site', value: l.site }] : [])
+  ],
+  rows: members.map(b => rowOfBaby(b, byId[b.antzId], multiSite, false))
+})
 
 /* ── settings-driven data columns (platform rule: every table gets the picker) ── */
 
@@ -83,6 +144,7 @@ const MOTHER_COL_LABELS: Record<string, string> = {
   born: 'Born',
   alive: 'Alive',
   lost: 'Lost',
+  probable: 'Probable',
   lastBirth: 'Last Birth',
   site: 'Site',
   enclosure: 'Enclosure'
@@ -92,6 +154,7 @@ const MOTHER_DEFAULT_COLS: ColumnPref[] = [
   { key: 'born', on: true },
   { key: 'alive', on: true },
   { key: 'lost', on: true },
+  { key: 'probable', on: true },
   { key: 'lastBirth', on: true },
   { key: 'site', on: false },
   { key: 'enclosure', on: false }
@@ -120,12 +183,297 @@ type SheetSpec =
   | { kind: 'litters' }
   | { kind: 'litter'; litterId: string }
   | { kind: 'parents'; which: 'mother' | 'father'; ids: string[] }
-  | { kind: 'mother'; motherId: string }
-  | { kind: 'mothergroup'; ids: string[] }
   | { kind: 'month'; y: number; m: number }
 
 /** Births-view lifecycle tabs — babies split by fate; fetus records ride as their own tabs. */
 type BirthTabKey = 'alive' | 'dead' | 'stillbirth' | 'abortion'
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   THE MOTHER PAGE (2026-09-11, the egg FemalePage grammar verbatim): tapping a
+   mother row swaps the tab to her full page — Go Back row + her AnimalIdCard +
+   stat cells in ONE card, then her birth events (litters + single births) as a
+   table under Confirmed | Probable tabs. Probability is PER EVENT (user call):
+   each probable row carries ITS OWN Probable (N); row tap → the litter bottom
+   sheet whose header is the litter's short detail. The only overlay is ListSheet.
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+interface MotherEvent {
+  key: string
+  litter?: LitterRec
+  date: string
+  site?: string
+  babies: BabyRecord[]
+  father: ParentRef
+  motherRef: ParentRef
+  confirmed: boolean
+}
+
+const MotherPage: React.FC<{ data: LiveBirths; motherId: string; onBack: () => void }> = ({ data, motherId, onBack }) => {
+  const theme = useTheme() as any
+  const c = cc(theme)
+  const heroPhoto = React.useContext(HeroPhotoContext)
+  const byId = data.animalsById
+  const rec = byId[motherId]
+
+  const [tab, setTabRaw] = useState<'confirmed' | 'probable' | null>(null)
+  const [localSheet, setLocalSheet] = useState<SheetView | null>(null)
+
+  /* her birth events — litters plus loose single births, confirmed vs probable */
+  const events = useMemo(() => {
+    const out: MotherEvent[] = []
+    const babiesByLitter = new Map<string, BabyRecord[]>()
+    data.babies.forEach(b => {
+      if (!b.litterId) return
+      const g = babiesByLitter.get(b.litterId)
+      if (g) g.push(b)
+      else babiesByLitter.set(b.litterId, [b])
+    })
+    data.litters.forEach(l => {
+      const mine = l.mother.kind === 'known' && l.mother.ids[0] === motherId
+      const maybe = l.mother.kind === 'probable' && l.mother.ids.includes(motherId)
+      if (!mine && !maybe) return
+      out.push({
+        key: l.litterId,
+        litter: l,
+        date: l.start,
+        site: l.site,
+        babies: babiesByLitter.get(l.litterId) ?? [],
+        father: l.father,
+        motherRef: l.mother,
+        confirmed: mine
+      })
+    })
+    data.babies.forEach(b => {
+      if (b.litterId) return
+      const mine = b.mother.kind === 'known' && b.mother.ids[0] === motherId
+      const maybe = b.mother.kind === 'probable' && b.mother.ids.includes(motherId)
+      if (!mine && !maybe) return
+      out.push({ key: `sb:${b.antzId}`, date: b.birthDate, site: b.site, babies: [b], father: b.father, motherRef: b.mother, confirmed: mine })
+    })
+
+    return out
+  }, [data, motherId])
+
+  const confirmed = events.filter(e => e.confirmed)
+  const probable = events.filter(e => !e.confirmed)
+  const confirmedBabies = confirmed.flatMap(e => e.babies)
+
+  const eventTabs = [
+    { key: 'confirmed' as const, label: 'Confirmed', n: confirmed.length },
+    { key: 'probable' as const, label: 'Probable', n: probable.length }
+  ].filter(t => t.n > 0)
+  const activeTab = tab && eventTabs.some(t => t.key === tab) ? tab : eventTabs[0]?.key
+  const tabEvents = useMemo(
+    () => (activeTab === 'probable' ? probable : confirmed).map(e => ({ ...e, id: e.key, dateMs: new Date(e.date).getTime() })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [events, activeTab]
+  )
+  const table = useSortableTable(tabEvents, { field: 'dateMs', sort: 'desc' }, 10)
+  const multiSite = new Set(events.map(e => e.site).filter(Boolean)).size > 1
+
+  const openEventSheet = (e: MotherEvent) => {
+    const ms = new Set(e.babies.map(b => b.site).filter(Boolean)).size > 1
+    if (e.litter) setLocalSheet(litterSheetView(e.litter, e.babies, byId, ms))
+    else {
+      const b = e.babies[0]
+      setLocalSheet({
+        title: `Single birth — ${fmtD(e.date)}`,
+        icon: 'mdi:baby-face-outline',
+        stats: [
+          { label: 'Born', value: 1 },
+          { label: 'Alive', value: b?.alive ? 1 : 0 },
+          ...(e.site ? [{ label: 'Site', value: e.site }] : [])
+        ],
+        rows: e.babies.map(bb => rowOfBaby(bb, byId[bb.antzId], false, false))
+      })
+    }
+  }
+
+  const candidatesSheet = (which: 'mother' | 'father', ids: string[]) => {
+    const ms = new Set(ids.map(idd => byId[idd]?.site).filter(Boolean)).size > 1
+    setLocalSheet({
+      title: which === 'mother' ? 'Probable Mothers' : 'Probable Fathers',
+      icon: which === 'mother' ? 'mdi:gender-female' : 'mdi:gender-male',
+      stats: [{ label: 'Candidates', value: ids.length }],
+      rows: ids.map(idd => rowOfAdult(idd, byId[idd], ms))
+    })
+  }
+
+  const refCell = (ref: ParentRef, which: 'mother' | 'father') => {
+    if (ref.kind === 'known') {
+      const r = byId[ref.ids[0]]
+
+      return (
+        <Typography sx={{ fontSize: '1rem', fontWeight: 600, color: c.OnSurfaceVariant, fontVariantNumeric: 'tabular-nums' }}>
+          {r?.ring || r?.chip || ref.ids[0]}
+        </Typography>
+      )
+    }
+    if (ref.kind === 'probable') {
+      return (
+        <Typography
+          onClick={ev => {
+            ev.stopPropagation()
+            candidatesSheet(which, ref.ids)
+          }}
+          sx={{ fontSize: '1rem', fontWeight: 600, color: skin.ACCENT_INK, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer', whiteSpace: 'nowrap' }}
+        >
+          Probable ({ref.ids.length})
+        </Typography>
+      )
+    }
+
+    return <Typography sx={{ fontSize: '1rem', color: c.neutralSecondary }}>Unknown</Typography>
+  }
+
+  const cols: GridColDef[] = [
+    {
+      minWidth: 150,
+      flex: 1,
+      sortable: false,
+      field: 'litterCol',
+      headerName: 'Litter',
+      renderCell: (p: GridRenderCellParams) => (
+        <Typography sx={{ fontSize: '1rem', fontWeight: 600, color: c.OnSurfaceVariant, whiteSpace: 'nowrap' }}>
+          {(p.row as MotherEvent).litter ? `Litter of ${(p.row as MotherEvent).babies.length}` : 'Single birth'}
+        </Typography>
+      )
+    },
+    {
+      minWidth: 150,
+      flex: 1,
+      field: 'dateMs',
+      headerName: 'Date',
+      renderCell: (p: GridRenderCellParams) => (
+        <Typography sx={{ fontSize: '1rem', fontWeight: 500, color: c.OnSurfaceVariant, fontVariantNumeric: 'tabular-nums' }}>
+          {fmtD((p.row as MotherEvent).date)}
+        </Typography>
+      )
+    },
+    ...(multiSite
+      ? [
+          {
+            minWidth: 170,
+            flex: 1,
+            sortable: false,
+            field: 'site',
+            headerName: 'Site',
+            renderCell: (p: GridRenderCellParams) => (
+              <Typography sx={{ fontSize: '1rem', color: p.row.site ? c.OnSurfaceVariant : c.neutralSecondary }}>{p.row.site || '—'}</Typography>
+            )
+          } as GridColDef
+        ]
+      : []),
+    {
+      minWidth: 150,
+      flex: 1,
+      sortable: false,
+      field: 'fatherCol',
+      headerName: 'Father',
+      renderCell: (p: GridRenderCellParams) => refCell((p.row as MotherEvent).father, 'father')
+    },
+    // her own candidacy — PER EVENT (the whole point): rides only the probable rows
+    ...(activeTab === 'probable'
+      ? [
+          {
+            minWidth: 150,
+            flex: 1,
+            sortable: false,
+            field: 'motherCol',
+            headerName: 'Mother',
+            renderCell: (p: GridRenderCellParams) => refCell((p.row as MotherEvent).motherRef, 'mother')
+          } as GridColDef
+        ]
+      : []),
+    {
+      minWidth: 100,
+      flex: 0.6,
+      sortable: false,
+      field: 'bornCol',
+      headerName: 'Born',
+      renderCell: (p: GridRenderCellParams) => (
+        <Typography sx={{ fontSize: '1rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{(p.row as MotherEvent).babies.length}</Typography>
+      )
+    }
+  ]
+
+  const statCells = [
+    { label: 'Litters', value: confirmed.length, ink: skin.VALUE },
+    { label: 'Born', value: confirmedBabies.length, ink: skin.VALUE },
+    { label: 'Alive', value: confirmedBabies.filter(b => b.alive).length, ink: skin.LIST_GREEN },
+    { label: 'Probable', value: probable.length, ink: skin.ACCENT_INK }
+  ]
+
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+      {/* identity + stats as ONE card — the egg FemalePage header verbatim */}
+      <SectionCard>
+        <Box onClick={onBack} sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, mb: 4, cursor: 'pointer', ...skin.cardPressSx }}>
+          <Icon icon='mdi:chevron-left' fontSize='1.5rem' color={skin.ACCENT_INK} />
+          <Typography sx={{ fontSize: 17, fontWeight: 700, color: skin.ACCENT_INK }}>Go Back</Typography>
+        </Box>
+        <Box sx={{ pb: 4, borderBottom: `1px solid ${skin.HAIR}` }}>
+          <AnimalIdCard
+            identifiers={realIdentifiers(motherId, rec?.ring || rec?.chip || undefined, rec?.idType)}
+            enclosure={rec?.enclosure}
+            site={rec?.site}
+            tag='female'
+            name={rec?.name && rec.name !== motherId ? rec.name : undefined}
+            size={75}
+            photo={synthAnimalIdentity(motherId).hasPhoto ? heroPhoto?.src : undefined}
+            photoPos={heroPhoto?.bgPos}
+          />
+        </Box>
+        <Box sx={{ display: 'flex', minWidth: 0, pt: 4 }}>
+          {statCells.map((cell, i) => (
+            <Box key={cell.label} sx={{ flex: 1, pl: i > 0 ? 5 : 0, pr: 5, py: 2, minWidth: 0, borderLeft: i > 0 ? `1px solid ${skin.HAIR}` : 'none' }}>
+              <Typography sx={{ fontSize: 14, fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: skin.FAINT, whiteSpace: 'nowrap' }}>
+                {cell.label}
+              </Typography>
+              <Typography sx={{ fontSize: 24, fontWeight: 700, color: cell.value > 0 ? cell.ink : skin.DASH_INK, mt: 1, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                {cell.value}
+              </Typography>
+            </Box>
+          ))}
+        </Box>
+      </SectionCard>
+
+      {/* her birth events — Confirmed | Probable tabs over the standard table */}
+      <SectionCard
+        titleMb={3}
+        title={
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, width: '100%', minWidth: 0 }}>
+            <Typography sx={{ fontSize: '20px', fontWeight: 600, color: skin.INK }}>Litters · {events.length}</Typography>
+            {eventTabs.length > 0 && (
+              <UnderlineTabs
+                tabs={eventTabs.map(t => ({ key: t.key, label: `${t.label} (${t.n})` }))}
+                value={activeTab}
+                onChange={k => setTabRaw(k as 'confirmed' | 'probable')}
+              />
+            )}
+          </Box>
+        }
+      >
+        {table.total ? (
+          <DetailTable
+            columns={cols}
+            rows={table.rows}
+            total={table.total}
+            paginationModel={table.paginationModel}
+            setPaginationModel={table.setPaginationModel}
+            sortModel={table.sortModel}
+            handleSortModel={table.handleSortModel}
+            onRowClick={(p: any) => openEventSheet(p.row as MotherEvent)}
+          />
+        ) : (
+          <EmptyState message='No births here' />
+        )}
+      </SectionCard>
+
+      <ListSheet view={localSheet} onClose={() => setLocalSheet(null)} />
+    </Box>
+  )
+}
 
 /* ------------------------------------------------------------------ the tab */
 
@@ -153,6 +501,8 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
   const [birthTab, setBirthTabRaw] = useState<BirthTabKey | null>(null)
   const [q, setQRaw] = useState('')
   const [sheet, setSheet] = useState<SheetSpec | null>(null)
+  // a tapped mother swaps the tab to her full page (the egg FemalePage pattern)
+  const [openMother, setOpenMother] = useState<string | null>(null)
 
   const [colsOpen, setColsOpen] = useState(false)
   const [birthPrefs, setBirthPrefs] = useState<ColumnPref[]>(BIRTH_DEFAULT_COLS)
@@ -268,48 +618,44 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
     [scopedFetal, activeBirthTab, query]
   )
 
-  /* mothers rollup — windowed, recomputed from the scoped babies. KNOWN mothers get their
-     own row; PROBABLE candidate-sets get a row too (user call 2026-09-11) — the first
-     candidate's card wearing the global Probable (N) marker; unknowns can't be shown. */
+  /* mothers rollup — ONE row per REAL female (user calls 2026-09-11): confirmed columns
+     from births where she IS the mother; Probable = the COUNT of birth events (litters /
+     single births) where she's a candidate — probability itself lives per event, on her
+     page. No candidate-set pseudo-rows, no marker on aggregated cards. */
   const motherRows = useMemo(() => {
     interface Agg {
-      key: string
-      kind: 'known' | 'probable'
       antzId: string
-      candidateIds: string[]
-      litterIds: Set<string>
-      loose: number
+      events: Set<string>
       born: number
       alive: number
       lost: number
-      lastBirth: string
+      probableEvents: Set<string>
+      lastBirth?: string
+      lastAny: string
     }
     const map = new Map<string, Agg>()
-    scopedBabies.forEach(b => {
-      if (b.mother.kind === 'unknown') return
-      const key = b.mother.kind === 'known' ? b.mother.ids[0] : `pg:${b.mother.ids.join('|')}`
-      let row = map.get(key)
+    const at = (mid: string, anyDate: string): Agg => {
+      let row = map.get(mid)
       if (!row) {
-        row = {
-          key,
-          kind: b.mother.kind,
-          antzId: b.mother.ids[0],
-          candidateIds: b.mother.ids,
-          litterIds: new Set(),
-          loose: 0,
-          born: 0,
-          alive: 0,
-          lost: 0,
-          lastBirth: b.birthDate
-        }
-        map.set(key, row)
+        row = { antzId: mid, events: new Set(), born: 0, alive: 0, lost: 0, probableEvents: new Set(), lastAny: anyDate }
+        map.set(mid, row)
       }
-      row.born += 1
-      if (b.alive) row.alive += 1
-      else row.lost += 1
-      if (b.litterId) row.litterIds.add(b.litterId)
-      else row.loose += 1
-      if (b.birthDate > row.lastBirth) row.lastBirth = b.birthDate
+      if (anyDate > row.lastAny) row.lastAny = anyDate
+
+      return row
+    }
+    scopedBabies.forEach(b => {
+      const eventKey = b.litterId ?? `sb:${b.antzId}`
+      if (b.mother.kind === 'known') {
+        const row = at(b.mother.ids[0], b.birthDate)
+        row.events.add(eventKey)
+        row.born += 1
+        if (b.alive) row.alive += 1
+        else row.lost += 1
+        if (!row.lastBirth || b.birthDate > row.lastBirth) row.lastBirth = b.birthDate
+      } else if (b.mother.kind === 'probable') {
+        b.mother.ids.forEach(mid => at(mid, b.birthDate).probableEvents.add(eventKey))
+      }
     })
 
     return [...map.values()]
@@ -317,21 +663,20 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
         const rec = byId[r.antzId]
 
         return {
-          id: r.key,
-          kind: r.kind,
+          id: r.antzId,
           antzId: r.antzId,
-          candidateIds: r.candidateIds,
           name: rec?.name,
           site: rec?.site,
           enclosure: rec?.enclosure,
           idType: rec?.idType,
           identifier: rec?.ring || rec?.chip || undefined,
-          litters: r.litterIds.size + r.loose,
+          litters: r.events.size,
           born: r.born,
           alive: r.alive,
           lost: r.lost,
+          probable: r.probableEvents.size,
           lastBirth: r.lastBirth,
-          lastBirthMs: new Date(r.lastBirth).getTime()
+          lastBirthMs: new Date(r.lastAny).getTime()
         }
       })
       .filter(r => !query || `${r.antzId} ${r.name ?? ''} ${r.site ?? ''} ${r.enclosure ?? ''}`.toLowerCase().includes(query))
@@ -347,21 +692,6 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
   const mothersMultiSite = useMemo(() => !siteFilter && new Set(motherRows.map(m => m.site).filter(Boolean)).size > 1, [motherRows, siteFilter])
 
   /* ── cells ── */
-
-  /* DATA-ONLY identity (user call 2026-09-11 — nothing invented on this tab): real
-     ring/chip + AID when the record has one, the real AID alone when it doesn't; real
-     site/enclosure/sex from the record. NO synthAnimalIdentity fallback here. */
-  const realIdentifiers = (aid: string, identifier?: string, idType?: string) => {
-    const hasRealId = !!identifier && identifier !== aid
-    if (!hasRealId) return [{ label: 'AID', value: aid }]
-    const t = (idType || '').toLowerCase()
-    const idLabel = t.includes('ring') ? 'Ring' : t.includes('chip') || t.includes('transponder') ? 'Chip' : idType || 'ID'
-
-    return [
-      { label: idLabel, value: identifier as string },
-      { label: 'AID', value: aid }
-    ]
-  }
 
   const animalCardCell = (aid: string, opts: { name?: string; site?: string; enclosure?: string; sex?: string; multiSite: boolean; identifier?: string; idType?: string; probable?: number }) => (
     <AnimalIdCard
@@ -610,14 +940,30 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
         </Typography>
       )
     },
+    probable: {
+      // the COUNT of events she's a candidate on — the per-event truth lives on her page
+      minWidth: 120,
+      flex: 0.7,
+      field: 'probable',
+      headerName: 'Probable',
+      renderCell: (p: GridRenderCellParams) =>
+        p.row.probable > 0 ? (
+          <Typography sx={{ fontSize: '1rem', fontWeight: 600, color: skin.ACCENT_INK, fontVariantNumeric: 'tabular-nums' }}>{p.row.probable}</Typography>
+        ) : (
+          <Typography sx={{ fontSize: '1rem', color: c.neutralSecondary }}>—</Typography>
+        )
+    },
     lastBirth: {
       minWidth: 160,
       flex: 1,
       field: 'lastBirthMs',
       headerName: 'Last Birth',
-      renderCell: (p: GridRenderCellParams) => (
-        <Typography sx={{ fontSize: '1rem', fontWeight: 500, color: c.OnSurfaceVariant, fontVariantNumeric: 'tabular-nums' }}>{fmtD(p.row.lastBirth)}</Typography>
-      )
+      renderCell: (p: GridRenderCellParams) =>
+        p.row.lastBirth ? (
+          <Typography sx={{ fontSize: '1rem', fontWeight: 500, color: c.OnSurfaceVariant, fontVariantNumeric: 'tabular-nums' }}>{fmtD(p.row.lastBirth)}</Typography>
+        ) : (
+          <Typography sx={{ fontSize: '1rem', color: c.neutralSecondary }}>—</Typography>
+        )
     },
     site: birthColDefs.site,
     enclosure: birthColDefs.enclosure
@@ -649,38 +995,8 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
 
   /* ── sheets — the standard white ListSheet for every drill ── */
 
-  const babyRow = (b: BabyRecord, showSite: boolean, withDate = true): ListRow => {
-    const rec = byId[b.antzId]
-
-    return {
-      key: b.antzId,
-      isAnimal: true,
-      aid: b.antzId,
-      tag: genderTagOf(b.sex),
-      title: b.name && b.name !== b.antzId ? b.name : b.antzId,
-      enclosure: b.enclosure,
-      site: showSite ? b.site : undefined,
-      // explicit real identifiers — the card row must never synthesize on this tab
-      identifiers: realIdentifiers(b.antzId, rec?.ring || rec?.chip || undefined, rec?.idType),
-      caption: withDate ? fmtD(b.birthDate) : undefined,
-      trailing: b.alive ? undefined : <StatusChip label='Dead' tone='error' />
-    }
-  }
-
-  const adultRow = (aid: string, showSite: boolean): ListRow => {
-    const rec = byId[aid]
-
-    return {
-      key: aid,
-      isAnimal: true,
-      aid,
-      tag: rec ? genderTagOf(rec.gender) : undefined,
-      title: rec?.name && rec.name !== aid ? rec.name : aid,
-      enclosure: rec?.enclosure,
-      site: showSite ? rec?.site : undefined,
-      identifiers: realIdentifiers(aid, rec?.ring || rec?.chip || undefined, rec?.idType)
-    }
-  }
+  const babyRow = (b: BabyRecord, showSite: boolean, withDate = true): ListRow => rowOfBaby(b, byId[b.antzId], showSite, withDate)
+  const adultRow = (aid: string, showSite: boolean): ListRow => rowOfAdult(aid, byId[aid], showSite)
 
   const sheetView: SheetView | null = useMemo(() => {
     if (!sheet) return null
@@ -718,21 +1034,8 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
         const l = littersAll.find(x => x.litterId === sheet.litterId)
         if (!l) return null
         const members = l.babyIds.map(idd => babiesAll.find(b => b.antzId === idd)).filter(Boolean) as BabyRecord[]
-        const ms = multiSite(members.map(b => b.site))
 
-        return {
-          title: `Litter — ${fmtD(l.start)}`,
-          icon: 'mdi:baby-face-outline',
-          stats: [
-            { label: 'Born', value: members.length },
-            { label: 'Alive', value: l.alive },
-            ...(l.males > 0 ? [{ label: 'M', value: l.males }] : []),
-            ...(l.females > 0 ? [{ label: 'F', value: l.females }] : []),
-            ...(l.undetermined > 0 ? [{ label: 'UD', value: l.undetermined }] : [])
-          ],
-          // one birth event — the shared date lives in the stats context, rows stay clean
-          rows: members.map(b => babyRow(b, ms))
-        }
+        return litterSheetView(l, members, byId, multiSite(members.map(b => b.site)))
       }
       case 'parents': {
         const ms = multiSite(sheet.ids.map(idd => byId[idd]?.site))
@@ -742,53 +1045,6 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
           icon: sheet.which === 'mother' ? 'mdi:gender-female' : 'mdi:gender-male',
           stats: [{ label: 'Candidates', value: sheet.ids.length }],
           rows: sheet.ids.map(idd => adultRow(idd, ms))
-        }
-      }
-      case 'mother': {
-        const list = scopedBabies.filter(b => b.mother.kind === 'known' && b.mother.ids[0] === sheet.motherId)
-        const row = motherRows.find(m => m.antzId === sheet.motherId)
-        const ms = multiSite(list.map(b => b.site))
-        const rec = byId[sheet.motherId]
-
-        return {
-          title: rec?.ring || rec?.chip || sheet.motherId,
-          icon: 'mdi:gender-female',
-          stats: [
-            { label: 'Litters', value: row?.litters ?? 0 },
-            { label: 'Born', value: list.length },
-            { label: 'Alive', value: list.filter(b => b.alive).length }
-          ],
-          rows: [...list].sort((a, b) => b.birthDate.localeCompare(a.birthDate)).map(b => babyRow(b, ms))
-        }
-      }
-      case 'mothergroup': {
-        const sig = sheet.ids.join('|')
-        const list = scopedBabies.filter(b => b.mother.kind === 'probable' && b.mother.ids.join('|') === sig)
-        const ms = multiSite(list.map(b => b.site))
-
-        return {
-          // "Probable (N)" is CLICKABLE (user call 2026-09-11): accent ink + chevron →
-          // swaps to the candidate-mothers sheet, so the arrow says "there's more here".
-          title: (
-            <>
-              <Box
-                component='span'
-                onClick={() => setSheet({ kind: 'parents', which: 'mother', ids: sheet.ids })}
-                sx={{ display: 'inline-flex', alignItems: 'center', color: skin.ACCENT_INK, cursor: 'pointer', verticalAlign: 'bottom' }}
-              >
-                Probable ({sheet.ids.length})
-                <Icon icon='mdi:chevron-right' fontSize='1.4rem' />
-              </Box>
-              {' — Births'}
-            </>
-          ),
-          icon: 'mdi:gender-female',
-          stats: [
-            { label: 'Born', value: list.length },
-            { label: 'Alive', value: list.filter(b => b.alive).length },
-            { label: 'Candidates', value: sheet.ids.length }
-          ],
-          rows: [...list].sort((a, b) => b.birthDate.localeCompare(a.birthDate)).map(b => babyRow(b, ms))
         }
       }
       case 'month': {
@@ -870,6 +1126,9 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
 
   if (!data) return <EmptyState message='Loading…' />
   if (!babiesAll.length) return <EmptyState message='No live births recorded for this species.' />
+
+  // her full page replaces the tab body; Back restores the tables exactly as left
+  if (openMother) return <MotherPage data={data} motherId={openMother} onBack={() => setOpenMother(null)} />
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -1000,9 +1259,7 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
             setPaginationModel={motherTable.setPaginationModel}
             sortModel={motherTable.sortModel}
             handleSortModel={motherTable.handleSortModel}
-            onRowClick={(p: any) =>
-              setSheet(p.row.kind === 'probable' ? { kind: 'mothergroup', ids: p.row.candidateIds } : { kind: 'mother', motherId: p.row.antzId })
-            }
+            onRowClick={(p: any) => setOpenMother(p.row.antzId)}
           />
         ) : (
           <EmptyState message='No mothers in this window.' />
