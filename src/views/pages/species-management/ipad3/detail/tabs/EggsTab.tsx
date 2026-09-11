@@ -524,41 +524,40 @@ const EggSheet: React.FC<{ egg: EggDetail | null; onClose: () => void }> = ({ eg
   interface HeroCell {
     label: string
     value: React.ReactNode
-    sub?: React.ReactNode
-    meterPct?: number
   }
   const of = (t: string) => <Box component='span' sx={{ fontSize: '14.5px', fontWeight: 500, color: skin.HERO_MUTE }}>{t}</Box>
   const CELL_INKS = [skin.BANNER_YELLOW, skin.BANNER_TEAL, skin.BANNER_GREEN]
+  const pctInline = of(`${lossPct > 0 ? '+' : ''}${lossPct}%`)
   const heroCells = (e: EggDetail, lastW?: { grams: number; date: string; day: number }): HeroCell[] => {
     switch (e.status) {
       case 'received':
         return [
-          { label: 'Age', value: <>{Math.max(1, Math.round((Date.now() - new Date(e.collectedDate).getTime()) / 86400000))} {of('days')}</>, sub: `Found ${fmtD(e.collectedDate)}` },
-          { label: 'Weight', value: `${e.initialWeight} g`, sub: 'Initial weighing' },
-          { label: 'Condition', value: 'Fresh', sub: 'State: Received' }
+          { label: 'Age', value: <>{Math.max(1, Math.round((Date.now() - new Date(e.collectedDate).getTime()) / 86400000))} {of('days')}</> },
+          { label: 'Weight', value: `${e.initialWeight} g` },
+          { label: 'Condition', value: 'Fresh' }
         ]
       case 'incubating':
         return [
-          { label: 'Incubation', value: <>Day {e.dayNow} {of(`of ~${e.incubationDays}`)}</>, meterPct: Math.round(((e.dayNow || 0) / e.incubationDays) * 100) },
-          { label: 'Weight', value: `${lastW?.grams} g`, sub: `${lossPct}% vs initial` },
-          { label: 'Condition', value: e.condition, sub: 'State: In Incubation' }
+          { label: 'Incubation', value: <>Day {e.dayNow} {of(`of ~${e.incubationDays}`)}</> },
+          { label: 'Weight', value: <>{lastW?.grams} g {pctInline}</> },
+          { label: 'Condition', value: e.condition }
         ]
       case 'hatched':
         return [
-          { label: 'Incubation', value: <>{e.incubationDays} {of('days')}</>, sub: `${fmtD(e.laidDate)} – ${fmtD(e.hatchDate)}` },
-          { label: 'Weight change', value: `${lossPct}%`, sub: `${e.initialWeight} → ${lastW?.grams} g` },
-          { label: 'Hatch', value: e.hatchMethod || 'Natural', sub: `${e.hatchWeight} g at hatch` }
+          { label: 'Incubation', value: <>{e.incubationDays} {of('days')}</> },
+          { label: 'Weight', value: <>{lastW?.grams} g {pctInline}</> },
+          { label: 'Hatch', value: e.hatchMethod || 'Natural' }
         ]
       case 'to_be_discarded':
         return [
-          { label: 'Incubation', value: <>Day {e.incubationDays} {of(`of ~${e.incubationDays}`)}</>, meterPct: 100 },
-          { label: 'Weight', value: `${lastW?.grams} g`, sub: `${lossPct}% vs initial` },
-          { label: 'Condition', value: e.discardReason || e.condition, sub: `State: To Be Discarded` }
+          { label: 'Incubation', value: <>Day {e.incubationDays} {of(`of ~${e.incubationDays}`)}</> },
+          { label: 'Weight', value: <>{lastW?.grams} g {pctInline}</> },
+          { label: 'Condition', value: e.discardReason || e.condition }
         ]
       case 'discarded':
         return [
-          { label: 'In system', value: <>{Math.max(1, lastW?.day ?? 1)} {of('days')}</>, sub: `${fmtD(e.laidDate)} – ${fmtD(e.discardDate)}` },
-          { label: 'Last weight', value: `${lastW?.grams} g`, sub: `Recorded ${fmtD(lastW?.date)}` },
+          { label: 'In system', value: <>{Math.max(1, lastW?.day ?? 1)} {of('days')}</> },
+          { label: 'Last weight', value: <>{lastW?.grams} g {pctInline}</> },
           { label: 'Reason', value: e.discardReason || '—' }
         ]
     }
@@ -628,16 +627,6 @@ const EggSheet: React.FC<{ egg: EggDetail | null; onClose: () => void }> = ({ eg
                     <Typography sx={{ fontSize: 21, fontWeight: 700, color: CELL_INKS[i], mt: 0.75, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                       {cell.value}
                     </Typography>
-                    {cell.sub && (
-                      <Typography sx={{ fontSize: 14, mt: 0.5, color: skin.HERO_MUTE, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {cell.sub}
-                      </Typography>
-                    )}
-                    {cell.meterPct != null && (
-                      <Box sx={{ height: 5, borderRadius: '99px', bgcolor: skin.HERO_GLASS, mt: 2.5, overflow: 'hidden' }}>
-                        <Box sx={{ height: '100%', width: `${cell.meterPct}%`, borderRadius: '99px', bgcolor: skin.BANNER_GREEN }} />
-                      </Box>
-                    )}
                   </Box>
                 ))}
               </Box>
