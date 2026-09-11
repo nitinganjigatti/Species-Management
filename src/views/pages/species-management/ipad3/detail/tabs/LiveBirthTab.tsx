@@ -318,32 +318,34 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
 
   /* ── cells ── */
 
-  const animalCardCell = (aid: string, opts: { name?: string; site?: string; enclosure?: string; sex?: string; multiSite: boolean; identifier?: string; idType?: string; topLine?: React.ReactNode }) => {
-    const syn = synthAnimalIdentity(aid)
-    const hasRealId = !!opts.identifier && opts.identifier !== aid
-    const t = (opts.idType || '').toLowerCase()
-    const idLabel = t.includes('ring') ? 'Ring' : t.includes('chip') || t.includes('transponder') ? 'Chip' : opts.idType || 'ID'
-    const identifiers = hasRealId
-      ? [
-          { label: idLabel, value: opts.identifier as string },
-          { label: 'AID', value: aid }
-        ]
-      : syn.identifiers
+  /* DATA-ONLY identity (user call 2026-09-11 — nothing invented on this tab): real
+     ring/chip + AID when the record has one, the real AID alone when it doesn't; real
+     site/enclosure/sex from the record. NO synthAnimalIdentity fallback here. */
+  const realIdentifiers = (aid: string, identifier?: string, idType?: string) => {
+    const hasRealId = !!identifier && identifier !== aid
+    if (!hasRealId) return [{ label: 'AID', value: aid }]
+    const t = (idType || '').toLowerCase()
+    const idLabel = t.includes('ring') ? 'Ring' : t.includes('chip') || t.includes('transponder') ? 'Chip' : idType || 'ID'
 
-    return (
-      <AnimalIdCard
-        identifiers={identifiers}
-        enclosure={opts.multiSite ? undefined : opts.enclosure ?? syn.enclosure}
-        site={opts.multiSite ? opts.site : undefined}
-        tag={opts.sex ? genderTagOf(opts.sex) : syn.tag}
-        name={opts.name && opts.name !== opts.identifier && opts.name !== aid ? opts.name : undefined}
-        size={75}
-        photo={syn.hasPhoto ? heroPhoto?.src : undefined}
-        photoPos={heroPhoto?.bgPos}
-        topLine={opts.topLine}
-      />
-    )
+    return [
+      { label: idLabel, value: identifier as string },
+      { label: 'AID', value: aid }
+    ]
   }
+
+  const animalCardCell = (aid: string, opts: { name?: string; site?: string; enclosure?: string; sex?: string; multiSite: boolean; identifier?: string; idType?: string; topLine?: React.ReactNode }) => (
+    <AnimalIdCard
+      identifiers={realIdentifiers(aid, opts.identifier, opts.idType)}
+      enclosure={opts.multiSite ? undefined : opts.enclosure}
+      site={opts.multiSite ? opts.site : undefined}
+      tag={opts.sex ? genderTagOf(opts.sex) : undefined}
+      name={opts.name && opts.name !== opts.identifier && opts.name !== aid ? opts.name : undefined}
+      size={75}
+      photo={synthAnimalIdentity(aid).hasPhoto ? heroPhoto?.src : undefined}
+      photoPos={heroPhoto?.bgPos}
+      topLine={opts.topLine}
+    />
+  )
 
   /** Fetal-row Mother cell (user call 2026-09-11): the mother as THE animal card. A
    *  probable mother shows the first candidate's card wearing a `Probable (N)` marker as
@@ -614,23 +616,26 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
 
   /* ── sheets — the standard white ListSheet for every drill ── */
 
-  const babyRow = (b: BabyRecord, showSite: boolean, withDate = true): ListRow => ({
-    key: b.antzId,
-    isAnimal: true,
-    aid: b.antzId,
-    tag: genderTagOf(b.sex),
-    title: b.name && b.name !== b.antzId ? b.name : b.antzId,
-    enclosure: b.enclosure,
-    site: showSite ? b.site : undefined,
-    caption: withDate ? fmtD(b.birthDate) : undefined,
-    trailing: b.alive ? undefined : <StatusChip label='Dead' tone='error' />
-  })
+  const babyRow = (b: BabyRecord, showSite: boolean, withDate = true): ListRow => {
+    const rec = byId[b.antzId]
+
+    return {
+      key: b.antzId,
+      isAnimal: true,
+      aid: b.antzId,
+      tag: genderTagOf(b.sex),
+      title: b.name && b.name !== b.antzId ? b.name : b.antzId,
+      enclosure: b.enclosure,
+      site: showSite ? b.site : undefined,
+      // explicit real identifiers — the card row must never synthesize on this tab
+      identifiers: realIdentifiers(b.antzId, rec?.ring || rec?.chip || undefined, rec?.idType),
+      caption: withDate ? fmtD(b.birthDate) : undefined,
+      trailing: b.alive ? undefined : <StatusChip label='Dead' tone='error' />
+    }
+  }
 
   const adultRow = (aid: string, showSite: boolean): ListRow => {
     const rec = byId[aid]
-    const hasRealId = !!(rec?.ring || rec?.chip)
-    const t = (rec?.idType || '').toLowerCase()
-    const idLabel = t.includes('ring') ? 'Ring' : t.includes('chip') || t.includes('transponder') ? 'Chip' : rec?.idType || 'ID'
 
     return {
       key: aid,
@@ -640,12 +645,7 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
       title: rec?.name && rec.name !== aid ? rec.name : aid,
       enclosure: rec?.enclosure,
       site: showSite ? rec?.site : undefined,
-      identifiers: hasRealId
-        ? [
-            { label: idLabel, value: (rec?.ring || rec?.chip) as string },
-            { label: 'AID', value: aid }
-          ]
-        : undefined
+      identifiers: realIdentifiers(aid, rec?.ring || rec?.chip || undefined, rec?.idType)
     }
   }
 
