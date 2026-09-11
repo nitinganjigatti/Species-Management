@@ -1264,8 +1264,9 @@ export const AnimalIdCard: React.FC<{
     .trim()
 
   return (
-    // width 100% so the age/weight stat block can right-align inside table cells
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, minWidth: 0, width: '100%' }}>
+    // width 100% so the age/weight stat block can right-align inside table cells.
+    // A topLine makes the stack 4 rows — the photo then TOP-aligns (user call 2026-09-11).
+    <Box sx={{ display: 'flex', alignItems: topLine ? 'flex-start' : 'center', gap: 3, minWidth: 0, width: '100%' }}>
       {/* identity block — photo or the mint placeholder with the logomark watermark */}
       <Box
         sx={{
