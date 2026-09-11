@@ -781,7 +781,21 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
         const ms = multiSite(list.map(b => b.site))
 
         return {
-          title: `Probable (${sheet.ids.length}) — Births`,
+          // "Probable (N)" is CLICKABLE (user call 2026-09-11): accent ink + chevron →
+          // swaps to the candidate-mothers sheet, so the arrow says "there's more here".
+          title: (
+            <>
+              <Box
+                component='span'
+                onClick={() => setSheet({ kind: 'parents', which: 'mother', ids: sheet.ids })}
+                sx={{ display: 'inline-flex', alignItems: 'center', color: skin.ACCENT_INK, cursor: 'pointer', verticalAlign: 'bottom' }}
+              >
+                Probable ({sheet.ids.length})
+                <Icon icon='mdi:chevron-right' fontSize='1.4rem' />
+              </Box>
+              {' — Births'}
+            </>
+          ),
           icon: 'mdi:gender-female',
           stats: [
             { label: 'Born', value: list.length },

@@ -3210,7 +3210,7 @@ export type ListRow = {
 }
 
 export type SheetView = {
-  title: string
+  title: React.ReactNode
   icon: string
   stats?: { label: string; value: number | string }[]
   tabs?: { key: string; label: React.ReactNode }[]
