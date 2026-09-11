@@ -147,7 +147,8 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
   const [yearTo, setYearTo] = useState<number | null>(null)
   const [siteFilter, setSiteFilter] = useState<string | null>(null)
 
-  const [view, setViewRaw] = useState<'births' | 'mothers'>('births')
+  // Mothers is the default face (user call 2026-09-11); Births stays behind the toggle
+  const [view, setViewRaw] = useState<'births' | 'mothers'>('mothers')
   const [birthTab, setBirthTabRaw] = useState<BirthTabKey | null>(null)
   const [q, setQRaw] = useState('')
   const [sheet, setSheet] = useState<SheetSpec | null>(null)
@@ -762,8 +763,8 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
     <ViewToggle
       height={CTRL_H}
       items={[
-        { key: 'births', label: `Births · ${scopedBabies.length}` },
-        { key: 'mothers', label: `Mothers · ${motherRows.length}` }
+        { key: 'mothers', label: `Mothers · ${motherRows.length}` },
+        { key: 'births', label: `Births · ${scopedBabies.length}` }
       ]}
       value={view}
       onChange={k => setView(k as 'births' | 'mothers')}
