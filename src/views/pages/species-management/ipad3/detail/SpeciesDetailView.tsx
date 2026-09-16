@@ -89,7 +89,10 @@ const TAB_ICONS: Record<string, string> = {
   lab: 'mdi:flask-outline',
   mortality: 'mdi:grave-stone',
   necropsy: 'mdi:file-search-outline',
-  eggs: 'mdi:egg-outline'
+  eggs: 'mdi:egg-outline',
+  // Live Birth wears the pacifier (user call 2026-09-16; faces/bottle rejected).
+  // mdi has no pacifier — icon-park-outline's matches the outline glyph weight.
+  livebirth: 'icon-park-outline:pacifier'
 }
 
 type TabView = 'rail' | 'horizontal'
