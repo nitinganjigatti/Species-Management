@@ -49,6 +49,7 @@ const HousingTab: React.FC<HousingTabProps> = ({ housing, animals = [] }) => {
     counts?: { male: number; female: number; unsexed: number }
   } | null>(null)
   const [animalQ, setAnimalQ] = useState('')
+  const [sheetQ, setSheetQ] = useState('')
   const [sheetPm, setSheetPm] = useState({ page: 0, pageSize: 10 })
   // Banner jump (user call 2026-09-07): the Site/Enclosure banner cells land here on
   // their view — peek on mount, clear in the effect below (peek never clears, so
@@ -194,13 +195,19 @@ const HousingTab: React.FC<HousingTabProps> = ({ housing, animals = [] }) => {
   const sheetEnclosures = useMemo(() => {
     if (!enclSheet) return []
 
-    return allEnclosures.filter(
+    const list = allEnclosures.filter(
       e => e.site === enclSheet.site && (!enclSheet.section || (e.section || 'Unsectioned') === enclSheet.section)
     )
-  }, [allEnclosures, enclSheet])
+    const sq = sheetQ.trim().toLowerCase()
+
+    return sq ? list.filter(e => e.name.toLowerCase().includes(sq)) : list
+  }, [allEnclosures, enclSheet, sheetQ])
+  useEffect(() => {
+    setSheetQ('')
+  }, [enclSheet])
   useEffect(() => {
     setSheetPm(p => ({ ...p, page: 0 }))
-  }, [enclSheet])
+  }, [enclSheet, sheetQ])
 
   // Sheet 2 — the animals within the picked enclosure. Reconciled against the row's
   // counts: a row showing figures always lists that many animals (kit
@@ -414,8 +421,13 @@ const HousingTab: React.FC<HousingTabProps> = ({ housing, animals = [] }) => {
         title={enclSheet?.section || enclSheet?.site}
         eyebrow={`${enclSheet?.section ? `${enclSheet.site} · ` : ''}${sheetEnclosures.length} enclosure${sheetEnclosures.length === 1 ? '' : 's'} · click a row for its animals`}
       >
-        {sheetEnclosures.length ? (
-          <DetailTable
+        {/* ONE section: search rides on top of the table inside the same white card
+            (user call 2026-09-21) — table goes frameless so the card isn't double-framed. */}
+        <Box sx={{ ...skin.cardSx, p: 2 }}>
+          <SearchPill value={sheetQ} onChange={setSheetQ} placeholder='Search enclosures…' sx={{ width: '100%', mb: 2 }} />
+
+          {sheetEnclosures.length ? (
+            <DetailTable
               columns={sheetColumns}
               rows={sheetRows}
               total={sheetEnclosures.length}
@@ -433,11 +445,11 @@ const HousingTab: React.FC<HousingTabProps> = ({ housing, animals = [] }) => {
                   }
                 })
               }
-              framed
             />
-        ) : (
-          <EmptyState message='No enclosures for this site' />
-        )}
+          ) : (
+            <EmptyState message={sheetQ.trim() ? 'No enclosures match your search' : 'No enclosures for this site'} />
+          )}
+        </Box>
       </DrillSheet>
 
       {/* Sheet 2 — stacked on top — the animals in one enclosure (standard animal card rows) */}
