@@ -324,10 +324,15 @@ const YearLinesCard: React.FC<{
 }> = ({ title, series, accent, noun, empty, onPoint, action }) => {
   const cells = series.flatMap(sr => sr.values.filter(v => v > 0))
 
+  // Zero state (user call 2026-09-21): the zero is a FINDING, not missing UI — the pane
+  // keeps its place in the pair and states it as a figure in the side's own hue.
   if (!cells.length) {
     return (
       <SectionCard title={title} action={action}>
-        <EmptyState message={empty} />
+        <Box sx={{ minHeight: 240, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1 }}>
+          <Typography sx={{ fontSize: '56px', fontWeight: 600, lineHeight: 1, color: accent }}>0</Typography>
+          <Typography sx={{ fontSize: '15px', color: 'customColors.neutralSecondary' }}>{empty}</Typography>
+        </Box>
       </SectionCard>
     )
   }
@@ -1777,7 +1782,8 @@ const CircleOfLifeTab: React.FC<CircleOfLifeTabProps> = ({ births, deaths, lifec
 
       {/* ── Births vs Deaths — year-per-line pair, ONE page-level period (the band above).
           Seasonal Breeding/Mortality Pattern cards DELETED (demo review 2026-09-04).
-          Conditional width: an empty side hides and the other takes the full row. */}
+          The pair ALWAYS stands (user call 2026-09-21): an empty side shows its zero-stat;
+          only BOTH-empty collapses the pair into one strip. */}
       <SectionHeader title='Births vs Deaths' sub='Same period · aligned months' />
       {(() => {
         // The fullscreen-style icon rides EACH card's title row, right corner (user
@@ -1805,37 +1811,34 @@ const CircleOfLifeTab: React.FC<CircleOfLifeTabProps> = ({ births, deaths, lifec
           </Box>
         )
 
+        if (!filteredBirths.length && !filteredDeaths.length) {
+          return (
+            <Box sx={{ ...skin.cardSx, px: 6, py: 5 }}>
+              <Typography sx={{ fontSize: '16px', fontWeight: 600, color: skin.INK }}>No births or deaths in this period</Typography>
+            </Box>
+          )
+        }
+
         return (
-      <Box
-        sx={{
-          display: 'grid',
-          gap: 4,
-          alignItems: 'stretch',
-          gridTemplateColumns: bvdStacked || !(filteredBirths.length > 0 && filteredDeaths.length > 0) ? '1fr' : '1fr 1fr'
-        }}
-      >
-        {(filteredBirths.length > 0 || filteredDeaths.length === 0) && (
-          <YearLinesCard
-            title='Births Over Time'
-            series={birthSeries}
-            accent={theme.palette.primary.main}
-            noun='births'
-            empty='No birth data for this period'
-            onPoint={openBirthYM}
-            action={expandBtn}
-          />
-        )}
-        {(filteredDeaths.length > 0 || filteredBirths.length === 0) && (
-          <YearLinesCard
-            title='Deaths Over Time'
-            series={deathSeries}
-            accent={cc.Tertiary}
-            noun='deaths'
-            empty='No death data for this period'
-            onPoint={openDeathYM}
-            action={expandBtn}
-          />
-        )}
+      <Box sx={{ display: 'grid', gap: 4, alignItems: 'stretch', gridTemplateColumns: bvdStacked ? '1fr' : '1fr 1fr' }}>
+        <YearLinesCard
+          title='Births Over Time'
+          series={birthSeries}
+          accent={theme.palette.primary.main}
+          noun='births'
+          empty='No births recorded in this period'
+          onPoint={openBirthYM}
+          action={expandBtn}
+        />
+        <YearLinesCard
+          title='Deaths Over Time'
+          series={deathSeries}
+          accent={cc.Tertiary}
+          noun='deaths'
+          empty='No deaths recorded in this period'
+          onPoint={openDeathYM}
+          action={expandBtn}
+        />
       </Box>
         )
       })()}
