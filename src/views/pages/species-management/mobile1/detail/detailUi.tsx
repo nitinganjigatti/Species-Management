@@ -103,8 +103,11 @@ export const SheetDrawer: React.FC<DrawerProps & {
   return (
     <Drawer {...rest} anchor={portrait ? 'bottom' : 'right'} slotProps={{ ...(slotProps as any), paper: mergedPaper }}>
       {portrait && (
-        <Box aria-hidden sx={{ pt: 3, pb: 1, display: 'flex', justifyContent: 'center', flexShrink: 0 }}>
-          <Box sx={{ width: 36, height: 4, borderRadius: '999px', bgcolor: 'rgba(22,21,15,0.10)' }} />
+        // The grab handle belongs to the WHITE header (the app's TaskSheetHandle: handle + title
+        // in one white block, the ground starts under the header hairline) — never a ground-
+        // coloured strip of its own above the header (user 2026-12-09).
+        <Box aria-hidden sx={{ pt: '8px', display: 'flex', justifyContent: 'center', flexShrink: 0, bgcolor: 'common.white' }}>
+          <Box sx={{ width: 32, height: 4, borderRadius: '2px', bgcolor: 'rgba(22,21,15,0.10)' }} />
         </Box>
       )}
       {children}
