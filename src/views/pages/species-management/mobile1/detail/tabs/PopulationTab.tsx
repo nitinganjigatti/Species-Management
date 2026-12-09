@@ -28,7 +28,6 @@
 import React, { useMemo, useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
-import Icon from 'src/@core/components/icon'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import type { AnimalRecord } from 'src/types/species-management/detail'
 import SpeciesFilterSheet from 'src/views/pages/species-management/mobile1/SpeciesFilterSheet'
@@ -44,7 +43,8 @@ import {
   ListControls,
   HeroPhotoContext,
   RowMetaText,
-  SectionCard,
+  IconSquare,
+  ListHeaderCard,
   SHEET_PX,
   synthAnimalIdentity,
   TagPill
@@ -522,28 +522,7 @@ const PopulationTab: React.FC<PopulationTabProps> = ({ animals, totalAnimals }) 
   )
 
   // Card Settings — the card-field picker (+ card identity): a 40px icon in the title row.
-  const settingsBtn = (
-    <Box
-      role='button'
-      onClick={() => setColsOpen(true)}
-      aria-label='Card settings'
-      sx={{
-        width: skin.CHIP_H,
-        height: skin.CHIP_H,
-        flexShrink: 0,
-        boxSizing: 'border-box',
-        display: 'grid',
-        placeItems: 'center',
-        borderRadius: `${skin.RADIUS}px`,
-        bgcolor: skin.BOX_FILL,
-        border: `1px solid ${skin.BOX_LINE}`,
-        cursor: 'pointer',
-        ...skin.cardPressSx
-      }}
-    >
-      <Icon icon='mdi:cog-outline' fontSize={20} color={skin.CHIP_INK} />
-    </Box>
-  )
+  const settingsBtn = <IconSquare icon='mdi:cog-outline' onClick={() => setColsOpen(true)} ariaLabel='Card settings' />
 
   const sortValue = `${table.sortModel[0]?.field}:${table.sortModel[0]?.sort}`
   const sortCtl = (
@@ -558,23 +537,17 @@ const PopulationTab: React.FC<PopulationTabProps> = ({ animals, totalAnimals }) 
     />
   )
 
-  const titleText = `Animals · ${table.total.toLocaleString()}`
-
   if (!all.length) return <CardList empty='No animals recorded for this species' />
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       {/* Top block: title row (title + Card Settings) → the ONE controls row */}
-      <SectionCard>
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minWidth: 0, mb: `${skin.CARD_PAD}px` }}>
-          <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx }}>{titleText}</Typography>
-          {settingsBtn}
-        </Box>
+      <ListHeaderCard title='Animals' count={table.total} action={settingsBtn}>
         <ListControls search={q} onSearch={setQ} searchPlaceholder='Search animals…' onFilter={() => setSheetOpen(true)} filterCount={filterCount}>
           {siteFilterCtl}
           {sortCtl}
         </ListControls>
-      </SectionCard>
+      </ListHeaderCard>
 
       <CardList empty='No animals match your filters'>{table.rows.map(a => animalCard(a))}</CardList>
 

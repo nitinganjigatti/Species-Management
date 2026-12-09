@@ -1,15 +1,10 @@
 'use client'
 
-import { forwardRef } from 'react'
-import Box from '@mui/material/Box'
-import MenuItem from '@mui/material/MenuItem'
-import Select from '@mui/material/Select'
-import TextField from '@mui/material/TextField'
-import { useTheme } from '@mui/material/styles'
-import DatePicker from 'react-datepicker'
-import DatePickerWrapper from 'src/@core/styles/libs/react-datepicker'
-import * as skin from 'src/views/pages/species-management/mobile1/skin'
-import { SelectChevron } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+/*
+ * The period MODEL (presets + RangeSelection + resolveRange). Its control is the kit
+ * PeriodDropChip in detail/detailUi (Mobile V1 2026-12-09) — the old preset Select +
+ * range-picker component retired into it.
+ */
 
 export type RangePreset =
   | 'today'
@@ -81,74 +76,3 @@ export function resolveRange(sel: RangeSelection, now: Date): { from: Date | nul
 
 /** "YYYY-MM" month key for a date (used to filter the monthly trend series). */
 export const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-
-const fmt = (d: Date) =>
-  `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`
-
-export default function DashboardDateRange({
-  value,
-  onChange,
-  presets,
-  selectMinWidth = 160
-}: {
-  value: RangeSelection
-  onChange: (sel: RangeSelection) => void
-  /** Optional allowlist — sections whose data can't honor every preset (e.g. monthly-bucketed
-   *  series can't show "Today") pass the valid subset. Default: all presets. */
-  presets?: RangePreset[]
-  /** Preset select floor — PeriodBand passes a tighter one so its row holds at 810px portrait. */
-  selectMinWidth?: number
-}) {
-  const theme = useTheme() as any
-  const cc = theme.palette.customColors
-
-  const CustomInput = forwardRef((props: any, ref) => {
-    const s = props.start ? fmt(props.start) : ''
-    const e = props.end ? ` – ${fmt(props.end)}` : ''
-
-    return <TextField size='small' inputRef={ref} {...props} value={`${s}${e}`} sx={{ width: 220, '& .MuiInputBase-root': { height: skin.CONTROL_H } }} />
-  })
-
-  return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-      <Select
-        size='small'
-        value={value.preset}
-        onChange={e => onChange({ preset: e.target.value as RangePreset, start: value.start, end: value.end })}
-        IconComponent={SelectChevron}
-        sx={{
-          minWidth: selectMinWidth,
-          height: skin.CONTROL_H, // uniform control height (user call 2026-09-02)
-          bgcolor: '#ffffff',
-          borderRadius: '999px',
-          '& .MuiSelect-select': { color: skin.INK2, fontSize: '15px', fontWeight: 500 },
-          '& .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER },
-          '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER_HOVER }
-        }}
-      >
-        {PRESETS.filter(p => !presets || presets.includes(p.key)).map(p => (
-          <MenuItem key={p.key} value={p.key}>
-            {p.label}
-          </MenuItem>
-        ))}
-      </Select>
-
-      {value.preset === 'custom' && (
-        <DatePickerWrapper>
-          <DatePicker
-            selectsRange
-            startDate={value.start}
-            endDate={value.end}
-            selected={value.start}
-            shouldCloseOnSelect={false}
-            onChange={(dates: [Date | null, Date | null]) => {
-              const [start, end] = dates
-              onChange({ preset: 'custom', start, end })
-            }}
-            customInput={<CustomInput start={value.start} end={value.end} />}
-          />
-        </DatePickerWrapper>
-      )}
-    </Box>
-  )
-}

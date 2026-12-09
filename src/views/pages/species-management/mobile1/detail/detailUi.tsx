@@ -9,7 +9,13 @@ import Icon from 'src/@core/components/icon'
 import ReactApexcharts from 'src/@core/components/react-apexcharts'
 import NoDataFound from 'src/views/utility/NoDataFound'
 import CommonTable from 'src/views/table/data-grid/CommonTable'
-import type { RangePreset } from 'src/views/pages/species-management/mobile1/dashboard/DashboardDateRange'
+import DatePicker from 'react-datepicker'
+import DatePickerWrapper from 'src/@core/styles/libs/react-datepicker'
+import {
+  PRESETS as RANGE_PRESETS,
+  type RangePreset,
+  type RangeSelection
+} from 'src/views/pages/species-management/mobile1/dashboard/DashboardDateRange'
 import type { AnimalRecord } from 'src/types/species-management/detail'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import { BarColumns, Slices } from 'src/views/pages/species-management/mobile1/marks'
@@ -1100,13 +1106,203 @@ export const DropChip: React.FC<{
   </Box>
 )
 
+/* ── PeriodDropChip — THE period filter (Mobile V1 2026-12-09): a DropChip reading the
+   picked period that opens a bottom sheet of the presets (Today … All time, Custom
+   range). A preset applies + closes; Custom range keeps the sheet open and reveals the
+   From | To readouts (equal width) over ONE inline range calendar — picks apply live,
+   Done closes. Same model as the dashboard range (RangeSelection: preset + start/end,
+   resolved by resolveRange), so every screen keeps its filter semantics. `presets` =
+   an allowlist when a section can't honour every preset. Set (dark) when the pick is
+   not `defaultPreset` (All time unless told). ── */
+const fmtPeriodDate = (d: Date) =>
+  `${String(d.getDate()).padStart(2, '0')} ${d.toLocaleString('en-GB', { month: 'short' })} ${d.getFullYear()}`
+
+export const PeriodDropChip: React.FC<{
+  value: RangeSelection
+  onChange: (sel: RangeSelection) => void
+  /** Allowlist of presets (default: all). */
+  presets?: RangePreset[]
+  /** The unfiltered preset — the chip reads as set when the pick differs. */
+  defaultPreset?: RangePreset
+  fill?: boolean
+}> = ({ value, onChange, presets, defaultPreset = 'all', fill }) => {
+  const [open, setOpen] = useState(false)
+  const items = RANGE_PRESETS.filter(p => !presets || presets.includes(p.key))
+  const custom = value.preset === 'custom'
+  const label = custom
+    ? value.start && value.end
+      ? `${fmtPeriodDate(value.start)} – ${fmtPeriodDate(value.end)}`
+      : value.start
+        ? `From ${fmtPeriodDate(value.start)}`
+        : 'Custom range'
+    : items.find(p => p.key === value.preset)?.label ?? RANGE_PRESETS.find(p => p.key === value.preset)?.label ?? 'Period'
+
+  const pick = (k: RangePreset) => {
+    // the dashboard range's rule: a preset change carries the last custom dates along
+    onChange({ preset: k, start: value.start, end: value.end })
+    if (k !== 'custom') setOpen(false)
+  }
+
+  const readout = (caption: string, d: Date | null) => (
+    <Box sx={{ minWidth: 0, p: '8px 12px', borderRadius: `${skin.RADIUS}px`, border: `1px solid ${skin.BOX_LINE}`, bgcolor: skin.BOX_FILL }}>
+      <Typography sx={{ ...skin.subSx, fontWeight: 600, textTransform: 'uppercase', letterSpacing: skin.TRACK_CAPS }}>{caption}</Typography>
+      <Typography sx={{ ...skin.bodySx, fontWeight: 600, color: d ? skin.INK : skin.FAINT, ...skin.ellipsisSx, display: 'block' }}>
+        {d ? fmtPeriodDate(d) : 'Pick a date'}
+      </Typography>
+    </Box>
+  )
+
+  return (
+    <>
+      <DropChip label={label} set={value.preset !== defaultPreset} onClick={() => setOpen(true)} fill={fill} ariaLabel='Period' />
+
+      <SheetDrawer open={open} onClose={() => setOpen(false)} PaperProps={{ sx: sheetPaperSx('md') }}>
+        <Sheet>
+          <SheetHeader icon='mdi:calendar-range-outline' title='Period' onClose={() => setOpen(false)} />
+          <Box sx={{ flex: 1, overflowY: 'auto', px: SHEET_PX, pb: 3, pt: 1 }}>
+            {items.map((p, i) => {
+              const on = value.preset === p.key
+
+              return (
+                <Box
+                  key={p.key}
+                  role='button'
+                  aria-pressed={on}
+                  onClick={() => pick(p.key)}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px',
+                    minHeight: skin.TAP,
+                    py: '4px',
+                    cursor: 'pointer',
+                    borderBottom: i === items.length - 1 ? 'none' : `1px solid ${skin.HAIR}`,
+                    '&:hover': { bgcolor: skin.ROW_HOVER }
+                  }}
+                >
+                  <Typography sx={{ ...skin.bodySx, fontWeight: on ? 600 : 400, color: on ? skin.ACCENT_INK : skin.INK2 }}>{p.label}</Typography>
+                  {on && <Icon icon='mdi:check-circle' fontSize={20} color={skin.ACCENT_INK} />}
+                </Box>
+              )
+            })}
+            {custom && (
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.CARD_PAD}px`, mt: `${skin.CARD_PAD}px` }}>
+                <Box sx={{ ...skin.equalRowSx }}>
+                  {readout('From', value.start)}
+                  {readout('To', value.end)}
+                </Box>
+                <DatePickerWrapper sx={{ display: 'flex', justifyContent: 'center', '& .react-datepicker': { fontFamily: 'inherit' } }}>
+                  <DatePicker
+                    inline
+                    selectsRange
+                    startDate={value.start}
+                    endDate={value.end}
+                    selected={value.start}
+                    onChange={(dates: [Date | null, Date | null]) => {
+                      const [start, end] = dates
+                      onChange({ preset: 'custom', start, end })
+                    }}
+                  />
+                </DatePickerWrapper>
+                <Button
+                  fullWidth
+                  variant='contained'
+                  disableElevation
+                  onClick={() => setOpen(false)}
+                  sx={{
+                    height: skin.TAP,
+                    textTransform: 'none',
+                    fontWeight: 600,
+                    borderRadius: `${skin.RADIUS}px`,
+                    color: skin.CHIP_INK_ON,
+                    bgcolor: skin.LIST_GREEN,
+                    ...skin.cardPressSx,
+                    '&:hover': { bgcolor: skin.ACCENT_INK }
+                  }}
+                >
+                  Done
+                </Button>
+              </Box>
+            )}
+          </Box>
+        </Sheet>
+      </SheetDrawer>
+    </>
+  )
+}
+
+/* ── IconSquare — THE 40px icon box of a control row / title row (Mobile V1 2026-12-09,
+   the antz app's TaskListControls filter square): white box, the dropdown outline, 8px
+   corners, 20px glyph in the chip ink, card-press. `badge` > 0 rides the top-end corner
+   as the green count badge. The filter square (ListControls, SheetFilterBar) and every
+   title-row action (Card Settings) are this one piece. ── */
+export const IconSquare: React.FC<{
+  icon: string
+  onClick: () => void
+  ariaLabel: string
+  /** Count badge on the top-end corner (hidden at 0). */
+  badge?: number
+}> = ({ icon, onClick, ariaLabel, badge = 0 }) => (
+  <Box
+    role='button'
+    aria-label={ariaLabel}
+    onClick={onClick}
+    sx={{
+      position: 'relative',
+      flexShrink: 0,
+      width: skin.CHIP_H,
+      height: skin.CHIP_H,
+      boxSizing: 'border-box',
+      display: 'grid',
+      placeItems: 'center',
+      borderRadius: `${skin.RADIUS}px`,
+      bgcolor: skin.BOX_FILL,
+      border: `1px solid ${skin.BOX_LINE}`,
+      cursor: 'pointer',
+      ...skin.cardPressSx
+    }}
+  >
+    <Icon icon={icon} fontSize={20} color={skin.CHIP_INK} />
+    {badge > 0 && (
+      <Box
+        sx={{
+          position: 'absolute',
+          top: -6,
+          right: -6,
+          minWidth: 18,
+          height: 18,
+          px: '4px',
+          boxSizing: 'border-box',
+          borderRadius: '999px',
+          display: 'grid',
+          placeItems: 'center',
+          bgcolor: skin.BADGE_FILL,
+          color: skin.CHIP_INK_ON,
+          fontSize: `${skin.FS_SUB}px`,
+          fontWeight: 600,
+          lineHeight: 1,
+          fontVariantNumeric: 'tabular-nums'
+        }}
+      >
+        {badge}
+      </Box>
+    )}
+  </Box>
+)
+
+/** The filter square — IconSquare with the filter glyph + applied-count badge. */
+const FilterSquare: React.FC<{ onClick: () => void; count?: number }> = ({ onClick, count = 0 }) => (
+  <IconSquare icon='mage:filter' onClick={onClick} ariaLabel={count > 0 ? `Filters, ${count} applied` : 'Filters'} badge={count} />
+)
+
 /* ── ListControls — THE list control row (Mobile V1 2026-12-09, the antz app's
    TaskListControls): ONE row, never wraps, never scrolls sideways —
    [drop chips (children, share the width)] [40px expand search] [40px filter square].
    Applied filters show ONLY as the count badge on the filter square (no chip row); the
    filter sheet's Clear all resets everything the badge counts. MAX 2 drop chips at 390
    (a third → move Sort into the filter sheet as a group). Card settings never ride here
-   (a 40px icon in the title row). ── */
+   (a 40px IconSquare in the ListHeaderCard title row). ── */
 export const ListControls: React.FC<{
   search: string
   onSearch: (v: string) => void
@@ -1124,54 +1320,44 @@ export const ListControls: React.FC<{
     <SearchPill expand value={search} onChange={onSearch} placeholder={searchPlaceholder} onOpenChange={onSearchOpenChange}>
       {children}
     </SearchPill>
-    {onFilter && (
-      <Box
-        role='button'
-        aria-label={filterCount > 0 ? `Filters, ${filterCount} applied` : 'Filters'}
-        onClick={onFilter}
-        sx={{
-          position: 'relative',
-          flexShrink: 0,
-          width: skin.CHIP_H,
-          height: skin.CHIP_H,
-          boxSizing: 'border-box',
-          display: 'grid',
-          placeItems: 'center',
-          borderRadius: `${skin.RADIUS}px`,
-          bgcolor: skin.BOX_FILL,
-          border: `1px solid ${skin.BOX_LINE}`,
-          cursor: 'pointer',
-          ...skin.cardPressSx
-        }}
-      >
-        <Icon icon='mage:filter' fontSize={20} color={skin.CHIP_INK} />
-        {filterCount > 0 && (
-          // the count badge on the square's top-end corner
-          <Box
-            sx={{
-              position: 'absolute',
-              top: -6,
-              right: -6,
-              minWidth: 18,
-              height: 18,
-              px: '4px',
-              boxSizing: 'border-box',
-              borderRadius: '999px',
-              display: 'grid',
-              placeItems: 'center',
-              bgcolor: skin.BADGE_FILL,
-              color: skin.CHIP_INK_ON,
-              fontSize: `${skin.FS_SUB}px`,
-              fontWeight: 600,
-              lineHeight: 1,
-              fontVariantNumeric: 'tabular-nums'
-            }}
-          >
-            {filterCount}
-          </Box>
-        )}
+    {onFilter && <FilterSquare onClick={onFilter} count={filterCount} />}
+  </Box>
+)
+
+/* ── ListHeaderCard — THE white header card over a phone card list (Mobile V1
+   2026-12-09, the Population anatomy): ONE white card on the ground holding, top to
+   bottom and 12px apart — the title row (title · count, optional 40px `action` at the
+   end, e.g. an IconSquare for Card Settings), optional `tabs` (a TabRail), then
+   `children` (the ListControls row). Title-only works (a plain section head). The
+   records follow BELOW it on the ground, each its own card (CardList / CardTable). ── */
+export const ListHeaderCard: React.FC<{
+  title?: React.ReactNode
+  /** Live count after the title ("Animals · 128"). */
+  count?: number | string
+  /** Title-row end action (40px IconSquare). */
+  action?: React.ReactNode
+  /** Tab rail under the title (kit TabRail, any variant). */
+  tabs?: React.ReactNode
+  /** The control row (kit ListControls). */
+  children?: React.ReactNode
+}> = ({ title, count, action, tabs, children }) => (
+  <Box sx={{ ...skin.phoneCardSx, minWidth: 0, display: 'flex', flexDirection: 'column', gap: `${skin.CARD_PAD}px` }}>
+    {(title != null || action) && (
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minWidth: 0, minHeight: action ? skin.CHIP_H : undefined }}>
+        <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx }}>
+          {title}
+          {count != null && (
+            <Box component='span' sx={{ fontWeight: 500, color: skin.FAINT, fontVariantNumeric: 'tabular-nums' }}>
+              {' · '}
+              {typeof count === 'number' ? count.toLocaleString() : count}
+            </Box>
+          )}
+        </Typography>
+        {action}
       </Box>
     )}
+    {tabs != null && tabs !== false && <Box sx={{ minWidth: 0 }}>{tabs}</Box>}
+    {children}
   </Box>
 )
 
@@ -3131,9 +3317,10 @@ export const SheetFilterBar: React.FC<{
   search: string
   onSearch: (v: string) => void
   searchPlaceholder?: string
-  facetOptions: string[]
-  facetValue: string | null
-  onFacet: (v: string | null) => void
+  /** The primary facet drop chip — omit for a search-only (+ filter square) row. */
+  facetOptions?: string[]
+  facetValue?: string | null
+  onFacet?: (v: string | null) => void
   facetPlaceholder?: string
   facetIcon?: string
   /** Optional second facet, shown before the primary one (e.g. Site, then Enclosure). */
@@ -3142,12 +3329,16 @@ export const SheetFilterBar: React.FC<{
   onFacet2?: (v: string | null) => void
   facet2Placeholder?: string
   facet2Icon?: string
+  /** Opens the sheet's filter panel — adds the 40px filter square (the ListControls one). */
+  onFilter?: () => void
+  /** Applied filters, shown as the badge on the filter square. */
+  filterCount?: number
 }> = ({
   search,
   onSearch,
   searchPlaceholder = 'Search…',
   facetOptions,
-  facetValue,
+  facetValue = null,
   onFacet,
   facetPlaceholder = 'All',
   facetIcon = 'mdi:shape-outline',
@@ -3155,20 +3346,25 @@ export const SheetFilterBar: React.FC<{
   facet2Value = null,
   onFacet2,
   facet2Placeholder = 'All',
-  facet2Icon = 'mdi:map-marker-outline'
+  facet2Icon = 'mdi:map-marker-outline',
+  onFilter,
+  filterCount = 0
 }) => {
   const twoFacets = !!facet2Options && !!onFacet2
 
   return (
     // ONE row, the ListControls anatomy (Mobile V1): the facet drop chips share the width,
-    // the 40px search square at the end grows over them (280ms) when tapped.
-    <Box sx={{ px: SHEET_PX, pt: 2 }}>
+    // the 40px search square grows over them (280ms) when tapped, the filter square ends it.
+    <Box sx={{ px: SHEET_PX, pt: 2, display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
       <SearchPill expand value={search} onChange={onSearch} placeholder={searchPlaceholder}>
         {twoFacets && (
           <CategoryFilter options={facet2Options!} value={facet2Value} onChange={onFacet2!} icon={facet2Icon} placeholder={facet2Placeholder} fill />
         )}
-        <CategoryFilter options={facetOptions} value={facetValue} onChange={onFacet} icon={facetIcon} placeholder={facetPlaceholder} fill />
+        {facetOptions && onFacet && (
+          <CategoryFilter options={facetOptions} value={facetValue} onChange={onFacet} icon={facetIcon} placeholder={facetPlaceholder} fill />
+        )}
       </SearchPill>
+      {onFilter && <FilterSquare onClick={onFilter} count={filterCount} />}
     </Box>
   )
 }
@@ -3985,7 +4181,9 @@ export const DetailTable: React.FC<{
    the identity column's renderCell on top (the AnimalIdCard minimal card), then every
    other column as a caps label over its renderCell value in a 2-column grid.
    `fullFields` span both columns. Sorting = a white Sort strip (PillSelect drop chip +
-   direction square); paging = the kit CardPager strip card. Lives ON THE GROUND —
+   direction square) — `sortStrip={false}` switches it off (the screen sorts elsewhere,
+   e.g. a Sort drop chip / filter-sheet group), and it never shows over an empty list;
+   paging = the kit CardPager strip card. Lives ON THE GROUND —
    never inside a white SectionCard. rowHeight / stickyFields / framed are accepted for
    drop-in parity (stickyFields[0] names the identity column when identityField is not given). ── */
 export const CardTable: React.FC<{
@@ -3998,6 +4196,8 @@ export const CardTable: React.FC<{
   onRowClick?: (params: any) => void
   sortModel?: { field: string; sort: 'asc' | 'desc' | null | undefined }[]
   handleSortModel?: (model: any) => void
+  /** Show the Sort strip (default true). Off when the screen sorts elsewhere. */
+  sortStrip?: boolean
   /** The column rendered as the card head (default: stickyFields[0], else the first column). */
   identityField?: string
   /** Columns whose value spans the full card width. */
@@ -4017,6 +4217,7 @@ export const CardTable: React.FC<{
   onRowClick,
   sortModel,
   handleSortModel,
+  sortStrip = true,
   identityField,
   fullFields = [],
   stickyFields,
@@ -4035,7 +4236,7 @@ export const CardTable: React.FC<{
   }
 
   // Sort control — only the columns the table actually lets you sort on.
-  const sortable = handleSortModel ? cols.filter(c => c.sortable !== false && c.headerName) : []
+  const sortable = sortStrip && handleSortModel && rows.length > 0 ? cols.filter(c => c.sortable !== false && c.headerName) : []
   const active = sortModel?.[0]
   const sortItems = sortable.map(c => ({ value: c.field, label: c.headerName as string }))
   const flipDir = () =>

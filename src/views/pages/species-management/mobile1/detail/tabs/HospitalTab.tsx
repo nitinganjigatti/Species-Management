@@ -8,7 +8,7 @@
  * Kit-first: detailUi charts + the Medical SignalsBand/SignalDrawer/AnimalHealthRecord flow.
  */
 import React, { useMemo, useState } from 'react'
-import { Box, Typography, useMediaQuery } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 import Icon from 'src/@core/components/icon'
 import type { SpeciesClinical } from 'src/lib/api/species-management/detail'
@@ -16,19 +16,25 @@ import type { GridColDef } from '@mui/x-data-grid'
 import {
   SiteFilterSelect,
   AnimalIdCard,
-  CategoryFilter,
+  CardTable,
   CellText,
-  DetailTable,
   EmptyState,
+  GappedSegmentBar,
   HeroPhotoContext,
+  ListControls,
+  ListHeaderCard,
+  PeriodDropChip,
   SectionCard,
   synthAnimalIdentity,
-  thinScrollbarSx,
-  ViewToggle
-, GappedSegmentBar, SearchPill, YearLinesChart, type YearSeries } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+  TabRail,
+  ViewToggle,
+  YearLinesChart,
+  type YearSeries
+} from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import SpeciesFilterSheet from 'src/views/pages/species-management/mobile1/SpeciesFilterSheet'
 import { CTRL_H, RangeSelect, yearItemsFor } from 'src/views/pages/species-management/mobile1/detail/tabs/CircleOfLifeTab'
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
-import DashboardDateRange, {
+import {
   resolveRange,
   type RangeSelection
 } from 'src/views/pages/species-management/mobile1/dashboard/DashboardDateRange'
@@ -117,16 +123,26 @@ const addDays = (iso: string, days: number) => new Date(new Date(iso).getTime() 
 
 /* ── Hospitalised Animals — the tab's working list (user call 2026-09-02, replacing the
  *  Outcomes donut + Admissions-by-Hospital rollup): Admitted / Discharged / Mortality tabs
- *  over the standard animal-card table. Search + Site + Hospital dropdowns filter every
- *  tab; counts follow the filters; the recovery ledger keeps the donut's one real fact.
- *  Row → the animal's full health record. */
+ *  over the standard animal cards. Search + Site + Period + Hospital filter every tab;
+ *  counts follow the filters. Row → the animal's full health record.
+ *  Mobile V1 kit pass (2026-12-09, the Population layout): ONE white header card = the
+ *  status TabRail + the ONE ListControls row (Site ▾ · Period ▾ · expand search · filter
+ *  square); Hospital + Sort moved into the filter sheet (max 2 drop chips at 390); each
+ *  admission its own white card (kit CardTable) with the pager strip below. */
 type AdmTab = 'admitted' | 'discharged' | 'mortality'
 
-const AdmissionsSection: React.FC<{ admissions: Admission[]; portrait: boolean; onAnimal: (aid: string) => void }> = ({
-  admissions,
-  portrait,
-  onAnimal
-}) => {
+const ADM_SORTS = [
+  { key: 'admittedOn:desc', label: 'Admitted (newest)' },
+  { key: 'admittedOn:asc', label: 'Admitted (oldest)' },
+  { key: 'durationDays:desc', label: 'Stay (longest)' },
+  { key: 'durationDays:asc', label: 'Stay (shortest)' },
+  { key: 'name:asc', label: 'Animal (A–Z)' },
+  { key: 'condition:asc', label: 'Condition (A–Z)' },
+  { key: 'hospital:asc', label: 'Hospital (A–Z)' }
+]
+const ADM_SORT_DEFAULT = ADM_SORTS[0].key
+
+const AdmissionsSection: React.FC<{ admissions: Admission[]; onAnimal: (aid: string) => void }> = ({ admissions, onAnimal }) => {
   const theme = useTheme() as any
   const c = cc(theme)
   const heroPhoto = React.useContext(HeroPhotoContext)
@@ -134,6 +150,7 @@ const AdmissionsSection: React.FC<{ admissions: Admission[]; portrait: boolean; 
   const [q, setQ] = useState('')
   const [site, setSite] = useState<string | null>(null)
   const [hospital, setHospital] = useState<string | null>(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
   // the section's OWN period filter (user call 2026-09-02) — defaults to All time and works
   // on the full admission history, independent of the page window up top
   const [range, setRange] = useState<RangeSelection>({ preset: 'all', start: null, end: null })
@@ -142,19 +159,24 @@ const AdmissionsSection: React.FC<{ admissions: Admission[]; portrait: boolean; 
   const sites = useMemo(() => Array.from(new Set(admissions.map(a => a.site).filter(Boolean))).sort(), [admissions])
   const hospitals = useMemo(() => Array.from(new Set(admissions.map(a => a.hospital).filter(Boolean))).sort(), [admissions])
 
-  // search + dropdowns scope EVERY tab — the tab counts follow so a tab never lies about its rows
-  const scoped = useMemo(() => {
+  // period + site + search scope (the hospital facet's live counts come from here)
+  const preHospital = useMemo(() => {
     const needle = q.trim().toLowerCase()
 
     return admissions.filter(
       a =>
         inWin(a.admittedOn) &&
         (!site || a.site === site) &&
-        (!hospital || a.hospital === hospital) &&
         (!needle || `${a.name} ${a.aid} ${a.site} ${a.hospital} ${a.condition}`.toLowerCase().includes(needle))
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [admissions, site, hospital, q, range])
+  }, [admissions, site, q, range])
+
+  // search + filters scope EVERY tab — the tab counts follow so a tab never lies about its rows
+  const scoped = useMemo(
+    () => (hospital ? preHospital.filter(a => a.hospital === hospital) : preHospital),
+    [preHospital, hospital]
+  )
 
   const statusOf = (a: Admission): AdmTab => (a.outcome === 'died' ? 'mortality' : a.status === 'active' ? 'admitted' : 'discharged')
   const counts = useMemo(() => {
@@ -204,11 +226,11 @@ const AdmissionsSection: React.FC<{ admissions: Admission[]; portrait: boolean; 
     )
   }
 
-  // Long names never truncate — wrap to a second line inside the tall card rows.
+  // Long names never truncate — wrap to a second line inside the card.
   const wrapCell = (v: React.ReactNode, color?: string, weight = 500) => (
     <Typography
       sx={{
-        fontSize: '1rem',
+        ...skin.bodySx,
         fontWeight: weight,
         color: color || c.OnSurfaceVariant,
         whiteSpace: 'normal',
@@ -224,25 +246,22 @@ const AdmissionsSection: React.FC<{ admissions: Admission[]; portrait: boolean; 
   )
 
   const columns: GridColDef[] = [
-    // column order (user call 2026-09-02): Animal · Admitted · [Discharged/Died] · Stay · Condition · Hospital
-    { field: 'name', headerName: 'Animal', flex: 1, minWidth: 380, renderCell: p => animalCardCell(p.row) },
-    { field: 'admittedOn', headerName: 'Admitted', width: 150, renderCell: p => txt(fmtDate(p.row.admittedOn), c.neutralSecondary) },
+    // field order (user call 2026-09-02): Animal · Admitted · [Discharged/Died] · Stay · Condition · Hospital
+    { field: 'name', headerName: 'Animal', flex: 1, renderCell: p => animalCardCell(p.row) },
+    { field: 'admittedOn', headerName: 'Admitted', renderCell: p => txt(fmtDate(p.row.admittedOn), c.neutralSecondary) },
     ...(tab === 'discharged'
-      ? [{ field: 'endDate', headerName: 'Discharged', width: 150, renderCell: (p: any) => txt(fmtDate(p.row.endDate), c.neutralSecondary) } as GridColDef]
+      ? [{ field: 'endDate', headerName: 'Discharged', renderCell: (p: any) => txt(fmtDate(p.row.endDate), c.neutralSecondary) } as GridColDef]
       : []),
     ...(tab === 'mortality'
-      ? [{ field: 'endDate', headerName: 'Died', width: 150, renderCell: (p: any) => txt(fmtDate(p.row.endDate), skin.TONE_TYPE.bad) } as GridColDef]
+      ? [{ field: 'endDate', headerName: 'Died', renderCell: (p: any) => txt(fmtDate(p.row.endDate), skin.TONE_TYPE.bad) } as GridColDef]
       : []),
     {
       field: 'durationDays',
       headerName: 'Stay',
-      width: 110,
-      align: 'right',
-      headerAlign: 'right',
       renderCell: p => txt(`${Number(p.row.durationDays).toLocaleString()} D`, tab === 'admitted' && p.row.durationDays > 7 ? skin.CORAL : c.neutralSecondary, 600)
     },
-    { field: 'condition', headerName: 'Condition', width: 180, renderCell: p => wrapCell(p.row.condition, c.OnSurfaceVariant, 600) },
-    { field: 'hospital', headerName: 'Hospital', width: 200, renderCell: p => wrapCell(p.row.hospital, c.neutralSecondary) }
+    { field: 'condition', headerName: 'Condition', renderCell: p => wrapCell(p.row.condition, c.OnSurfaceVariant, 600) },
+    { field: 'hospital', headerName: 'Hospital', renderCell: p => wrapCell(p.row.hospital, c.neutralSecondary) }
   ]
 
   const TABS: { key: AdmTab; label: string }[] = [
@@ -251,115 +270,106 @@ const AdmissionsSection: React.FC<{ admissions: Admission[]; portrait: boolean; 
     { key: 'discharged', label: 'Discharged' },
     { key: 'mortality', label: 'Mortality' }
   ]
-  const statusTabs = (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap', overflowX: 'auto', ...thinScrollbarSx(theme) }}>
-      {TABS.map(m => {
-        const active = tab === m.key
 
-        return (
-          <Box
-            key={m.key}
-            onClick={() => {
-              setTab(m.key)
-              resetPage()
-            }}
-            role='tab'
-            aria-selected={active}
-            sx={{ display: 'flex', alignItems: 'center', gap: 1.25, py: 0.5, flexShrink: 0, borderBottom: '2.5px solid', borderColor: active ? skin.ACCENT_FILL : 'transparent', cursor: 'pointer', transition: 'all 0.15s ease', '&:hover': { borderColor: active ? skin.ACCENT_FILL : c.OutlineVariant } }}
-          >
-            <Typography variant='body1' sx={{ fontWeight: 600, color: active ? skin.ACCENT_INK : c.neutralSecondary, whiteSpace: 'nowrap' }}>
-              {m.label}
-            </Typography>
-            <Typography variant='body1' sx={{ fontWeight: 700, color: active ? skin.ACCENT_INK : c.Outline, fontVariantNumeric: 'tabular-nums' }}>
-              {counts[m.key].toLocaleString()}
-            </Typography>
-          </Box>
-        )
-      })}
-    </Box>
-  )
+  /* ── filter sheet: Hospital (ONE hospital or all — the old single-choice dropdown;
+     tapping the picked one clears it) + Sort (single, uncounted) ── */
+  const sortValue = `${tbl.sortModel[0]?.field}:${tbl.sortModel[0]?.sort}`
+  const hospitalOptions = hospitals.map(h => ({ value: h, label: h, count: preHospital.filter(a => a.hospital === h).length }))
+  const sheetSections = [
+    ...(hospitals.length > 1 ? [{ key: 'hospital', label: 'Hospital', single: true, clearable: true, options: hospitalOptions }] : []),
+    { key: 'sort', label: 'Sort', single: true, uncounted: true, options: ADM_SORTS.map(o => ({ value: o.key, label: o.label })) }
+  ]
+  const applySheet = (sel: Record<string, string[]>) => {
+    setHospital(sel.hospital?.[0] ?? null)
+    const [field, sort] = (sel.sort?.[0] || ADM_SORT_DEFAULT).split(':')
+    tbl.handleSortModel([{ field, sort: sort as 'asc' | 'desc' }])
+    resetPage()
+  }
 
-  const controls = (
-    // ONE row (user calls 2026-09-02): search FIRST as a compact dropdown-width pill, then
-    // Site · Hospital · Period. Tapping the search expands it over this whole row (hence
-    // position:relative); leaving it collapses back, keeping a live query visible.
-    // Mobile V1 kit: the expand search square sits at the row's END and grows over the chips.
-    <SearchPill
-      expand
-      value={q}
-      onChange={v => {
-        setQ(v)
-        resetPage()
-      }}
-      placeholder='Search animals…'
-      sx={{ width: portrait ? '100%' : undefined }}
-    >
-      {sites.length > 1 && (
-        // THE standard site dropdown (2026-09-02): bottom-sheet picker with per-site counts
-        <SiteFilterSelect
-          fill
-          sites={sites.map(name => ({ site: name, caption: `${admissions.filter(a => a.site === name).length.toLocaleString()} admissions` }))}
-          value={site}
-          onChange={v => {
-            setSite(v)
-            resetPage()
-          }}
-          allCaption={`${admissions.length.toLocaleString()} admissions`}
-        />
-      )}
-      {hospitals.length > 1 && (
-        <CategoryFilter
-          options={hospitals}
-          value={hospital}
-          onChange={v => {
-            setHospital(v)
-            resetPage()
-          }}
-          icon='mdi:hospital-building'
-          placeholder='All Hospitals'
-          fill
-        />
-      )}
-      <DashboardDateRange
-        value={range}
-        onChange={r => {
-          setRange(r)
-          resetPage()
-        }}
-      />
-    </SearchPill>
-  )
-
-  const stackedHeader = (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%', minWidth: 0 }}>
-      {statusTabs}
-      {controls}
-    </Box>
-  )
+  // Filter badge = every applied filter (site + period chips, the hospital pick); Clear all
+  // in the sheet resets all of them.
+  const filterCount = (site ? 1 : 0) + (range.preset !== 'all' ? 1 : 0) + (hospital ? 1 : 0)
 
   return (
-    <SectionCard title={portrait ? stackedHeader : statusTabs} action={portrait ? undefined : controls} titleMb={2}>
-      {rows.length ? (
-        <DetailTable
-          columns={columns}
-          rows={tbl.rows}
-          total={tbl.total}
-          paginationModel={tbl.paginationModel}
-          setPaginationModel={tbl.setPaginationModel}
-          sortModel={tbl.sortModel}
-          handleSortModel={tbl.handleSortModel}
-          rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
-          stickyFields={['name']} // HARD RULE: identity columns pinned when the table scrolls
-          onRowClick={(p: { row: Admission }) => onAnimal(p.row.aid)}
-        />
-      ) : (
-        <EmptyState
-          message={
-            tab === 'admitted' ? 'No animals admitted right now' : tab === 'discharged' ? 'No discharges in this period' : 'No deaths in care this period'
-          }
-        />
-      )}
-    </SectionCard>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
+      {/* Top block: status tabs → the ONE controls row */}
+      <ListHeaderCard
+        tabs={
+          <TabRail
+            tabs={TABS.map(m => ({ key: m.key, label: m.label, count: counts[m.key] }))}
+            value={tab}
+            onChange={k => {
+              setTab(k)
+              resetPage()
+            }}
+            inset={skin.CARD_PAD}
+          />
+        }
+      >
+        <ListControls
+          search={q}
+          onSearch={v => {
+            setQ(v)
+            resetPage()
+          }}
+          searchPlaceholder='Search animals…'
+          onFilter={() => setSheetOpen(true)}
+          filterCount={filterCount}
+        >
+          {sites.length > 1 && (
+            // THE standard site dropdown (2026-09-02): bottom-sheet picker with per-site counts
+            <SiteFilterSelect
+              fill
+              sites={sites.map(name => ({ site: name, caption: `${admissions.filter(a => a.site === name).length.toLocaleString()} admissions` }))}
+              value={site}
+              onChange={v => {
+                setSite(v)
+                resetPage()
+              }}
+              allCaption={`${admissions.length.toLocaleString()} admissions`}
+            />
+          )}
+          <PeriodDropChip
+            fill
+            value={range}
+            onChange={r => {
+              setRange(r)
+              resetPage()
+            }}
+          />
+        </ListControls>
+      </ListHeaderCard>
+
+      <CardTable
+        columns={columns}
+        rows={tbl.rows}
+        total={tbl.total}
+        paginationModel={tbl.paginationModel}
+        setPaginationModel={tbl.setPaginationModel}
+        sortModel={tbl.sortModel}
+        handleSortModel={tbl.handleSortModel}
+        sortStrip={false} // Sort lives in the filter sheet
+        identityField='name'
+        fullFields={['condition', 'hospital']}
+        onRowClick={(p: { row: Admission }) => onAnimal(p.row.aid)}
+        emptyTitle={
+          tab === 'admitted' ? 'No animals admitted right now' : tab === 'discharged' ? 'No discharges in this period' : 'No deaths in care this period'
+        }
+      />
+
+      <SpeciesFilterSheet
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        title='Filters'
+        sections={sheetSections}
+        selected={{ hospital: hospital ? [hospital] : [], sort: [ADM_SORTS.some(o => o.key === sortValue) ? sortValue : ADM_SORT_DEFAULT] }}
+        onApply={applySheet}
+        onClearAll={() => {
+          setSite(null)
+          setRange({ preset: 'all', start: null, end: null })
+        }}
+      />
+    </Box>
   )
 }
 
@@ -371,10 +381,6 @@ interface Props {
 const HospitalTab: React.FC<Props> = ({ clinical }) => {
   const theme = useTheme() as any
 
-  // Portrait-only reshape (2026-08-24): trend chart full width, then Outcomes ·
-  // By Hospital side by side, then Length of Stay · Surgery side by side (Surgery
-  // becomes its own card). Landscape keeps the original two-row 1.3fr/1fr layout.
-  const portrait = useMediaQuery('(orientation: portrait)')
   const c = cc(theme)
   const [range, setRange] = useState<RangeSelection>({ preset: 'all', start: null, end: null })
 
@@ -631,7 +637,7 @@ const HospitalTab: React.FC<Props> = ({ clinical }) => {
         <Typography variant='subtitle1' sx={{ fontSize: '20px', fontWeight: 600, whiteSpace: 'nowrap', color: skin.INK }}>
           Hospital Overview
         </Typography>
-        <DashboardDateRange value={range} onChange={setRange} />
+        <PeriodDropChip value={range} onChange={setRange} />
       </Box>
 
       {/* Row 1b · triage signals — the standard StatBand strip (the dark V5 band retired
@@ -796,7 +802,7 @@ const HospitalTab: React.FC<Props> = ({ clinical }) => {
 
       {/* Row 4 · the patients themselves — Admitted / Discharged / Mortality (user call
           2026-09-02, replacing the Outcomes donut + by-hospital rollup) */}
-      <AdmissionsSection admissions={allAdmissions} portrait={portrait} onAnimal={aid => setRecordAid(aid)} />
+      <AdmissionsSection admissions={allAdmissions} onAnimal={aid => setRecordAid(aid)} />
 
       <SignalDrawer payload={drill} onClose={() => setDrill(null)} onAnimal={aid => setRecordAid(aid)} />
       <AnimalHealthRecord aid={recordAid} clinical={clinical} onClose={() => setRecordAid(null)} />

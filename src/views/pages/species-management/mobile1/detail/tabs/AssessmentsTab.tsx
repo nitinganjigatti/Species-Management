@@ -9,7 +9,6 @@ import type { AssessmentAnimal, CatTypeItem, SpeciesAssessments } from 'src/type
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import { BarColumns } from 'src/views/pages/species-management/mobile1/marks'
 import {
-  SearchPill,
   SiteFilterSelect,
   AnimalIdCard,
   CardTable,
@@ -22,18 +21,22 @@ import {
   HeaderSubTabs,
   HeroPhotoContext,
   IntelligenceCard,
+  ListControls,
   PillSelect,
   RangeBar,
+  ListHeaderCard,
   SectionCard,
   SheetRow,
   SignalsGrid,
   Sparkline,
   StatTile,
   synthAnimalIdentity,
+  TabRail,
   TileGrid,
   VBarChart
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
+import { SortButton } from 'src/views/pages/species-management/mobile1/list/SortSheet'
 import { resolveRange, type RangePreset } from 'src/views/pages/species-management/mobile1/dashboard/DashboardDateRange'
 
 /* ------------------------------------------------------------------ helpers */
@@ -249,21 +252,64 @@ function useSiteSearch<T extends { name?: string; antzId?: string; site?: string
   return { q, setQ, site, setSite, sites, filtered }
 }
 
-const TableControls: React.FC<{
-  ctl: { q: string; setQ: (v: string) => void; site: string | null; setSite: (v: string | null) => void; sites: string[] }
-  placeholder?: string
-}> = ({ ctl, placeholder = 'Search animals…' }) => (
-  // Lives in the table card's header row (user call 2026-09-01) — search wears the
-  // in-white-section grey per the contextual search standard.
-  // Phone (Mobile V1): ONE row — the search flexes into whatever the site pill leaves.
-  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%', minWidth: 0 }}>
-    <SearchPill value={ctl.q} onChange={ctl.setQ} placeholder={placeholder} sx={{ flex: 1, minWidth: 0 }} />
-    {ctl.sites.length > 1 && (
-      // THE standard site dropdown (2026-09-02): bottom-sheet picker
-      <SiteFilterSelect sites={ctl.sites.map(name => ({ site: name }))} value={ctl.site} onChange={v => ctl.setSite(v)} />
-    )}
-  </Box>
-)
+/* Phone Sort (Mobile V1 kit pass 2026-12-09): cards have no headers to tap, so each list's
+   sortable fields ride a SortButton drop chip in its ListControls row — both directions of
+   every field the table header used to sort on. Key = "<field>:<dir>" (useSortableTable). */
+type SortKind = 'num' | 'text' | 'date'
+const sortOptions = (spec: [string, string, SortKind][]) =>
+  spec.flatMap(([f, label, kind]) =>
+    kind === 'text'
+      ? [
+          { key: `${f}:asc`, label: `${label} (A–Z)` },
+          { key: `${f}:desc`, label: `${label} (Z–A)` }
+        ]
+      : kind === 'date'
+      ? [
+          { key: `${f}:desc`, label: `${label} (newest)` },
+          { key: `${f}:asc`, label: `${label} (oldest)` }
+        ]
+      : [
+          { key: `${f}:desc`, label: `${label} (high–low)` },
+          { key: `${f}:asc`, label: `${label} (low–high)` }
+        ]
+  )
+const sortKeyOf = (m: { field: string; sort?: string | null }[]) => `${m[0]?.field}:${m[0]?.sort}`
+const sortModelOf = (k: string) => {
+  const [field, sort] = k.split(':')
+
+  return [{ field, sort: sort as 'asc' | 'desc' }]
+}
+
+const POP_SORTS = sortOptions([
+  ['weight', 'Weight', 'num'],
+  ['bcs', 'BCS', 'num'],
+  ['trend', 'Overall %', 'num'],
+  ['name', 'Animal', 'text']
+])
+const NUMERIC_SORTS = sortOptions([
+  ['value', 'Value', 'num'],
+  ['dev', 'vs Avg', 'num'],
+  ['lastDate', 'Last Assessed', 'date'],
+  ['name', 'Animal', 'text']
+])
+const WEIGHT_SORTS = sortOptions([
+  ['weight', 'Weight', 'num'],
+  ['trend', 'Overall %', 'num'],
+  ['name', 'Animal', 'text']
+])
+const BCS_SORTS = sortOptions([
+  ['bcs', 'BCS', 'num'],
+  ['weight', 'Weight', 'num'],
+  ['lastDate', 'Last Assessed', 'date'],
+  ['name', 'Animal', 'text']
+])
+const OUTLIER_SORTS = sortOptions([
+  ['dev', 'Deviation', 'num'],
+  ['value', 'Value', 'num'],
+  ['avg', 'Species Avg', 'num'],
+  ['metric', 'Metric', 'text'],
+  ['name', 'Animal', 'text']
+])
 
 /* ------------------------------------------------------------------ Population table */
 
@@ -331,26 +377,37 @@ const PopulationTable: React.FC<{ animals: AssessmentAnimal[]; onAnimal: (id: st
   ]
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      {/* Controls live inside the table card (user call 2026-09-01). */}
-      <SectionCard titleMb={4} title={<TableControls ctl={ctl} />}>
-        {tbl.total ? (
-          <CardTable
-            columns={columns}
-            rows={tbl.rows}
-            total={tbl.total}
-            paginationModel={tbl.paginationModel}
-            setPaginationModel={tbl.setPaginationModel}
-            sortModel={tbl.sortModel}
-            handleSortModel={tbl.handleSortModel}
-            rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
-            stickyFields={['name']} // HARD RULE: identity column pinned when the table scrolls
-            onRowClick={(p: { row: { antzId: string } }) => onAnimal(p.row.antzId)}
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
+      {/* Top block (Mobile V1 kit, the Population layout): title → the ONE controls row
+          (Site ▾ · Sort ▾ · expand search); every animal its own card below, pager strip last. */}
+      <ListHeaderCard title='Animals' count={tbl.total}>
+        <ListControls search={ctl.q} onSearch={ctl.setQ} searchPlaceholder='Search animals…'>
+          {ctl.sites.length > 1 && (
+            // THE standard site dropdown (2026-09-02): bottom-sheet picker
+            <SiteFilterSelect fill sites={ctl.sites.map(name => ({ site: name }))} value={ctl.site} onChange={v => ctl.setSite(v)} />
+          )}
+          <SortButton
+            fill
+            options={POP_SORTS}
+            value={POP_SORTS.some(o => o.key === sortKeyOf(tbl.sortModel)) ? sortKeyOf(tbl.sortModel) : POP_SORTS[0].key}
+            onChange={k => tbl.handleSortModel(sortModelOf(k))}
           />
-        ) : (
-          <EmptyState message='No animals match your filters' />
-        )}
-      </SectionCard>
+        </ListControls>
+      </ListHeaderCard>
+      <CardTable
+        columns={columns}
+        rows={tbl.rows}
+        total={tbl.total}
+        paginationModel={tbl.paginationModel}
+        setPaginationModel={tbl.setPaginationModel}
+        sortModel={tbl.sortModel}
+        handleSortModel={tbl.handleSortModel}
+        sortStrip={false} // Sort rides the header's Sort drop chip
+        rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
+        stickyFields={['name']} // HARD RULE: identity column pinned when the table scrolls
+        onRowClick={(p: { row: { antzId: string } }) => onAnimal(p.row.antzId)}
+        emptyTitle='No animals match your filters'
+      />
     </Box>
   )
 }
@@ -463,26 +520,37 @@ const NumericTypePanel: React.FC<{
           />
         )}
       </Box>
-      {/* Controls live inside the table card (user call 2026-09-01). */}
-      <SectionCard titleMb={4} title={<TableControls ctl={ctl} />}>
-        {tbl.total ? (
-          <CardTable
-            columns={columns}
-            rows={tbl.rows}
-            total={tbl.total}
-            paginationModel={tbl.paginationModel}
-            setPaginationModel={tbl.setPaginationModel}
-            sortModel={tbl.sortModel}
-            handleSortModel={tbl.handleSortModel}
-            rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
-            stickyFields={['name']} // HARD RULE: identity column pinned when the table scrolls
-            onRowClick={(p: { row: { antzId: string } }) => onAnimal(p.row.antzId)}
-            fullFields={['value']}
+      {/* Top block (Mobile V1 kit, the Population layout): title → the ONE controls row
+          (Site ▾ · Sort ▾ · expand search); every animal its own card below, pager strip last. */}
+      <ListHeaderCard title='Animals' count={tbl.total}>
+        <ListControls search={ctl.q} onSearch={ctl.setQ} searchPlaceholder='Search animals…'>
+          {ctl.sites.length > 1 && (
+            // THE standard site dropdown (2026-09-02): bottom-sheet picker
+            <SiteFilterSelect fill sites={ctl.sites.map(name => ({ site: name }))} value={ctl.site} onChange={v => ctl.setSite(v)} />
+          )}
+          <SortButton
+            fill
+            options={NUMERIC_SORTS}
+            value={NUMERIC_SORTS.some(o => o.key === sortKeyOf(tbl.sortModel)) ? sortKeyOf(tbl.sortModel) : NUMERIC_SORTS[0].key}
+            onChange={k => tbl.handleSortModel(sortModelOf(k))}
           />
-        ) : (
-          <EmptyState message='No animals match your filters' />
-        )}
-      </SectionCard>
+        </ListControls>
+      </ListHeaderCard>
+      <CardTable
+        columns={columns}
+        rows={tbl.rows}
+        total={tbl.total}
+        paginationModel={tbl.paginationModel}
+        setPaginationModel={tbl.setPaginationModel}
+        sortModel={tbl.sortModel}
+        handleSortModel={tbl.handleSortModel}
+        sortStrip={false} // Sort rides the header's Sort drop chip
+        rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
+        stickyFields={['name']} // HARD RULE: identity column pinned when the table scrolls
+        onRowClick={(p: { row: { antzId: string } }) => onAnimal(p.row.antzId)}
+        fullFields={['value']}
+        emptyTitle='No animals match your filters'
+      />
     </Box>
   )
 }
@@ -587,26 +655,37 @@ const WeightPanel: React.FC<{ a: SpeciesAssessments; onAnimal: (id: string) => v
           />
         )}
       </Box>
-      {/* Controls live inside the table card (user call 2026-09-01). */}
-      <SectionCard titleMb={4} title={<TableControls ctl={ctl} />}>
-        {tbl.total ? (
-          <CardTable
-            columns={columns}
-            rows={tbl.rows}
-            total={tbl.total}
-            paginationModel={tbl.paginationModel}
-            setPaginationModel={tbl.setPaginationModel}
-            sortModel={tbl.sortModel}
-            handleSortModel={tbl.handleSortModel}
-            rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
-            stickyFields={['name']} // HARD RULE: identity column pinned when the table scrolls
-            onRowClick={(p: { row: { antzId: string } }) => onAnimal(p.row.antzId)}
-            fullFields={['weight']}
+      {/* Top block (Mobile V1 kit, the Population layout): title → the ONE controls row
+          (Site ▾ · Sort ▾ · expand search); every animal its own card below, pager strip last. */}
+      <ListHeaderCard title='Animals' count={tbl.total}>
+        <ListControls search={ctl.q} onSearch={ctl.setQ} searchPlaceholder='Search animals…'>
+          {ctl.sites.length > 1 && (
+            // THE standard site dropdown (2026-09-02): bottom-sheet picker
+            <SiteFilterSelect fill sites={ctl.sites.map(name => ({ site: name }))} value={ctl.site} onChange={v => ctl.setSite(v)} />
+          )}
+          <SortButton
+            fill
+            options={WEIGHT_SORTS}
+            value={WEIGHT_SORTS.some(o => o.key === sortKeyOf(tbl.sortModel)) ? sortKeyOf(tbl.sortModel) : WEIGHT_SORTS[0].key}
+            onChange={k => tbl.handleSortModel(sortModelOf(k))}
           />
-        ) : (
-          <EmptyState message='No animals match your filters' />
-        )}
-      </SectionCard>
+        </ListControls>
+      </ListHeaderCard>
+      <CardTable
+        columns={columns}
+        rows={tbl.rows}
+        total={tbl.total}
+        paginationModel={tbl.paginationModel}
+        setPaginationModel={tbl.setPaginationModel}
+        sortModel={tbl.sortModel}
+        handleSortModel={tbl.handleSortModel}
+        sortStrip={false} // Sort rides the header's Sort drop chip
+        rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
+        stickyFields={['name']} // HARD RULE: identity column pinned when the table scrolls
+        onRowClick={(p: { row: { antzId: string } }) => onAnimal(p.row.antzId)}
+        fullFields={['weight']}
+        emptyTitle='No animals match your filters'
+      />
     </Box>
   )
 }
@@ -720,26 +799,37 @@ const BcsPanel: React.FC<{ a: SpeciesAssessments; onAnimal: (id: string) => void
           />
         )}
       </Box>
-      {/* Controls live inside the table card (user call 2026-09-01). */}
-      <SectionCard titleMb={4} title={<TableControls ctl={ctl} />}>
-        {tbl.total ? (
-          <CardTable
-            columns={columns}
-            rows={tbl.rows}
-            total={tbl.total}
-            paginationModel={tbl.paginationModel}
-            setPaginationModel={tbl.setPaginationModel}
-            sortModel={tbl.sortModel}
-            handleSortModel={tbl.handleSortModel}
-            rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
-            stickyFields={['name']} // HARD RULE: identity column pinned when the table scrolls
-            onRowClick={(p: { row: { antzId: string } }) => onAnimal(p.row.antzId)}
-            fullFields={['bcs']}
+      {/* Top block (Mobile V1 kit, the Population layout): title → the ONE controls row
+          (Site ▾ · Sort ▾ · expand search); every animal its own card below, pager strip last. */}
+      <ListHeaderCard title='Animals' count={tbl.total}>
+        <ListControls search={ctl.q} onSearch={ctl.setQ} searchPlaceholder='Search animals…'>
+          {ctl.sites.length > 1 && (
+            // THE standard site dropdown (2026-09-02): bottom-sheet picker
+            <SiteFilterSelect fill sites={ctl.sites.map(name => ({ site: name }))} value={ctl.site} onChange={v => ctl.setSite(v)} />
+          )}
+          <SortButton
+            fill
+            options={BCS_SORTS}
+            value={BCS_SORTS.some(o => o.key === sortKeyOf(tbl.sortModel)) ? sortKeyOf(tbl.sortModel) : BCS_SORTS[0].key}
+            onChange={k => tbl.handleSortModel(sortModelOf(k))}
           />
-        ) : (
-          <EmptyState message='No animals match your filters' />
-        )}
-      </SectionCard>
+        </ListControls>
+      </ListHeaderCard>
+      <CardTable
+        columns={columns}
+        rows={tbl.rows}
+        total={tbl.total}
+        paginationModel={tbl.paginationModel}
+        setPaginationModel={tbl.setPaginationModel}
+        sortModel={tbl.sortModel}
+        handleSortModel={tbl.handleSortModel}
+        sortStrip={false} // Sort rides the header's Sort drop chip
+        rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
+        stickyFields={['name']} // HARD RULE: identity column pinned when the table scrolls
+        onRowClick={(p: { row: { antzId: string } }) => onAnimal(p.row.antzId)}
+        fullFields={['bcs']}
+        emptyTitle='No animals match your filters'
+      />
     </Box>
   )
 }
@@ -749,57 +839,6 @@ const BcsPanel: React.FC<{ a: SpeciesAssessments; onAnimal: (id: string) => void
 // Synthetic sub-type keys for Physical Health's built-in weight / BCS views.
 const SYN_WEIGHT = '__weight__'
 const SYN_BCS = '__bcs__'
-
-const Pills: React.FC<{ options: { key: string; label: string }[]; value: string; onChange: (k: string) => void }> = ({ options, value, onChange }) => {
-  const theme = useTheme() as any
-  const c = cc(theme)
-
-  return (
-    // Phone: ONE row that scrolls (never wraps) — the sub-type rail, bled to the screen
-    // edge so the clipped pill at the edge reads as "more"; 44px tap height.
-    <Box
-      sx={{
-        display: 'flex',
-        gap: 2,
-        overflowX: 'auto',
-        mx: `-${skin.GUTTER}px`,
-        px: `${skin.GUTTER}px`,
-        scrollbarWidth: 'none',
-        '&::-webkit-scrollbar': { display: 'none' },
-        WebkitOverflowScrolling: 'touch'
-      }}
-    >
-      {options.map(o => {
-        const on = o.key === value
-
-        return (
-          <Box
-            key={o.key}
-            onClick={() => onChange(o.key)}
-            sx={{
-              flexShrink: 0,
-              height: skin.TAP,
-              display: 'flex',
-              alignItems: 'center',
-              px: '16px',
-              borderRadius: '999px',
-              cursor: 'pointer',
-              border: `1px solid ${on ? skin.TAB_PILL : skin.HAIR}`,
-              backgroundColor: on ? skin.TAB_PILL : '#ffffff',
-              ...skin.cardPressSx,
-              transition: skin.phoneTransition(['transform', 'background-color', 'border-color']),
-              ...(!on && { '&:hover': { backgroundColor: skin.ROW_HOVER } })
-            }}
-          >
-            <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 500, color: on ? '#ffffff' : skin.INK2, whiteSpace: 'nowrap', transition: skin.phoneTransition(['color']) }}>
-              {o.label}
-            </Typography>
-          </Box>
-        )
-      })}
-    </Box>
-  )
-}
 
 const CategoryPanel: React.FC<{
   a: SpeciesAssessments
@@ -842,8 +881,9 @@ const CategoryPanel: React.FC<{
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      {options.length > 1 && <Pills options={options} value={current} onChange={setSel} />}
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
+      {/* sub-type rail = the kit pill TabRail, one scrolling row bled to the screen edge */}
+      {options.length > 1 && <TabRail variant='pill' tabs={options} value={current} onChange={setSel} inset={skin.GUTTER} />}
       {renderPanel()}
     </Box>
   )
@@ -1030,7 +1070,7 @@ const StripTypeTable: React.FC<{
   ]
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       {changed > 0 && (
         <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.5, alignSelf: 'flex-start', maxWidth: '100%', px: 3, py: 1.25, borderRadius: '999px', bgcolor: skin.TONE_SOFT.warn }}>
           <Typography sx={{ fontSize: `${skin.FS_TITLE}px`, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: skin.TONE_TYPE.warn }}>{changed}</Typography>
@@ -1040,42 +1080,34 @@ const StripTypeTable: React.FC<{
         </Box>
       )}
 
-      {/* Phone (Mobile V1): count heading, then the controls STACK — search on its own
-          row, entries + site pickers side by side at equal width (never a wrapped row). */}
-      <SectionCard
-        title={
-          <Typography sx={{ ...skin.cardHeadingSx, fontVariantNumeric: 'tabular-nums' }}>
-            {tbl.total.toLocaleString()} animal{tbl.total === 1 ? '' : 's'}
-          </Typography>
-        }
-        titleMb={2}
-      >
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 1 }}>
-          <SearchPill value={q} onChange={setQ} placeholder='Search animal…' sx={{ width: '100%' }} />
-          <Box sx={{ ...skin.equalRowSx, '& > *': { minWidth: 0 }, '& .MuiInputBase-root': { width: '100%' } }}>
-            <PillSelect value={entries} items={ENTRIES_FILTERS.map(f => ({ value: f.key, label: f.label }))} onChange={v => setEntries(v as EntriesFilter)} minWidth={0} />
-            {stripSites.length > 1 && (
-              // THE standard site dropdown (2026-09-02): bottom-sheet picker
-              <SiteFilterSelect sites={stripSites.map(name => ({ site: name }))} value={siteSel} onChange={v => setSiteSel(v)} />
-            )}
-          </Box>
-        </Box>
-        {tbl.total ? (
-          <CardTable
-            columns={columns}
-            rows={tbl.rows}
-            total={tbl.total}
-            paginationModel={tbl.paginationModel}
-            setPaginationModel={tbl.setPaginationModel}
-            rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
-            onRowClick={p => onAnimal(p.row.id)}
-            stickyFields={['name']} // HARD RULE: identity column pinned when the table scrolls
-            fullFields={['latest']}
+      {/* Top block (Mobile V1 kit, the Population layout): title → the ONE controls row
+          (Entries ▾ · Site ▾ · expand search); every animal's timeline its own card below. */}
+      <ListHeaderCard title='Animals' count={tbl.total}>
+        <ListControls search={q} onSearch={setQ} searchPlaceholder='Search animal…'>
+          <PillSelect
+            fill
+            value={entries}
+            items={ENTRIES_FILTERS.map(f => ({ value: f.key, label: f.label }))}
+            onChange={v => setEntries(v as EntriesFilter)}
           />
-        ) : (
-          <EmptyState message='No matching animals' />
-        )}
-      </SectionCard>
+          {stripSites.length > 1 && (
+            // THE standard site dropdown (2026-09-02): bottom-sheet picker
+            <SiteFilterSelect fill sites={stripSites.map(name => ({ site: name }))} value={siteSel} onChange={v => setSiteSel(v)} />
+          )}
+        </ListControls>
+      </ListHeaderCard>
+      <CardTable
+        columns={columns}
+        rows={tbl.rows}
+        total={tbl.total}
+        paginationModel={tbl.paginationModel}
+        setPaginationModel={tbl.setPaginationModel}
+        rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
+        onRowClick={p => onAnimal(p.row.id)}
+        stickyFields={['name']} // HARD RULE: identity column pinned when the table scrolls
+        fullFields={['latest']}
+        emptyTitle='No matching animals'
+      />
     </Box>
   )
 }
@@ -1103,9 +1135,9 @@ const StripPanel: React.FC<{
   if (!types.length || !current) return <EmptyState message='No assessment types recorded for this category' />
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       {options.length > 1 && (
-        <Pills options={options} value={options[idx].key} onChange={k => setSelIdx(Number(k.replace('t', '')))} />
+        <TabRail variant='pill' tabs={options} value={options[idx].key} onChange={k => setSelIdx(Number(k.replace('t', '')))} inset={skin.GUTTER} />
       )}
 
       {current.display === 'numeric' && LEGACY_PANEL_TYPES.has(current.type) ? (
@@ -1319,7 +1351,7 @@ const AlertsPanel: React.FC<{ a: SpeciesAssessments; onOpenGroup: (g: AlertGroup
                     ...skin.cardSx,
                     p: `${skin.CARD_PAD}px`,
                     ...skin.cardPressSx,
-                    '&:hover': { backgroundColor: '#fcfcfb' }
+                    '&:hover': { backgroundColor: skin.ROW_HOVER }
                   }}
                 >
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -1416,27 +1448,38 @@ const AlertsPanel: React.FC<{ a: SpeciesAssessments; onOpenGroup: (g: AlertGroup
 
       {/* Section 3 — Measurement outliers */}
       {outlierRows.length > 0 && (
-        <Box>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
           <SectionLabel sub={`Values more than 30% from the species average · ${outlierRows.length} flagged`}>Measurement Outliers</SectionLabel>
-          {/* Controls live inside the table card (user call 2026-09-01). */}
-          <SectionCard titleMb={4} title={<TableControls ctl={outlierCtl} />}>
-            {outlierTbl.total ? (
-              <CardTable
-                columns={outlierCols}
-                rows={outlierTbl.rows}
-                total={outlierTbl.total}
-                paginationModel={outlierTbl.paginationModel}
-                setPaginationModel={outlierTbl.setPaginationModel}
-                sortModel={outlierTbl.sortModel}
-                handleSortModel={outlierTbl.handleSortModel}
-                rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
-                stickyFields={['name']} // HARD RULE: identity column pinned when the table scrolls
-                onRowClick={(p: { row: { antzId: string } }) => onAnimal(p.row.antzId)}
+          {/* Top block (Mobile V1 kit, the Population layout): title → the ONE controls row
+              (Site ▾ · Sort ▾ · expand search); every animal its own card below, pager strip last. */}
+          <ListHeaderCard title='Outliers' count={outlierTbl.total}>
+            <ListControls search={outlierCtl.q} onSearch={outlierCtl.setQ} searchPlaceholder='Search animals…'>
+              {outlierCtl.sites.length > 1 && (
+                // THE standard site dropdown (2026-09-02): bottom-sheet picker
+                <SiteFilterSelect fill sites={outlierCtl.sites.map(name => ({ site: name }))} value={outlierCtl.site} onChange={v => outlierCtl.setSite(v)} />
+              )}
+              <SortButton
+                fill
+                options={OUTLIER_SORTS}
+                value={OUTLIER_SORTS.some(o => o.key === sortKeyOf(outlierTbl.sortModel)) ? sortKeyOf(outlierTbl.sortModel) : OUTLIER_SORTS[0].key}
+                onChange={k => outlierTbl.handleSortModel(sortModelOf(k))}
               />
-            ) : (
-              <EmptyState message='No animals match your filters' />
-            )}
-          </SectionCard>
+            </ListControls>
+          </ListHeaderCard>
+          <CardTable
+            columns={outlierCols}
+            rows={outlierTbl.rows}
+            total={outlierTbl.total}
+            paginationModel={outlierTbl.paginationModel}
+            setPaginationModel={outlierTbl.setPaginationModel}
+            sortModel={outlierTbl.sortModel}
+            handleSortModel={outlierTbl.handleSortModel}
+            sortStrip={false} // Sort rides the header's Sort drop chip
+            rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
+            stickyFields={['name']} // HARD RULE: identity column pinned when the table scrolls
+            onRowClick={(p: { row: { antzId: string } }) => onAnimal(p.row.antzId)}
+            emptyTitle='No animals match your filters'
+          />
         </Box>
       )}
     </Box>
@@ -1523,7 +1566,7 @@ const AnimalDrawer: React.FC<{ animal: AssessmentAnimal | null; speciesAvgWeight
                     key={cl.label}
                     sx={{
                       gridColumn: cells.length % 2 === 1 && i === cells.length - 1 ? '1 / -1' : undefined,
-                      bgcolor: '#ffffff',
+                      bgcolor: skin.cardSx.backgroundColor,
                       p: `${skin.CARD_PAD}px`,
                       minWidth: 0,
                       display: 'flex',
@@ -1563,7 +1606,7 @@ const AnimalDrawer: React.FC<{ animal: AssessmentAnimal | null; speciesAvgWeight
             <SectionCard title='Weight Trend' sx={{ mt: `${skin.STACK_GAP}px` }}>
               <BarColumns
                 bars={series2(animal.weightHistory).slice(-12).map(h => [axisDate(h.d), h.v] as [string, number])}
-                fill='#00abab'
+                fill={skin.SERIES[1]}
                 noun='kg'
                 height={160}
                 minSlot={64}

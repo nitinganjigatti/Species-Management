@@ -40,9 +40,10 @@ import {
   StatusChip,
   ViewToggle,
   TrendAreaChart,
-  CategoryFilter
+  CategoryFilter,
+  PeriodDropChip
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
-import DashboardDateRange, {
+import {
   resolveRange,
   type RangeSelection
 } from 'src/views/pages/species-management/mobile1/dashboard/DashboardDateRange'
@@ -983,7 +984,7 @@ const LabTab: React.FC<Props> = ({ clinical }) => {
       {/* ACT 1 • THE PULSE — act header carries the date range; the card stacks stats → chart
           title + range tabs → chart (no separate strip; the page already opens with the dark
           hero band, so the summary stays light and merged) */}
-      <ActHeader title='Lab Request Volume' action={<DashboardDateRange value={range} onChange={setRange} />} />
+      <ActHeader title='Lab Request Volume' action={<PeriodDropChip value={range} onChange={setRange} />} />
       <SectionCard>
         {/* summary stats — requests, then tests by status; numbers in the deep hero teal */}
         <Box

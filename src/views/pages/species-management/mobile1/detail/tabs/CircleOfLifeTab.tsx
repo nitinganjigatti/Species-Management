@@ -42,10 +42,11 @@ import {
   SheetDrawer,
   thinScrollbarSx,
   SectionCard,
-  SelectChevron
+  SelectChevron,
+  PeriodDropChip
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import type { ListRow, SheetView, YearSeries } from 'src/views/pages/species-management/mobile1/detail/detailUi'
-import DashboardDateRange, {
+import {
   resolveRange,
   type RangePreset,
   type RangeSelection
@@ -962,7 +963,7 @@ export const PeriodBand: React.FC<{
           the left, Other Filters right-aligned. No toggle, no lead label, no divider —
           the Years/Months (by month/year) mode is retired. */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 2, md: 2.5 } }}>
-        {period ?? <DashboardDateRange value={range} onChange={onRangeChange} selectMinWidth={128} />}
+        {period ?? <PeriodDropChip value={range} onChange={onRangeChange} defaultPreset='last_3y' />}
         <GenderFilter selected={genders} onChange={onGendersChange} />
         <Box sx={{ flex: 1 }} />
         <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}>

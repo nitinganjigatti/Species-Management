@@ -16,7 +16,6 @@ import type {
 } from 'src/lib/api/species-management/detail'
 import type { ClinicalProgram, ClinicalRecord, SpeciesClinical } from 'src/lib/api/species-management/detail'
 import {
-  CategoryFilter,
   AnimalIdCard,
   AnimalCardRow,
   SiteFilterSelect,
@@ -36,16 +35,16 @@ import {
   SheetFilterBar,
   SheetHeader,
   SheetRow,
-  SheetSearch,
   SheetSection,
   SheetTabs,
   SheetStats,
   SignalsGrid,
   StatusChip,
-  thinScrollbarSx,
   TrendAreaChart,
   HeaderSubTabs,
-  SearchPill,
+  ListControls,
+  ListHeaderCard,
+  PeriodDropChip,
   SheetDrawer,
   TabRail,
   YearLinesChart
@@ -58,8 +57,7 @@ import { useSortableTable } from 'src/views/pages/species-management/mobile1/det
 // App-standard filter drawer (the hospital Add-Patient animal-picker filter) — reused as-is.
 import CustomFilterDrawer from 'src/components/drawers/CustomFilterDrawer'
 import FilterContent from 'src/components/drawers/FilterContent'
-import { FilterButton } from 'src/views/utility/render-snippets'
-import DashboardDateRange, {
+import {
   resolveRange,
   type RangePreset,
   type RangeSelection
@@ -285,39 +283,9 @@ const groupByAnimal = (records: any[], dateKey: string, activeStatus: string): A
   return [...m.values()]
 }
 
-// Shared height for the table-card header controls (view toggle + search) so they line up — matches Circle of Life.
-const TABLE_CTRL_H = 44
-
-/** Table search box — thin wrapper over the kit SearchPill (2026-09-05), keeping this
- *  tab's width/grow call-site API. */
-export const TableSearch: React.FC<{ value: string; onChange: (v: string) => void; placeholder?: string; width?: number; height?: number; grow?: boolean }> = ({
-  value,
-  onChange,
-  placeholder = 'Search…',
-  width = 240,
-  height = TABLE_CTRL_H,
-  // grow: fill the available row width (portrait two-row headers) instead of the fixed width.
-  grow = false
-}) => (
-  <SearchPill
-    value={value}
-    onChange={onChange}
-    placeholder={placeholder}
-    height={height}
-    sx={{ ...(grow ? { flex: '1 1 auto', minWidth: 0 } : { width }), maxWidth: '100%' }}
-  />
-)
-
 /** Mobile V1: a screen/section headline (16/600) — replaces the 20px iPad headline. */
-const Headline: React.FC<{ children: React.ReactNode; count?: React.ReactNode }> = ({ children, count }) => (
-  <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx }}>
-    {children}
-    {count != null && (
-      <Box component='span' sx={{ ...skin.bodySx, fontWeight: 500, color: skin.FAINT }}>
-        {' '}• {count}
-      </Box>
-    )}
-  </Typography>
+const Headline: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx }}>{children}</Typography>
 )
 
 /** Mobile V1: back button + screen title for a drilled-in medicine/vaccine screen. */
@@ -698,7 +666,7 @@ const OverviewPanel: React.FC<{
           the period control rides this row (Hospital pattern), not the tab bar. */}
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', minWidth: 0 }}>
         <Headline>Medical Overview</Headline>
-        <DashboardDateRange value={range} onChange={onRange} />
+        <PeriodDropChip value={range} onChange={onRange} />
       </Box>
 
       {/* 2 · the stat strip — Sick Right Now · Repeat Sick · Under Medication (demo
@@ -720,26 +688,26 @@ const OverviewPanel: React.FC<{
       {/* 3 · overdue preventive care — the standard table (Housing SectionCard anatomy +
           CoL column grammar): No serial, right-aligned numbers, em dash for zero, the
           overdue total + hot 90+ column in CORAL; each row opens its program tab. */}
-      {/* Phone: the table renders as cards — program heads each card, counts beneath. */}
-      <SectionCard title='Overdue Preventive Care' titleMb={1}>
-        <CardTable
-          identityField='program'
-          columns={overdueColumns}
-          rows={overdueRows.map((row, i) => ({
-            id: row.key,
-            sl_no: i + 1,
-            program: row.label,
-            animals: row.animals,
-            d30: row.b.d30,
-            d31: row.b.d31,
-            d61: row.b.d61,
-            d90: row.b.d90
-          }))}
-          total={overdueRows.length}
-          hideFooter
-          onRowClick={(params: { row: Record<string, any> }) => onGoToTab(params.row.id as TabKey)}
-        />
-      </SectionCard>
+      {/* Phone (kit pass): ONE white header card (title), then each program its OWN card
+          on the ground — program heads each card, counts beneath. */}
+      <ListHeaderCard title='Overdue Preventive Care' />
+      <CardTable
+        identityField='program'
+        columns={overdueColumns}
+        rows={overdueRows.map((row, i) => ({
+          id: row.key,
+          sl_no: i + 1,
+          program: row.label,
+          animals: row.animals,
+          d30: row.b.d30,
+          d31: row.b.d31,
+          d61: row.b.d61,
+          d90: row.b.d90
+        }))}
+        total={overdueRows.length}
+        hideFooter
+        onRowClick={(params: { row: Record<string, any> }) => onGoToTab(params.row.id as TabKey)}
+      />
 
       {/* 4 · sickness trend (+ conditional site-concentration strip) */}
       <SickTrendCard clinical={clinical} preventive={preventive} />
@@ -941,7 +909,6 @@ const MostUsedSection: React.FC<{
   showLate?: boolean
 }> = ({ prog, w, months, icon, siteCaption, showLate = true }) => {
   const theme = useTheme() as any
-  const c = cc(theme)
   const [selName, setSelName] = useState<string | null>(null)
   const [range, setRange] = useState<RangeSelection>({ preset: 'last_1y', start: null, end: null })
   const [site, setSite] = useState<string | null>(null)
@@ -990,9 +957,7 @@ const MostUsedSection: React.FC<{
         sx={{
           ...skin.equalRowSx,
           alignItems: 'start',
-          '& > *': { minWidth: 0 },
-          '&& .MuiInputBase-root': { width: '100%', minWidth: 0 },
-          '&& .MuiSelect-select': { fontSize: `${skin.FS_BODY}px` }
+          '& > *': { minWidth: 0 }
         }}
       >
         <SiteFilterControl
@@ -1003,8 +968,9 @@ const MostUsedSection: React.FC<{
           onChange={setSite}
           overdueWord={w.overdueWord}
           caption={siteCaption}
+          fill
         />
-        <DashboardDateRange value={range} onChange={setRange} presets={MOST_USED_PRESETS} selectMinWidth={0} />
+        <PeriodDropChip value={range} onChange={setRange} presets={MOST_USED_PRESETS} defaultPreset='last_1y' fill />
       </Box>
     </Box>
   )
@@ -1015,55 +981,14 @@ const MostUsedSection: React.FC<{
         <EmptyState message={`No ${w.typeNoun} given at ${site}`} />
       ) : (
         <>
-      {/* one scrollable row of underline tabs — full names, overflow scrolls (tab-rail
-          exception); each tab a 44px tap target */}
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'flex-end',
-          gap: 5,
-          flexWrap: 'nowrap',
-          overflowX: 'auto',
-          mb: 3,
-          ...thinScrollbarSx(theme)
-        }}
-      >
-        {top.map(x => {
-          const active = x.t.name === sel.t.name
-
-          return (
-            <Box
-              key={x.t.name}
-              onClick={() => setSelName(x.t.name)}
-              role='tab'
-              aria-selected={active}
-              sx={{
-                display: 'flex',
-                alignItems: 'flex-end',
-                gap: 1.25,
-                minHeight: skin.TAP,
-                pb: 1.5,
-                flexShrink: 0,
-                borderBottom: '2.5px solid',
-                borderColor: active ? theme.palette.primary.main : 'transparent',
-                cursor: 'pointer',
-                transition: skin.phoneTransition(['border-color']),
-                '&:hover': { borderColor: active ? theme.palette.primary.main : c.OutlineVariant }
-              }}
-            >
-              <Typography
-                sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 600, color: active ? skin.ACCENT_INK : c.neutralSecondary, whiteSpace: 'nowrap' }}
-              >
-                {x.t.name}
-              </Typography>
-              <Typography
-                sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 700, color: active ? skin.ACCENT_INK : c.Outline, fontVariantNumeric: 'tabular-nums' }}
-              >
-                {x.given.toLocaleString()}
-              </Typography>
-            </Box>
-          )
-        })}
+      {/* the kit TabRail (underline) — full names + counts, one row that scrolls
+          sideways (the tab-rail exception) */}
+      <Box sx={{ mb: 3 }}>
+        <TabRail
+          tabs={top.map(x => ({ key: x.t.name, label: x.t.name, count: x.given }))}
+          value={sel.t.name}
+          onChange={setSelName}
+        />
       </Box>
       <TrendAreaChart
         values={padSeries(sel.series, axisMonths.length).slice(-n)}
@@ -1169,33 +1094,24 @@ const PreventiveIndex: React.FC<{
         programLabel={programLabel}
         onClose={() => setStatusSheet(null)}
       />
-      {/* Phone: title, then full-width search; the table renders as cards (name heads the
+      {/* Phone (kit pass, the Population anatomy): ONE white header card = title + the
+          ListControls row (search only); each medicine its OWN card below (name heads the
           card, the four overdue-age buckets in a 2×2 grid beneath). */}
-      <SectionCard
-        title={
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', minWidth: 0 }}>
-            <Headline count={types.length}>{`${w.typeCol}s`}</Headline>
-            <TableSearch value={q} onChange={setQ} placeholder={`Search ${w.typeNoun}…`} grow />
-          </Box>
-        }
-        titleMb={2}
-      >
-        {rows.length ? (
-          <CardTable
-            identityField='name'
-            columns={columns}
-            rows={tbl.rows}
-            total={tbl.total}
-            paginationModel={tbl.paginationModel}
-            setPaginationModel={tbl.setPaginationModel}
-            sortModel={tbl.sortModel}
-            handleSortModel={tbl.handleSortModel}
-            onRowClick={(p: { row: PreventiveType }) => onPick(p.row.name)}
-          />
-        ) : (
-          <EmptyState message={`No ${w.typeNoun} match this search`} />
-        )}
-      </SectionCard>
+      <ListHeaderCard title={`${w.typeCol}s`} count={types.length}>
+        <ListControls search={q} onSearch={setQ} searchPlaceholder={`Search ${w.typeNoun}…`} />
+      </ListHeaderCard>
+      <CardTable
+        identityField='name'
+        columns={columns}
+        rows={tbl.rows}
+        total={tbl.total}
+        paginationModel={tbl.paginationModel}
+        setPaginationModel={tbl.setPaginationModel}
+        sortModel={tbl.sortModel}
+        handleSortModel={tbl.handleSortModel}
+        onRowClick={(p: { row: PreventiveType }) => onPick(p.row.name)}
+        emptyTitle={`No ${w.typeNoun} match this search`}
+      />
       <MostUsedSection prog={prog} w={w} months={months} icon={icon} />
     </Box>
   )
@@ -1216,7 +1132,9 @@ export const SiteFilterControl: React.FC<{
   overdueWord: string
   /** Optional per-site caption override (default: "N% • M overdue" coverage wording). */
   caption?: (s: PreventiveTypeSite) => React.ReactNode
-}> = ({ sites, sitesTotal, tracked, value, onChange, overdueWord, caption }) => {
+  /** Drop-chip slot in a ListControls row (passes the kit `fill`). */
+  fill?: boolean
+}> = ({ sites, sitesTotal, tracked, value, onChange, overdueWord, caption, fill }) => {
   const theme = useTheme() as any
   const c = cc(theme)
 
@@ -1224,6 +1142,7 @@ export const SiteFilterControl: React.FC<{
     <SiteFilterSelect
       value={value}
       onChange={onChange}
+      fill={fill}
       sitesTotal={sitesTotal}
       allCaption={`${tracked.toLocaleString()} animals`}
       sites={sites.map(st => ({
@@ -1816,55 +1735,31 @@ const PreventiveStatusSheet: React.FC<{
           onClose={onClose}
         />
         <SheetTabs tabs={tabs} value={tab} onPick={setTab} />
-        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, pr: SHEET_PX }}>
-          {/* the shared sheet search + site facet; on Upcoming the WINDOW dropdown rides
-              beside the site dropdown (user call 2026-09-06): Next 7/15/30/60 Days, no
-              custom — default the full 60. */}
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <SheetFilterBar
-              search={q}
-              onSearch={setQ}
-              searchPlaceholder={`Search animals, ${w.typeNoun}, sites…`}
-              facetOptions={siteOpts.map(o => o.label)}
-              facetValue={siteSel ? siteOpts.find(o => o.site === siteSel)?.label ?? null : null}
-              onFacet={v => setSiteSel(v ? siteOpts.find(o => o.label === v)?.site ?? null : null)}
-              facetPlaceholder='All Sites'
-              facetIcon='mdi:map-marker-outline'
-              {...(tab === 'due'
-                ? {
-                    facet2Options: UPCOMING_WINDOW_ITEMS.map(i => i.label),
-                    facet2Value: UPCOMING_WINDOW_ITEMS.find(i => i.key === upPreset)?.label ?? null,
-                    onFacet2: (v: string | null) =>
-                      setUpPreset((UPCOMING_WINDOW_ITEMS.find(i => i.label === v)?.key ?? 'w60') as UpcomingPreset),
-                    facet2Placeholder: 'Next 60 Days',
-                    facet2Icon: 'mdi:calendar-range-outline'
-                  }
-                : {})}
-            />
-          </Box>
-          <Box sx={{ pt: 2 }}>
-            <FilterButton
-              onClick={openFilter}
-              appliedFiltersCount={appliedCount}
-              bgColor={theme.palette.background.paper}
-              border={`1px solid ${c.SurfaceVariant}`}
-            />
-          </Box>
-        </Box>
-        {appliedCount > 0 && (
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, px: SHEET_PX, pt: 2 }}>
-            {vaccines.map(v => (
-              <FilterChip key={v} label={v} onClear={() => setVaccines(prev => prev.filter(x => x !== v))} />
-            ))}
-            {ageBuckets.map(b => (
-              <FilterChip
-                key={b}
-                label={`${w.overdueLabel} ${OVERDUE_BUCKETS.find(o => o.value === b)?.label ?? b}`}
-                onClear={() => setAgeBuckets(prev => prev.filter(x => x !== b))}
-              />
-            ))}
-          </Box>
-        )}
+        {/* the shared sheet search + site facet; on Upcoming the WINDOW dropdown rides
+            beside the site dropdown (user call 2026-09-06): Next 7/15/30/60 Days, no
+            custom — default the full 60. The kit filter square ends the row. */}
+        <SheetFilterBar
+          search={q}
+          onSearch={setQ}
+          searchPlaceholder={`Search animals, ${w.typeNoun}, sites…`}
+          facetOptions={siteOpts.map(o => o.label)}
+          facetValue={siteSel ? siteOpts.find(o => o.site === siteSel)?.label ?? null : null}
+          onFacet={v => setSiteSel(v ? siteOpts.find(o => o.label === v)?.site ?? null : null)}
+          facetPlaceholder='All Sites'
+          facetIcon='mdi:map-marker-outline'
+          {...(tab === 'due'
+            ? {
+                facet2Options: UPCOMING_WINDOW_ITEMS.map(i => i.label),
+                facet2Value: UPCOMING_WINDOW_ITEMS.find(i => i.key === upPreset)?.label ?? null,
+                onFacet2: (v: string | null) =>
+                  setUpPreset((UPCOMING_WINDOW_ITEMS.find(i => i.label === v)?.key ?? 'w60') as UpcomingPreset),
+                facet2Placeholder: 'Next 60 Days',
+                facet2Icon: 'mdi:calendar-range-outline'
+              }
+            : {})}
+          onFilter={openFilter}
+          filterCount={appliedCount}
+        />
         <Box sx={{ flex: 1, overflowY: 'auto', px: SHEET_PX, pb: 3, pt: 1 }}>
           {/* THE minimal animal card (2026-09-06): 75px block, EXACTLY 3 text rows — two
               identifiers + ONE location line (site XOR enclosure per the multiSite rule). */}
@@ -1985,7 +1880,7 @@ const PreventiveDetail: React.FC<{
   speciesId?: number | string
   onBack: () => void
 }> = ({ type, months, w, icon, speciesId, onBack }) => {
-  const { txt, c, theme } = useCells()
+  const { txt, c } = useCells()
   /* THE standard period control for the doses chart (user call 2026-09-06): pill
      1Y | 2Y | 3Y | Custom + capped year From/To — the CoL/SickTrendCard grammar;
      TrendRangeTabs' 'All' retired (demo review 2026-09-04). */
@@ -2215,33 +2110,19 @@ const PreventiveDetail: React.FC<{
     { field: 'lastGiven', headerName: 'Last Dose', width: 190, renderCell: p => lastDoseCell(p.row) }
   ]
 
+  // Status segment (Overdue · Upcoming) — the kit TabRail 'pill', equal cells; counts
+  // come from the actual animal list.
   const statusTabs = (
-    // Never wraps: one row, overflow scrolls (the kit's underline-tab pattern); 44px taps.
-    <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 5, flexWrap: 'nowrap', overflowX: 'auto', ...thinScrollbarSx(theme) }}>
-      {STATUS_TABS.map(m => {
-        const active = statusTab === m.key
-
-        return (
-          <Box
-            key={m.key}
-            onClick={() => {
-              setStatusTab(m.key)
-              tbl.setPaginationModel(p => ({ ...p, page: 0 }))
-            }}
-            role='tab'
-            aria-selected={active}
-            sx={{ display: 'flex', alignItems: 'flex-end', gap: 1.25, minHeight: skin.TAP, pb: 1.5, flexShrink: 0, borderBottom: '2.5px solid', borderColor: active ? skin.ACCENT_FILL : 'transparent', cursor: 'pointer', transition: skin.phoneTransition(['border-color']), '&:hover': { borderColor: active ? skin.ACCENT_FILL : c.OutlineVariant } }}
-          >
-            <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 600, color: active ? skin.ACCENT_INK : c.neutralSecondary, whiteSpace: 'nowrap' }}>
-              {m.label}
-            </Typography>
-            <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 700, color: active ? skin.ACCENT_INK : c.Outline, fontVariantNumeric: 'tabular-nums' }}>
-              {counts[m.key].toLocaleString()}
-            </Typography>
-          </Box>
-        )
-      })}
-    </Box>
+    <TabRail
+      variant='pill'
+      equal
+      tabs={STATUS_TABS.map(m => ({ key: m.key, label: m.label, count: counts[m.key] }))}
+      value={statusTab}
+      onChange={k => {
+        setStatusTab(k)
+        tbl.setPaginationModel(p => ({ ...p, page: 0 }))
+      }}
+    />
   )
 
   return (
@@ -2346,11 +2227,12 @@ const PreventiveDetail: React.FC<{
         </Box>
       </SectionCard>
 
-      {/* animal table — site filter (dropdown → side sheet) + search live together in the
-          header. Landscape: one row (tabs left, controls right). Portrait: tabs row, then
-          full-width search running up to the right-aligned site filter. */}
-      {(() => {
-        const siteFilterCtl = (
+      {/* animal list (kit pass, the Population anatomy): ONE white header card = the
+          status segment + the ListControls row (Site drop chip · expand search); each
+          animal its OWN card below — the AnimalIdCard heads it, Delayed / Scheduled /
+          Last Dose beneath (nothing scrolls sideways). */}
+      <ListHeaderCard tabs={statusTabs}>
+        <ListControls search={q} onSearch={onQ} searchPlaceholder='Search animals…'>
           <SiteFilterControl
             sites={type.sites}
             sitesTotal={type.sitesTotal}
@@ -2361,42 +2243,22 @@ const PreventiveDetail: React.FC<{
               tbl.setPaginationModel(p => ({ ...p, page: 0 }))
             }}
             overdueWord={w.overdueWord}
+            fill
           />
-        )
-        const searchCtl = <TableSearch value={q} onChange={onQ} placeholder='Search animals…' grow />
-        // Phone: status tabs row, then the full-width search running up to the site filter.
-        const stackedHeader = (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', minWidth: 0 }}>
-            {statusTabs}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%', minWidth: 0 }}>
-              {searchCtl}
-              <Box sx={{ flexShrink: 0, maxWidth: '50%', minWidth: 0 }}>{siteFilterCtl}</Box>
-            </Box>
-          </Box>
-        )
-
-        return (
-      <SectionCard title={stackedHeader} titleMb={1}>
-        {rows.length ? (
-          // Phone: animal cards — the AnimalIdCard heads each card, Delayed / Scheduled /
-          // Last Dose beneath (no sticky identity column — nothing scrolls sideways).
-          <CardTable
-            identityField='name'
-            columns={columns}
-            rows={tbl.rows}
-            total={tbl.total}
-            paginationModel={tbl.paginationModel}
-            setPaginationModel={tbl.setPaginationModel}
-            sortModel={tbl.sortModel}
-            handleSortModel={tbl.handleSortModel}
-            onRowClick={(p: { row: PreventiveTypeAnimal }) => setDrill(p.row)}
-          />
-        ) : (
-          <EmptyState message='No animals for this filter' />
-        )}
-      </SectionCard>
-        )
-      })()}
+        </ListControls>
+      </ListHeaderCard>
+      <CardTable
+        identityField='name'
+        columns={columns}
+        rows={tbl.rows}
+        total={tbl.total}
+        paginationModel={tbl.paginationModel}
+        setPaginationModel={tbl.setPaginationModel}
+        sortModel={tbl.sortModel}
+        handleSortModel={tbl.handleSortModel}
+        onRowClick={(p: { row: PreventiveTypeAnimal }) => setDrill(p.row)}
+        emptyTitle='No animals for this filter'
+      />
 
       <MonthDosesDrawer
         key={monthDrill?.label ?? 'month'}
@@ -2630,29 +2492,13 @@ const RxStatusSheet: React.FC<{
           onClose={onClose}
         />
         <SheetTabs tabs={tabs} value={tab} onPick={setTab} />
-        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, pr: SHEET_PX }}>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <SheetSearch value={q} onChange={setQ} placeholder='Search animals, medicines, sites…' />
-          </Box>
-          <Box sx={{ pt: 2 }}>
-            <FilterButton
-              onClick={openFilter}
-              appliedFiltersCount={appliedCount}
-              bgColor={theme.palette.background.paper}
-              border={`1px solid ${c.SurfaceVariant}`}
-            />
-          </Box>
-        </Box>
-        {appliedCount > 0 && (
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, px: SHEET_PX, pt: 2 }}>
-            {medFilter.map(v => (
-              <FilterChip key={v} label={v} onClear={() => setMedFilter(prev => prev.filter(x => x !== v))} />
-            ))}
-            {siteFilter.map(v => (
-              <FilterChip key={v} label={v} onClear={() => setSiteFilter(prev => prev.filter(x => x !== v))} />
-            ))}
-          </Box>
-        )}
+        <SheetFilterBar
+          search={q}
+          onSearch={setQ}
+          searchPlaceholder='Search animals, medicines, sites…'
+          onFilter={openFilter}
+          filterCount={appliedCount}
+        />
         <Box sx={{ flex: 1, overflowY: 'auto', px: SHEET_PX, pb: 3, pt: 1 }}>
           {tab === 'courses' &&
             lists.courses.map((cr, i) => (
@@ -2917,7 +2763,7 @@ const RxMonthDrawer: React.FC<{
 /** Screen 2 — one medicine: header stats, doses-per-month trend (point → month sheet), animal
  *  list → dose dates. No schedule concepts — the frame is who got it, how much, how recently. */
 const PrescriptionDetail: React.FC<{ med: RxMedicine; rx: RxProgram; onBack: () => void }> = ({ med, rx, onBack }) => {
-  const { txt, c, theme } = useCells()
+  const { txt, c } = useCells()
   const heroPhoto = React.useContext(HeroPhotoContext)
   /* THE standard period control (mirror of the vaccine detail, user call 2026-09-06):
      pill 1Y | 2Y | 3Y | Custom + capped year From/To; TrendRangeTabs' 'All' retired. */
@@ -3089,10 +2935,11 @@ const PrescriptionDetail: React.FC<{ med: RxMedicine; rx: RxProgram; onBack: () 
         )}
       </SectionCard>
 
-      {/* Site filter (THE standard dropdown, 2026-09-02) lives beside search. Portrait:
-          title row, then full-width search + right-aligned filter (two-row grammar). */}
-      {(() => {
-        const siteFilterCtl = (
+      {/* animal list (kit pass, the Population anatomy): ONE white header card = title +
+          the ListControls row (Site drop chip · expand search); each animal its OWN card
+          below (AnimalIdCard head, counts + date beneath). */}
+      <ListHeaderCard title='Animals' count={med.tracked}>
+        <ListControls search={q} onSearch={onQ} searchPlaceholder='Search animals…'>
           <SiteFilterControl
             sites={med.sites ?? []}
             sitesTotal={med.sitesTotal ?? 0}
@@ -3104,43 +2951,22 @@ const PrescriptionDetail: React.FC<{ med: RxMedicine; rx: RxProgram; onBack: () 
             }}
             overdueWord='missed'
             caption={st => `${st.animals.toLocaleString()} animal${st.animals === 1 ? '' : 's'} treated`}
+            fill
           />
-        )
-        const searchCtl = <TableSearch value={q} onChange={onQ} placeholder='Search animals…' grow />
-
-        return (
-      // Phone: title, then the full-width search running up to the site filter; the
-      // animal table renders as cards (AnimalIdCard head, counts + date beneath).
-      <SectionCard
-        title={
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', minWidth: 0 }}>
-            <Headline count={med.tracked.toLocaleString()}>Animals</Headline>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%', minWidth: 0 }}>
-              {searchCtl}
-              <Box sx={{ flexShrink: 0, maxWidth: '50%', minWidth: 0 }}>{siteFilterCtl}</Box>
-            </Box>
-          </Box>
-        }
-        titleMb={1}
-      >
-        {rows.length ? (
-          <CardTable
-            identityField='name'
-            columns={columns}
-            rows={tbl.rows}
-            total={tbl.total}
-            paginationModel={tbl.paginationModel}
-            setPaginationModel={tbl.setPaginationModel}
-            sortModel={tbl.sortModel}
-            handleSortModel={tbl.handleSortModel}
-            onRowClick={(p: { row: PreventiveTypeAnimal }) => setDrill(p.row)}
-          />
-        ) : (
-          <EmptyState message='No animals match this search' />
-        )}
-      </SectionCard>
-        )
-      })()}
+        </ListControls>
+      </ListHeaderCard>
+      <CardTable
+        identityField='name'
+        columns={columns}
+        rows={tbl.rows}
+        total={tbl.total}
+        paginationModel={tbl.paginationModel}
+        setPaginationModel={tbl.setPaginationModel}
+        sortModel={tbl.sortModel}
+        handleSortModel={tbl.handleSortModel}
+        onRowClick={(p: { row: PreventiveTypeAnimal }) => setDrill(p.row)}
+        emptyTitle='No animals match this search'
+      />
 
       <RxMonthDrawer data={monthDrill} med={med} onClose={() => setMonthDrill(null)} />
       <DoseHistoryDrawer animal={drill} typeName={med.name} icon={RX_ICON} dose={med.dose} showLate={false} onClose={() => setDrill(null)} />
@@ -3228,32 +3054,23 @@ const PrescriptionIndex: React.FC<{ rx: RxProgram; onPick: (name: string) => voi
         ]}
       />
       <RxStatusSheet openTab={statusSheet} rx={rx} onClose={() => setStatusSheet(null)} />
-      {/* Phone: title row, then full-width search; the medicine table renders as cards. */}
-      <SectionCard
-        title={
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', minWidth: 0 }}>
-            <Headline count={rx.medicines.length}>Medicines</Headline>
-            <TableSearch value={q} onChange={setQ} placeholder='Search medicines…' grow />
-          </Box>
-        }
-        titleMb={2}
-      >
-        {rows.length ? (
-          <CardTable
-            identityField='name'
-            columns={columns}
-            rows={tbl.rows}
-            total={tbl.total}
-            paginationModel={tbl.paginationModel}
-            setPaginationModel={tbl.setPaginationModel}
-            sortModel={tbl.sortModel}
-            handleSortModel={tbl.handleSortModel}
-            onRowClick={(p: { row: RxMedicine }) => onPick(p.row.name)}
-          />
-        ) : (
-          <EmptyState message='No medicines match this search' />
-        )}
-      </SectionCard>
+      {/* Phone (kit pass, the Population anatomy): ONE white header card = title + the
+          ListControls row (search only); each medicine its OWN card below. */}
+      <ListHeaderCard title='Medicines' count={rx.medicines.length}>
+        <ListControls search={q} onSearch={setQ} searchPlaceholder='Search medicines…' />
+      </ListHeaderCard>
+      <CardTable
+        identityField='name'
+        columns={columns}
+        rows={tbl.rows}
+        total={tbl.total}
+        paginationModel={tbl.paginationModel}
+        setPaginationModel={tbl.setPaginationModel}
+        sortModel={tbl.sortModel}
+        handleSortModel={tbl.handleSortModel}
+        onRowClick={(p: { row: RxMedicine }) => onPick(p.row.name)}
+        emptyTitle='No medicines match this search'
+      />
       <MostUsedSection
         prog={progLike}
         w={w}
@@ -3549,62 +3366,50 @@ const ClinicalMergedPanel: React.FC<{
     }
   ]
 
-  /* ── card header (phone): the two underline sub-tabs as ONE scrolling rail, then the
-     standard search pill at full width beneath ── */
-  const stackedHeader = (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', minWidth: 0 }}>
-      <TabRail
-        tabs={[
-          { key: 'symptom', label: 'Symptoms', count: symTypes.length },
-          { key: 'assessment', label: 'Clinical Assessment', count: condTypes.length }
-        ]}
-        value={domain}
-        onChange={k => setDomain(k as Domain)}
-      />
-      <SearchPill
-        value={q}
-        onChange={setQ}
-        placeholder={domain === 'symptom' ? 'Search symptoms…' : 'Search assessments…'}
-        sx={{ width: '100%', minWidth: 0 }}
-      />
-    </Box>
-  )
-
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       {/* headline row — title left, period control right (the Medical Overview pattern;
           moved off the tab bar on user call 2026-09-02); wraps at 390 */}
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', minWidth: 0 }}>
         <Headline>Clinical</Headline>
-        <DashboardDateRange value={range} onChange={onRange} />
+        <PeriodDropChip value={range} onChange={onRange} />
       </Box>
 
-      {/* the ONE table per sub-tab (2026-08-27 restructure) — phone: condition cards */}
-      <SectionCard title={stackedHeader} titleMb={1}>
-        {table.total ? (
-          <CardTable
-            identityField='name'
-            columns={columns}
-            rows={table.rows}
-            total={table.total}
-            paginationModel={table.paginationModel}
-            setPaginationModel={table.setPaginationModel}
-            sortModel={table.sortModel}
-            handleSortModel={table.handleSortModel}
-            onRowClick={(p: { row: { name: string } }) => openType(p.row.name)}
+      {/* the ONE list per sub-tab (2026-08-27 restructure) — kit pass, the Population
+          anatomy: ONE white header card = the underline sub-tabs + the ListControls row
+          (search only); each condition its OWN card below. */}
+      <ListHeaderCard
+        tabs={
+          <TabRail
+            tabs={[
+              { key: 'symptom' as const, label: 'Symptoms', count: symTypes.length },
+              { key: 'assessment' as const, label: 'Clinical Assessment', count: condTypes.length }
+            ]}
+            value={domain}
+            onChange={setDomain}
           />
-        ) : (
-          <EmptyState
-            message={
-              q.trim()
-                ? 'Nothing matches your search'
-                : domain === 'symptom'
-                  ? 'No symptoms recorded for this species'
-                  : 'No clinical assessments recorded for this species'
-            }
-          />
-        )}
-      </SectionCard>
+        }
+      >
+        <ListControls search={q} onSearch={setQ} searchPlaceholder={domain === 'symptom' ? 'Search symptoms…' : 'Search assessments…'} />
+      </ListHeaderCard>
+      <CardTable
+        identityField='name'
+        columns={columns}
+        rows={table.rows}
+        total={table.total}
+        paginationModel={table.paginationModel}
+        setPaginationModel={table.setPaginationModel}
+        sortModel={table.sortModel}
+        handleSortModel={table.handleSortModel}
+        onRowClick={(p: { row: { name: string } }) => openType(p.row.name)}
+        emptyTitle={
+          q.trim()
+            ? 'Nothing matches your search'
+            : domain === 'symptom'
+              ? 'No symptoms recorded for this species'
+              : 'No clinical assessments recorded for this species'
+        }
+      />
 
       <AnimalRecordsDrawer group={animalDrill} onClose={() => setAnimalDrill(null)} />
 

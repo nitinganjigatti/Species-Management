@@ -22,12 +22,12 @@
 // non-clickable until MORTALITY_DETAILS_ROUTE is set, so nothing links to a dead end.
 
 import React, { useMemo, useState } from 'react'
-import { Box, Typography } from '@mui/material'
+import { Box } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import type { LifecycleDeath, SpeciesLifecycle } from 'src/types/species-management/detail'
 import SpeciesFilterSheet from 'src/views/pages/species-management/mobile1/SpeciesFilterSheet'
-import { CardList, ListControls, SiteFilterSelect, SectionCard } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import { CardList, ListControls, ListHeaderCard, SiteFilterSelect } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
 import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
 import { SortButton } from 'src/views/pages/species-management/mobile1/list/SortSheet'
@@ -233,20 +233,17 @@ const MortalityTab: React.FC<MortalityTabProps> = ({ lifecycle }) => {
     />
   )
 
-  const titleText = `Deaths · ${table.total.toLocaleString()}`
-
   if (!all.length) return <CardList empty='No deaths recorded for this species' />
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       {/* Top block: title + the ONE controls row, in one inset white card */}
-      <SectionCard>
-        <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx, mb: `${skin.CARD_PAD}px` }}>{titleText}</Typography>
+      <ListHeaderCard title='Deaths' count={table.total}>
         <ListControls search={q} onSearch={setQ} searchPlaceholder='Search animals…' onFilter={() => setSheetOpen(true)} filterCount={filterCount}>
           {siteFilterCtl}
           {sortCtl}
         </ListControls>
-      </SectionCard>
+      </ListHeaderCard>
 
       <CardList empty='No deaths match your filters'>
         {table.rows.map(r => (

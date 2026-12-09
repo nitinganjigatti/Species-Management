@@ -14,7 +14,7 @@ import {
   type CompositionSegment
 } from 'src/views/pages/species-management/mobile1/dashboard/dashboardUi'
 import { BarColumns, RankRows } from 'src/views/pages/species-management/mobile1/marks'
-import DashboardDateRange, { type RangeSelection } from 'src/views/pages/species-management/mobile1/dashboard/DashboardDateRange'
+import type { RangeSelection } from 'src/views/pages/species-management/mobile1/dashboard/DashboardDateRange'
 import {
   GenderFilter,
   PeriodBand,

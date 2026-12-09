@@ -32,6 +32,9 @@ export interface FilterSheetSection {
   /** SINGLE-choice section (e.g. a duration/period facet): picking an option replaces
    *  the selection, tapping the selected one keeps it, and Select all is hidden. */
   single?: boolean
+  /** Single sections only: tapping the picked option clears it (back to "all") — for a
+   *  one-of-N FILTER (e.g. Hospital), as opposed to a required choice like Sort. */
+  clearable?: boolean
   /** Not a filter (e.g. a Sort group): left out of the heading count. */
   uncounted?: boolean
 }
@@ -97,7 +100,11 @@ const SpeciesFilterSheet: React.FC<SpeciesFilterSheetProps> = ({
   const toggleOption = (value: string) => {
     if (!section) return
     setDraft(prev => {
-      if (section.single) return { ...prev, [section.key]: [value] }
+      if (section.single) {
+        const picked = (prev[section.key] || []).includes(value)
+
+        return { ...prev, [section.key]: picked && section.clearable ? [] : [value] }
+      }
       const cur = prev[section.key] || []
       const next = cur.includes(value) ? cur.filter(v => v !== value) : [...cur, value]
 

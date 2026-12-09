@@ -8,13 +8,13 @@
  * THIS animal", not "this period".
  */
 import React, { useMemo, useState } from 'react'
-import { Avatar, Box, IconButton, MenuItem, Select, Typography } from '@mui/material'
+import { Avatar, Box, IconButton, Typography } from '@mui/material'
 import { alpha, useTheme } from '@mui/material/styles'
 import Icon from 'src/@core/components/icon'
 import type { ClinicalRecord, SpeciesClinical, SpeciesPreventive } from 'src/lib/api/species-management/detail'
 import {
   EmptyState,
-  SelectChevron,
+  PillSelect,
   SheetDrawer,
   sheetPaperSx,
   SignalsGrid,
@@ -509,24 +509,12 @@ const AnimalHealthRecord: React.FC<{
             <Box sx={{ px: `${skin.GUTTER}px`, pt: `${skin.GUTTER}px`, pb: `calc(env(safe-area-inset-bottom) + ${skin.GUTTER * 2}px)` }}>
               {/* activity filter — dropdown (never orphans a child: Surgery keeps its parent stay as context) */}
               <Box sx={{ display: 'flex', alignItems: 'center', mb: 4, minWidth: 0 }}>
-                <Select
-                  size='small'
+                {/* the kit dropdown (DropChip look), full width */}
+                <PillSelect
+                  fill
                   value={tab}
-                  onChange={ev => setTab(ev.target.value as typeof tab)}
-                  IconComponent={SelectChevron}
-                  sx={{
-                    height: skin.TAP,
-                    width: '100%',
-                    minWidth: 0,
-                    borderRadius: '999px',
-                    bgcolor: '#ffffff',
-                    fontSize: `${skin.FS_BODY}px`,
-                    '& .MuiSelect-select': { color: skin.INK2, fontWeight: 500 },
-                    '& .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER },
-                    '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER_HOVER }
-                  }}
-                >
-                  {(
+                  onChange={v => setTab(v as typeof tab)}
+                  items={(
                     [
                       { key: 'all', label: 'All activity', n: data.events.length },
                       { key: 'active', label: 'Active conditions', n: data.active.length },
@@ -536,12 +524,8 @@ const AnimalHealthRecord: React.FC<{
                       { key: 'lab', label: 'Lab requests', n: labCount },
                       { key: 'care', label: 'Preventive care', n: careCount }
                     ] as const
-                  ).map(t => (
-                    <MenuItem key={t.key} value={t.key} sx={{ fontSize: `${skin.FS_BODY}px`, minHeight: skin.TAP }}>
-                      {t.label}&nbsp;·&nbsp;<b>{t.n}</b>
-                    </MenuItem>
-                  ))}
-                </Select>
+                  ).map(t => ({ value: t.key, label: `${t.label} · ${t.n}` }))}
+                />
               </Box>
 
               {shownEvents.length ? (

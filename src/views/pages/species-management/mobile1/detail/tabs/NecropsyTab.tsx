@@ -26,7 +26,7 @@ import { useTheme } from '@mui/material/styles'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import type { LifecycleDeath, SpeciesLifecycle } from 'src/types/species-management/detail'
 import SpeciesFilterSheet from 'src/views/pages/species-management/mobile1/SpeciesFilterSheet'
-import { CardList, ListControls, SiteFilterSelect, SectionCard, TabRail } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import { CardList, ListControls, ListHeaderCard, SiteFilterSelect, TabRail } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
 import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
 import { SortButton } from 'src/views/pages/species-management/mobile1/list/SortSheet'
@@ -219,8 +219,6 @@ const NecropsyTab: React.FC<NecropsyTabProps> = ({ lifecycle }) => {
     />
   )
 
-  const titleText = `Necropsies · ${table.total.toLocaleString()}`
-
   // Status control: with a MIX of statuses → the kit pill tabs (equal cells, live counts);
   // single-status species → one quiet ledger line.
   const statusLine = hasMix ? (
@@ -251,15 +249,13 @@ const NecropsyTab: React.FC<NecropsyTabProps> = ({ lifecycle }) => {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
-      {/* Top block: title + the ONE controls row + status tabs, in one inset white card */}
-      <SectionCard>
-        <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx, mb: `${skin.CARD_PAD}px` }}>{titleText}</Typography>
+      {/* Top block: the kit ListHeaderCard — title, status tabs, the ONE controls row */}
+      <ListHeaderCard title='Necropsies' count={table.total} tabs={statusLine}>
         <ListControls search={q} onSearch={setQ} searchPlaceholder='Search animals…' onFilter={() => setSheetOpen(true)} filterCount={filterCount}>
           {siteFilterCtl}
           {sortCtl}
         </ListControls>
-        <Box sx={{ mt: '8px' }}>{statusLine}</Box>
-      </SectionCard>
+      </ListHeaderCard>
 
       <CardList empty='No necropsies match your filters'>
         {table.rows.map(r => (
