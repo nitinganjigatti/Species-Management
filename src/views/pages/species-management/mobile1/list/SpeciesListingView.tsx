@@ -202,13 +202,14 @@ const SpeciesListingView: React.FC<SpeciesListingViewProps> = ({
       onFilter={() => setFilterSheetOpen(true)}
       filterCount={chips.length}
     >
-      <CategoryFilter fill options={siteOptions} value={appliedFilters.Site[0] ?? null} onChange={v => onFacetSelect('Site', v)} placeholder='All sites' />
+      <CategoryFilter fill options={siteOptions} value={appliedFilters.Site[0] ?? null} onChange={v => onFacetSelect('Site', v)} placeholder='All sites' title='Site' />
       <CategoryFilter
         fill
         options={iucnOptions}
         value={appliedFilters.Conservation[0] ?? null}
         onChange={v => onFacetSelect('Conservation', v)}
         placeholder='All IUCN'
+        title='IUCN status'
       />
     </ListControls>
   )

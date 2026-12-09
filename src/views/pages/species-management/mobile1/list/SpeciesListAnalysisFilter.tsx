@@ -1,11 +1,10 @@
 'use client'
 
-import React from 'react'
-import { Box, MenuItem, Select, Typography } from '@mui/material'
-import type { SelectChangeEvent } from '@mui/material/Select'
+import React, { useState } from 'react'
+import { Box, Typography } from '@mui/material'
 import Icon from 'src/@core/components/icon'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
-import { SelectChevron } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import { OptionSheet, SelectChevron } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import { MONTH_LABELS, type AnalysisFilter, type AnalysisMode } from 'src/views/pages/species-management/mobile1/list/speciesListing.utils'
 
 interface SpeciesListAnalysisFilterProps {
@@ -75,43 +74,14 @@ const SpeciesListAnalysisFilter: React.FC<SpeciesListAnalysisFilterProps> = ({
     }
   })
 
-  // Compact, on-system Select used for every range bound.
+  // Compact range-bound control: the pill-select trigger opening the kit OptionSheet.
   const rangeSelect = (
     current: number | null,
     onPick: (v: number | null) => void,
     items: { value: number; label: string }[],
-    anyLabel: string
-  ) => (
-    <Select
-      size='small'
-      value={current == null ? '' : String(current)}
-      displayEmpty
-      onChange={(e: SelectChangeEvent) => onPick(e.target.value === '' ? null : Number(e.target.value))}
-      renderValue={v => (v === '' ? anyLabel : items.find(i => String(i.value) === v)?.label ?? String(v))}
-      IconComponent={SelectChevron}
-      sx={{
-        minWidth: vertical ? 0 : 86,
-        flex: vertical ? 1 : 'none',
-        bgcolor: '#ffffff',
-        borderRadius: '999px',
-        '& .MuiSelect-select': { py: 0.85, color: skin.INK2, fontSize: '0.875rem' },
-        '& .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER },
-        '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER_HOVER }
-      }}
-      MenuProps={{ slotProps: { paper: { sx: { maxHeight: 320, borderRadius: '10px' } } } }}
-    >
-      <MenuItem value=''>
-        <Typography variant='body2' sx={{ color: skin.FAINT }}>
-          {anyLabel}
-        </Typography>
-      </MenuItem>
-      {items.map(i => (
-        <MenuItem key={i.value} value={String(i.value)}>
-          {i.label}
-        </MenuItem>
-      ))}
-    </Select>
-  )
+    anyLabel: string,
+    title: string
+  ) => <RangeBound current={current} onPick={onPick} items={items} anyLabel={anyLabel} title={title} vertical={vertical} />
 
   const dash = (
     <Typography variant='body2' sx={{ color: skin.FAINT, px: 0.25 }}>
@@ -141,9 +111,9 @@ const SpeciesListAnalysisFilter: React.FC<SpeciesListAnalysisFilterProps> = ({
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
       {groupLabel(text)}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        {rangeSelect(fromVal, onFrom, items, anyLabel)}
+        {rangeSelect(fromVal, onFrom, items, anyLabel, `${text} from`)}
         {dash}
-        {rangeSelect(toVal, onTo, items, anyLabel)}
+        {rangeSelect(toVal, onTo, items, anyLabel, `${text} to`)}
       </Box>
     </Box>
   )
@@ -210,15 +180,15 @@ const SpeciesListAnalysisFilter: React.FC<SpeciesListAnalysisFilterProps> = ({
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', pl: { sm: 1 } }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             {groupLabel('Years')}
-            {rangeSelect(value.yearFrom, v => onChange({ ...value, yearFrom: v }), yearItems, 'All time')}
+            {rangeSelect(value.yearFrom, v => onChange({ ...value, yearFrom: v }), yearItems, 'All time', 'Years from')}
             {dash}
-            {rangeSelect(value.yearTo, v => onChange({ ...value, yearTo: v }), yearItems, 'All time')}
+            {rangeSelect(value.yearTo, v => onChange({ ...value, yearTo: v }), yearItems, 'All time', 'Years to')}
           </Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             {groupLabel('Months')}
-            {rangeSelect(value.monthFrom, v => onChange({ ...value, monthFrom: v }), monthItems, 'All')}
+            {rangeSelect(value.monthFrom, v => onChange({ ...value, monthFrom: v }), monthItems, 'All', 'Months from')}
             {dash}
-            {rangeSelect(value.monthTo, v => onChange({ ...value, monthTo: v }), monthItems, 'All')}
+            {rangeSelect(value.monthTo, v => onChange({ ...value, monthTo: v }), monthItems, 'All', 'Months to')}
           </Box>
         </Box>
       )}
@@ -227,15 +197,77 @@ const SpeciesListAnalysisFilter: React.FC<SpeciesListAnalysisFilterProps> = ({
       {value.mode === 'lifespan' && !periodForLifespan && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', pl: { sm: 1 } }}>
           {groupLabel('Avg adult life')}
-          {rangeSelect(value.lifeMin, v => onChange({ ...value, lifeMin: v }), lifeItems, 'Any')}
+          {rangeSelect(value.lifeMin, v => onChange({ ...value, lifeMin: v }), lifeItems, 'Any', 'Avg adult life from')}
           {dash}
-          {rangeSelect(value.lifeMax, v => onChange({ ...value, lifeMax: v }), lifeItems, 'Any')}
+          {rangeSelect(value.lifeMax, v => onChange({ ...value, lifeMax: v }), lifeItems, 'Any', 'Avg adult life to')}
           <Typography variant='caption' sx={{ color: skin.FAINT, ml: 0.5 }}>
             Ranked by average adult lifespan
           </Typography>
         </Box>
       )}
     </Box>
+  )
+}
+
+/** One range bound: keeps the pill-select trigger look; the options (an "any" row + the
+ *  bounds) open in the kit OptionSheet. */
+const RangeBound: React.FC<{
+  current: number | null
+  onPick: (v: number | null) => void
+  items: { value: number; label: string }[]
+  anyLabel: string
+  title: string
+  vertical: boolean
+}> = ({ current, onPick, items, anyLabel, title, vertical }) => {
+  const [open, setOpen] = useState(false)
+  const label = current == null ? anyLabel : items.find(i => i.value === current)?.label ?? String(current)
+
+  return (
+    <>
+      <Box
+        role='button'
+        aria-label={title}
+        aria-haspopup='dialog'
+        tabIndex={0}
+        onClick={() => setOpen(true)}
+        onKeyDown={e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            setOpen(true)
+          }
+        }}
+        sx={{
+          minWidth: vertical ? 0 : 86,
+          flex: vertical ? 1 : 'none',
+          boxSizing: 'border-box',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '4px',
+          py: 0.85,
+          pl: '14px',
+          pr: '8px',
+          bgcolor: skin.BOX_FILL,
+          borderRadius: '999px',
+          border: `1px solid ${skin.DROPDOWN_BORDER}`,
+          cursor: 'pointer',
+          userSelect: 'none',
+          transition: skin.phoneTransition(['border-color']),
+          '&:hover': { borderColor: skin.DROPDOWN_BORDER_HOVER }
+        }}
+      >
+        <Typography sx={{ color: skin.INK2, fontSize: '0.875rem', whiteSpace: 'nowrap' }}>{label}</Typography>
+        <SelectChevron />
+      </Box>
+      <OptionSheet<number | null>
+        open={open}
+        onClose={() => setOpen(false)}
+        title={title}
+        options={[{ value: null, label: anyLabel, all: true }, ...items.map(i => ({ value: i.value as number | null, label: i.label }))]}
+        value={current}
+        onChange={onPick}
+      />
+    </>
   )
 }
 

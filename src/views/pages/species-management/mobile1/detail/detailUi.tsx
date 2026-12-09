@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
-import { Autocomplete, Avatar, Box, Button, Checkbox, Drawer, IconButton, MenuItem, Select, TextField, Typography, Tooltip, useMediaQuery } from '@mui/material'
+import { Avatar, Box, Button, Checkbox, Drawer, IconButton, TextField, Typography, Tooltip, useMediaQuery } from '@mui/material'
 import type { DrawerProps } from '@mui/material'
 import { useTheme, ThemeProvider, createTheme } from '@mui/material/styles'
 import type { GridColDef } from '@mui/x-data-grid'
@@ -75,7 +75,10 @@ export const sheetPaperSx = (size: keyof typeof SHEET_WIDTH = 'md', opts?: { pad
  *  Portrait: bottom sheet — full width, 88dvh tall, rounded top, grab handle.
  *  Drop-in replacement for `<Drawer anchor='right'>`: keep passing sheetPaperSx via
  *  PaperProps or slotProps.paper as before; portrait overrides are appended after it. */
-export const SheetDrawer: React.FC<DrawerProps> = ({ PaperProps, slotProps, children, ...rest }) => {
+export const SheetDrawer: React.FC<DrawerProps & {
+  /** Portrait: as tall as its content (no empty space), capped at 85dvh — the OptionSheet. */
+  fit?: boolean
+}> = ({ PaperProps, slotProps, children, fit, ...rest }) => {
   const portrait = useMediaQuery('(orientation: portrait)')
   const theme = useTheme() as any
 
@@ -83,7 +86,13 @@ export const SheetDrawer: React.FC<DrawerProps> = ({ PaperProps, slotProps, chil
   // sheetPaperSx width rules (media queries would otherwise win over plain props).
   const portraitSx = {
     // Mobile V1: ≤90dvh, 8px corners (phone radius cap), body scrolls inside.
-    '&&': { width: '100%', maxWidth: '100%', height: '88dvh', maxHeight: '90dvh', borderRadius: `${skin.RADIUS}px ${skin.RADIUS}px 0 0` }
+    '&&': {
+      width: '100%',
+      maxWidth: '100%',
+      height: fit ? 'auto' : '88dvh',
+      maxHeight: fit ? '85dvh' : '90dvh',
+      borderRadius: `${skin.RADIUS}px ${skin.RADIUS}px 0 0`
+    }
   }
   const paperConf: any = (slotProps as any)?.paper ?? PaperProps ?? {}
   const paperSx = paperConf.sx
@@ -200,6 +209,375 @@ export const DrillSheet: React.FC<{
       >
         {children}
       </Box>
+    </SheetDrawer>
+  )
+}
+
+/* ── OptionSheet — THE option picker behind every drop chip (Mobile V1 2026-12-09, the antz
+   app's task-module TaskAssessmentOptionSheet): a fit-height bottom sheet (as tall as its
+   rows, capped at 85dvh, body scrolls past that) on the kit SheetDrawer — handle, header
+   (title 20/500 + ✕, hairline under), then the rows in ONE white card on the ground.
+   Rows: min 56, inset 8 + pad 8, label 16 (wraps, never ellipsizes) + optional note 14,
+   radio (single) / checkbox (multi) at the END; the picked row takes the light green wash
+   + green mark, no hairline touches it; disabled rows dim.
+   SINGLE: no Done — a tap picks, the tick shows (PICK_HOLD_MS), the sheet closes and the
+   value applies. A row with `more` (e.g. Custom range) opens its own fields under itself
+   (280ms height + fade) and only then a Done bar applies it (`more.done` false = stay open).
+   MULTI: checkboxes + Done; closing without Done discards. An `all` row stands for the
+   empty selection. `search` adds a search field over the card (long lists). Controlled:
+   the caller owns open + value; every drop chip in the kit opens THIS. ── */
+export interface OptionSheetOption<T> {
+  value: T
+  label: string
+  /** A short line under the label (counts, a range). */
+  note?: React.ReactNode
+  /** Shown dimmed and cannot be picked. */
+  disabled?: boolean
+  /** MULTI: the "All" row — stands for the empty selection; hidden while searching. Also
+   *  hidden while searching in single mode. */
+  all?: boolean
+  /** The row's own fields, opened under it when tapped (single mode). `done` runs on the
+   *  Done bar before the value applies; return false to keep the sheet open. */
+  more?: { render: () => React.ReactNode; done?: () => boolean }
+  /** Text matched by the search field (default: label). */
+  searchText?: string
+}
+
+type OptionSheetBase<T> = {
+  open: boolean
+  onClose: () => void
+  /** The chip's name ("Site", "Sort by", "Period"). */
+  title: string
+  options: OptionSheetOption<T>[]
+  /** Adds the search field (long lists). `limit` caps the rows rendered. */
+  search?: { placeholder?: string; emptyText?: string; limit?: number }
+  /** MULTI: rows picked when the sheet opens ride to the top (snapshotted at open). */
+  pinSelected?: boolean
+}
+
+export type OptionSheetProps<T> = OptionSheetBase<T> &
+  ({ multiple?: false; value: T; onChange: (v: T) => void } | { multiple: true; value: T[]; onChange: (v: T[]) => void })
+
+/** Height 0 → its own height + fade over DUR_PHONE (grid-rows trick, no measuring). */
+const Reveal: React.FC<{ open: boolean; children: React.ReactNode }> = ({ open, children }) => (
+  <Box
+    aria-hidden={!open}
+    sx={{
+      display: 'grid',
+      gridTemplateRows: open ? '1fr' : '0fr',
+      opacity: open ? 1 : 0,
+      pointerEvents: open ? 'auto' : 'none',
+      transition: skin.phoneTransition(['grid-template-rows', 'opacity'])
+    }}
+  >
+    <Box sx={{ minHeight: 0, overflow: 'hidden' }}>{children}</Box>
+  </Box>
+)
+
+/** One option row (app TaskSheetRow). */
+const OptionRow: React.FC<{
+  label: string
+  note?: React.ReactNode
+  selected: boolean
+  disabled?: boolean
+  mark: 'radio' | 'checkbox'
+  first: boolean
+  afterSelected: boolean
+  onPick: () => void
+}> = ({ label, note, selected, disabled, mark, first, afterSelected, onPick }) => {
+  const icon = mark === 'radio' ? (selected ? 'mdi:radiobox-marked' : 'mdi:radiobox-blank') : selected ? 'mdi:checkbox-marked' : 'mdi:checkbox-blank-outline'
+  // No line touching the green: none on a picked row or the row under it.
+  const line = !first && !selected && !afterSelected
+
+  return (
+    <Box
+      role={mark}
+      aria-checked={selected}
+      aria-disabled={disabled || undefined}
+      tabIndex={disabled ? -1 : 0}
+      onClick={disabled ? undefined : onPick}
+      onKeyDown={e => {
+        if (!disabled && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault()
+          onPick()
+        }
+      }}
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: `${skin.CARD_PAD}px`,
+        minHeight: skin.OPTION_ROW_H,
+        mx: '8px',
+        px: '8px',
+        py: '8px',
+        boxSizing: 'border-box',
+        borderRadius: `${skin.RADIUS}px`,
+        borderTop: `1px solid ${line ? skin.OPTION_HAIR : 'transparent'}`,
+        // two picked rows in a row: a gap between the fills, never touching
+        mt: selected && afterSelected ? '4px' : 0,
+        bgcolor: selected ? skin.OPTION_ON_WASH : 'transparent',
+        opacity: disabled ? 0.5 : 1,
+        cursor: disabled ? 'default' : 'pointer',
+        userSelect: 'none',
+        outline: 'none',
+        transition: skin.phoneTransition(['background-color']),
+        '&:hover': disabled || selected ? {} : { bgcolor: skin.ROW_HOVER },
+        '&:focus-visible': { boxShadow: `0 0 0 2px ${skin.FOCUS_RING}` }
+      }}
+    >
+      <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
+        <Typography
+          sx={{
+            fontSize: `${skin.FS_TITLE}px`,
+            fontWeight: selected ? 600 : 400,
+            lineHeight: 1.4,
+            color: selected ? skin.OPTION_ON_INK : skin.OPTION_INK,
+            overflowWrap: 'anywhere'
+          }}
+        >
+          {label}
+        </Typography>
+        {note != null && note !== '' && (
+          <Typography component='div' sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 400, lineHeight: 1.4, color: skin.OPTION_NOTE, overflowWrap: 'anywhere' }}>
+            {note}
+          </Typography>
+        )}
+      </Box>
+      <Icon icon={icon} fontSize={24} color={selected ? skin.OPTION_MARK_ON : skin.OPTION_MARK_OFF} style={{ flexShrink: 0, opacity: selected ? 1 : 0.7 }} />
+    </Box>
+  )
+}
+
+export function OptionSheet<T>(props: OptionSheetProps<T>) {
+  const { open, onClose, title, options, search, pinSelected } = props
+  const multi = props.multiple === true
+  const [choice, setChoice] = useState<T[]>([])
+  const [expanded, setExpanded] = useState<T | null>(null)
+  const [pinned, setPinned] = useState<T[]>([])
+  const [q, setQ] = useState('')
+  const pickTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clearPickTimer = () => {
+    if (pickTimer.current) clearTimeout(pickTimer.current)
+    pickTimer.current = null
+  }
+  useEffect(() => clearPickTimer, [])
+
+  // Every open starts from the caller's value: draft = value, a `more` row picked = open.
+  useEffect(() => {
+    if (!open) return
+    clearPickTimer()
+    setQ('')
+    if (props.multiple === true) {
+      setChoice([...props.value])
+      setPinned(pinSelected ? [...props.value] : [])
+      setExpanded(null)
+    } else {
+      const v = props.value
+      setChoice([v])
+      setExpanded(options.some(o => o.more && o.value === v) ? v : null)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+
+  const close = () => {
+    clearPickTimer()
+    onClose()
+  }
+
+  const isOn = (o: OptionSheetOption<T>) => (multi && o.all ? choice.length === 0 : choice.includes(o.value))
+
+  const pick = (o: OptionSheetOption<T>) => {
+    if (props.multiple === true) {
+      if (o.all) return setChoice([])
+      setChoice(prev => (prev.includes(o.value) ? prev.filter(v => v !== o.value) : [...prev, o.value]))
+
+      return
+    }
+    clearPickTimer()
+    setChoice([o.value])
+    if (o.more) {
+      setExpanded(o.value)
+
+      return
+    }
+    setExpanded(null)
+    const apply = props.onChange
+    // The tick shows for a moment, then the value applies and the sheet closes.
+    pickTimer.current = setTimeout(() => {
+      pickTimer.current = null
+      apply(o.value)
+      onClose()
+    }, skin.PICK_HOLD_MS)
+  }
+
+  const showDone = multi || expanded !== null
+  const done = () => {
+    if (props.multiple === true) {
+      props.onChange(options.filter(o => !o.all && choice.includes(o.value)).map(o => o.value))
+    } else {
+      const row = options.find(o => o.more && o.value === expanded)
+      if (row?.more?.done && !row.more.done()) return
+      if (choice.length) props.onChange(choice[0])
+    }
+    close()
+  }
+
+  const needle = q.trim().toLowerCase()
+  let rows = needle ? options.filter(o => !o.all && (o.searchText ?? o.label).toLowerCase().includes(needle)) : options
+  if (multi && pinned.length) {
+    const rank = (o: OptionSheetOption<T>) => (o.all ? 0 : pinned.includes(o.value) ? 1 : 2)
+    rows = [...rows].sort((a, b) => rank(a) - rank(b))
+  }
+  if (search?.limit) rows = rows.slice(0, search.limit)
+  const hasMore = !multi && options.some(o => o.more)
+
+  return (
+    <SheetDrawer
+      fit
+      open={open}
+      onClose={close}
+      transitionDuration={parseInt(skin.DUR_PHONE, 10)}
+      slotProps={{
+        paper: { sx: { ...sheetPaperSx('sm'), display: 'flex', flexDirection: 'column', bgcolor: skin.GROUND, boxShadow: skin.SHADOW_MODAL } }
+      }}
+    >
+      {/* Header — title 20/500 · ✕, 16 sides / 12 under, hairline (app TaskSheetHeader). */}
+      <Box
+        sx={{
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+          px: `${skin.BAR_PAD}px`,
+          pt: '8px',
+          pb: `${skin.CARD_PAD}px`,
+          bgcolor: skin.BOX_FILL,
+          borderBottom: `1px solid ${skin.OPTION_HAIR}`
+        }}
+      >
+        <Typography role='heading' aria-level={2} sx={{ fontSize: `${skin.FS_HEADER}px`, fontWeight: 500, lineHeight: 1.3, color: skin.OPTION_INK, minWidth: 0, overflowWrap: 'anywhere' }}>
+          {title}
+        </Typography>
+        <Box
+          role='button'
+          aria-label='Close'
+          tabIndex={0}
+          onClick={close}
+          onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && close()}
+          sx={{ width: skin.TAP, height: skin.TAP, mr: '-10px', flexShrink: 0, display: 'grid', placeItems: 'center', cursor: 'pointer', borderRadius: '50%' }}
+        >
+          <Icon icon='mdi:close' fontSize={24} color={skin.OPTION_INK} />
+        </Box>
+      </Box>
+
+      {search && (
+        <Box sx={{ flexShrink: 0, px: `${skin.GUTTER}px`, pt: `${skin.GUTTER}px` }}>
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              height: skin.TAP,
+              px: `${skin.CARD_PAD}px`,
+              boxSizing: 'border-box',
+              borderRadius: `${skin.RADIUS}px`,
+              bgcolor: skin.BOX_FILL,
+              border: `1px solid ${skin.BOX_LINE}`
+            }}
+          >
+            <Icon icon='mdi:magnify' fontSize={20} color={skin.OPTION_NOTE} />
+            <Box
+              component='input'
+              value={q}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQ(e.target.value)}
+              placeholder={search.placeholder ?? 'Search…'}
+              aria-label={search.placeholder ?? 'Search'}
+              sx={{
+                flex: 1,
+                minWidth: 0,
+                border: 'none',
+                outline: 'none',
+                bgcolor: 'transparent',
+                fontFamily: 'inherit',
+                fontSize: `${skin.FS_TITLE}px`,
+                color: skin.OPTION_INK,
+                '&::placeholder': { color: skin.OPTION_NOTE, opacity: 1 }
+              }}
+            />
+          </Box>
+        </Box>
+      )}
+
+      {/* Body — the ground; the rows in ONE white card. */}
+      <Box
+        sx={{
+          flex: '0 1 auto',
+          minHeight: 0,
+          overflowY: 'auto',
+          overscrollBehavior: 'contain',
+          p: `${skin.GUTTER}px`,
+          pb: showDone ? `${skin.GUTTER}px` : `calc(env(safe-area-inset-bottom) + ${skin.GUTTER}px)`
+        }}
+      >
+        {rows.length === 0 ? (
+          <Typography sx={{ fontSize: `${skin.FS_BODY}px`, color: skin.OPTION_NOTE, textAlign: 'center', py: `${skin.GUTTER}px` }}>
+            {search?.emptyText ?? 'No matches.'}
+          </Typography>
+        ) : (
+          <Box role={multi ? 'group' : 'radiogroup'} aria-label={title} sx={{ bgcolor: skin.BOX_FILL, borderRadius: `${skin.RADIUS}px`, py: '8px', overflow: 'hidden' }}>
+            {rows.map((o, i) => (
+              <React.Fragment key={`${String(o.value)}-${i}`}>
+                <OptionRow
+                  label={o.label}
+                  note={o.note}
+                  selected={isOn(o)}
+                  disabled={o.disabled}
+                  mark={multi ? 'checkbox' : 'radio'}
+                  first={i === 0}
+                  afterSelected={i > 0 && isOn(rows[i - 1])}
+                  onPick={() => pick(o)}
+                />
+                {o.more && !multi && (
+                  <Reveal open={expanded === o.value}>
+                    <Box sx={{ px: `${skin.GUTTER}px`, pt: `${skin.CARD_PAD}px`, pb: '4px' }}>{o.more.render()}</Box>
+                  </Reveal>
+                )}
+              </React.Fragment>
+            ))}
+          </Box>
+        )}
+      </Box>
+
+      {/* Done bar (app TaskStickyFooter): multi always; single only once a `more` row is open. */}
+      {(multi || hasMore) && (
+        <Box sx={{ flexShrink: 0 }}>
+          <Reveal open={showDone}>
+            <Box sx={{ p: `${skin.GUTTER}px`, pb: `calc(env(safe-area-inset-bottom) + ${skin.GUTTER}px)`, bgcolor: skin.BOX_FILL, boxShadow: skin.SHADOW_FOOTER }}>
+              <Button
+                fullWidth
+                variant='contained'
+                disableElevation
+                onClick={done}
+                sx={{
+                  height: skin.OPTION_ROW_H,
+                  borderRadius: `${skin.RADIUS}px`,
+                  bgcolor: skin.OPTION_MARK_ON,
+                  color: skin.CHIP_INK_ON,
+                  fontSize: `${skin.FS_TITLE}px`,
+                  fontWeight: 500,
+                  letterSpacing: '0.46px',
+                  textTransform: 'uppercase',
+                  ...skin.cardPressSx,
+                  '&:hover': { bgcolor: skin.ACCENT_INK }
+                }}
+              >
+                Done
+              </Button>
+            </Box>
+          </Reveal>
+        </Box>
+      )}
     </SheetDrawer>
   )
 }
@@ -1083,13 +1461,24 @@ export const DropChip: React.FC<{
   onClick: () => void
   fill?: boolean
   ariaLabel?: string
-}> = ({ label, set = false, onClick, fill, ariaLabel }) => (
+  /** Chip height override (default CHIP_H 40). */
+  height?: number
+}> = ({ label, set = false, onClick, fill, ariaLabel, height }) => (
   <Box
     role='button'
     aria-label={ariaLabel}
+    aria-haspopup='dialog'
+    tabIndex={0}
     onClick={onClick}
+    onKeyDown={e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        onClick()
+      }
+    }}
     sx={{
       ...dropChipSx(set, fill),
+      ...(height != null ? { height } : {}),
       display: 'flex',
       alignItems: 'center',
       justifyContent: fill ? 'space-between' : 'flex-start',
@@ -1137,12 +1526,6 @@ export const PeriodDropChip: React.FC<{
         : 'Custom range'
     : items.find(p => p.key === value.preset)?.label ?? RANGE_PRESETS.find(p => p.key === value.preset)?.label ?? 'Period'
 
-  const pick = (k: RangePreset) => {
-    // the dashboard range's rule: a preset change carries the last custom dates along
-    onChange({ preset: k, start: value.start, end: value.end })
-    if (k !== 'custom') setOpen(false)
-  }
-
   const readout = (caption: string, d: Date | null) => (
     <Box sx={{ minWidth: 0, p: '8px 12px', borderRadius: `${skin.RADIUS}px`, border: `1px solid ${skin.BOX_LINE}`, bgcolor: skin.BOX_FILL }}>
       <Typography sx={{ ...skin.subSx, fontWeight: 600, textTransform: 'uppercase', letterSpacing: skin.TRACK_CAPS }}>{caption}</Typography>
@@ -1152,82 +1535,43 @@ export const PeriodDropChip: React.FC<{
     </Box>
   )
 
+  // Custom range = a `more` row: From | To over ONE inline range calendar opens under it;
+  // picks apply live (the dashboard range's rule), Done closes.
+  const customFields = () => (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.CARD_PAD}px` }}>
+      <Box sx={{ ...skin.equalRowSx }}>
+        {readout('From', value.start)}
+        {readout('To', value.end)}
+      </Box>
+      <DatePickerWrapper sx={{ display: 'flex', justifyContent: 'center', '& .react-datepicker': { fontFamily: 'inherit' } }}>
+        <DatePicker
+          inline
+          selectsRange
+          startDate={value.start}
+          endDate={value.end}
+          selected={value.start}
+          onChange={(dates: [Date | null, Date | null]) => {
+            const [start, end] = dates
+            onChange({ preset: 'custom', start, end })
+          }}
+        />
+      </DatePickerWrapper>
+    </Box>
+  )
+
   return (
     <>
       <DropChip label={label} set={value.preset !== defaultPreset} onClick={() => setOpen(true)} fill={fill} ariaLabel='Period' />
 
-      <SheetDrawer open={open} onClose={() => setOpen(false)} PaperProps={{ sx: sheetPaperSx('md') }}>
-        <Sheet>
-          <SheetHeader icon='mdi:calendar-range-outline' title='Period' onClose={() => setOpen(false)} />
-          <Box sx={{ flex: 1, overflowY: 'auto', px: SHEET_PX, pb: 3, pt: 1 }}>
-            {items.map((p, i) => {
-              const on = value.preset === p.key
-
-              return (
-                <Box
-                  key={p.key}
-                  role='button'
-                  aria-pressed={on}
-                  onClick={() => pick(p.key)}
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '8px',
-                    minHeight: skin.TAP,
-                    py: '4px',
-                    cursor: 'pointer',
-                    borderBottom: i === items.length - 1 ? 'none' : `1px solid ${skin.HAIR}`,
-                    '&:hover': { bgcolor: skin.ROW_HOVER }
-                  }}
-                >
-                  <Typography sx={{ ...skin.bodySx, fontWeight: on ? 600 : 400, color: on ? skin.ACCENT_INK : skin.INK2 }}>{p.label}</Typography>
-                  {on && <Icon icon='mdi:check-circle' fontSize={20} color={skin.ACCENT_INK} />}
-                </Box>
-              )
-            })}
-            {custom && (
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.CARD_PAD}px`, mt: `${skin.CARD_PAD}px` }}>
-                <Box sx={{ ...skin.equalRowSx }}>
-                  {readout('From', value.start)}
-                  {readout('To', value.end)}
-                </Box>
-                <DatePickerWrapper sx={{ display: 'flex', justifyContent: 'center', '& .react-datepicker': { fontFamily: 'inherit' } }}>
-                  <DatePicker
-                    inline
-                    selectsRange
-                    startDate={value.start}
-                    endDate={value.end}
-                    selected={value.start}
-                    onChange={(dates: [Date | null, Date | null]) => {
-                      const [start, end] = dates
-                      onChange({ preset: 'custom', start, end })
-                    }}
-                  />
-                </DatePickerWrapper>
-                <Button
-                  fullWidth
-                  variant='contained'
-                  disableElevation
-                  onClick={() => setOpen(false)}
-                  sx={{
-                    height: skin.TAP,
-                    textTransform: 'none',
-                    fontWeight: 600,
-                    borderRadius: `${skin.RADIUS}px`,
-                    color: skin.CHIP_INK_ON,
-                    bgcolor: skin.LIST_GREEN,
-                    ...skin.cardPressSx,
-                    '&:hover': { bgcolor: skin.ACCENT_INK }
-                  }}
-                >
-                  Done
-                </Button>
-              </Box>
-            )}
-          </Box>
-        </Sheet>
-      </SheetDrawer>
+      <OptionSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title='Period'
+        options={items.map(p => ({ value: p.key, label: p.label, more: p.key === 'custom' ? { render: customFields } : undefined }))}
+        value={value.preset}
+        // the dashboard range's rule: a preset change carries the last custom dates along
+        onChange={k => onChange({ preset: k, start: value.start, end: value.end })}
+      />
     </>
   )
 }
@@ -1373,42 +1717,58 @@ export const PillSelect: React.FC<{
   minWidth?: number
   set?: boolean
   fill?: boolean
-}> = ({ value, items, onChange, height = skin.CHIP_H, minWidth = 150, set = false, fill }) => {
+  /** The option sheet's title (the chip's name, e.g. "Activity"). */
+  title?: string
+}> = ({ value, items, onChange, height = skin.CHIP_H, minWidth = 150, set = false, fill, title = 'Show' }) => {
+  const [open, setOpen] = useState(false)
   const active = items.find(i => i.value === value)
 
   return (
-    <Select
-      size='small'
-      value={value}
-      onChange={e => onChange(String(e.target.value))}
-      IconComponent={props => <Icon {...props} icon='mdi:chevron-down' fontSize={20} color='currentColor' />}
-      renderValue={() => (
+    <>
+      <Box
+        role='button'
+        aria-label={title}
+        aria-haspopup='dialog'
+        tabIndex={0}
+        onClick={() => setOpen(true)}
+        onKeyDown={e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            setOpen(true)
+          }
+        }}
+        sx={{
+          ...dropChipSx(set, fill),
+          height,
+          minWidth: fill ? 0 : minWidth,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '4px',
+          pl: `${skin.CARD_PAD}px`,
+          pr: '8px',
+          cursor: 'pointer',
+          userSelect: 'none',
+          '&:active': { transform: 'scale(0.98)' }
+        }}
+      >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
-          {active?.icon && <Icon icon={active.icon} fontSize='1.1rem' color='currentColor' />}
+          {active?.icon && <Icon icon={active.icon} fontSize='1.1rem' color='currentColor' style={{ flexShrink: 0 }} />}
           <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 500, color: 'inherit', ...skin.ellipsisSx }}>
             {active?.label ?? value}
           </Typography>
         </Box>
-      )}
-      sx={{
-        ...dropChipSx(set, fill),
-        height,
-        minWidth: fill ? 0 : minWidth,
-        '& .MuiSelect-select': { display: 'flex', alignItems: 'center', py: 0, pl: `${skin.CARD_PAD}px`, pr: '32px !important', minWidth: 0 },
-        '& .MuiSelect-icon': { color: 'inherit', right: 8 },
-        '& .MuiOutlinedInput-notchedOutline': { border: 'none' }
-      }}
-      MenuProps={{ slotProps: { paper: { sx: { maxHeight: 320, borderRadius: `${skin.RADIUS}px` } } } }}
-    >
-      {items.map(i => (
-        <MenuItem key={i.value} value={i.value}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            {i.icon && <Icon icon={i.icon} fontSize='1.1rem' color={skin.INK2} />}
-            {i.label}
-          </Box>
-        </MenuItem>
-      ))}
-    </Select>
+        <Icon icon='mdi:chevron-down' fontSize={20} color='currentColor' style={{ flexShrink: 0 }} />
+      </Box>
+      <OptionSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title={title}
+        options={items.map(i => ({ value: i.value, label: i.label }))}
+        value={value}
+        onChange={onChange}
+      />
+    </>
   )
 }
 
@@ -2466,11 +2826,19 @@ export const SelectChevron: React.FC<any> = props => (
   <Icon {...props} icon='mdi:chevron-down' fontSize='1.25rem' color={skin.INK2} />
 )
 
+/** "All Departments" → "Department" — a facet chip's sheet title from its All-label. */
+const facetTitleOf = (placeholder: string) => {
+  const t = placeholder.replace(/^All\s+(\d+\s+)?/i, '').trim()
+  if (!t) return 'Filter'
+  const one = /ies$/i.test(t) ? t.replace(/ies$/i, 'y') : /[^s]s$/i.test(t) ? t.slice(0, -1) : t
+
+  return one.charAt(0).toUpperCase() + one.slice(1)
+}
+
 /**
- * Searchable facet dropdown — MUI Autocomplete with in-menu search (type to filter options).
- * Used for the site/category/enclosure pickers across the detail tabs. `value === null` shows
- * the placeholder (the "All …" state). Nothing bespoke — just the standard picker, tokenised.
- * Trigger wears the Gender-pill grammar (2026-09-01): white pill, hairline, chevron caret.
+ * Facet drop chip — the kit DropChip opening the kit OptionSheet: an "All …" row (= null,
+ * the placeholder) + one row per option; a search field rides over long lists (> 8).
+ * Used for the site/category/enclosure pickers across the detail tabs and sheet filter bars.
  */
 export const CategoryFilter: React.FC<{
   options: string[]
@@ -2482,43 +2850,30 @@ export const CategoryFilter: React.FC<{
   icon?: string
   /** Shares its row with the other drop chips (flex 1 1 auto) instead of a fixed width. */
   fill?: boolean
-}> = ({ options, value, onChange, width = 210, height = skin.CHIP_H, placeholder = 'All categories', fill }) => {
-  const set = value != null
-  const chip = dropChipSx(set, fill)
+  /** The option sheet's title (default: from the placeholder — "All sites" → "Site"). */
+  title?: string
+}> = ({ options, value, onChange, width = 210, height, placeholder = 'All categories', fill, title }) => {
+  const [open, setOpen] = useState(false)
+  const name = title ?? facetTitleOf(placeholder)
+  const chip = <DropChip label={value ?? placeholder} set={value != null} onClick={() => setOpen(true)} fill ariaLabel={name} height={height} />
 
   return (
-    <Autocomplete
-      size='small'
-      options={options}
-      value={value}
-      onChange={(_e, v) => onChange(v)}
-      sx={fill ? { flex: chip.flex, minWidth: 0 } : { width, maxWidth: '100%', minWidth: 0 }}
-      popupIcon={<Icon icon='mdi:chevron-down' fontSize={20} color='currentColor' />}
-      renderInput={params => (
-        <TextField
-          {...params}
-          placeholder={placeholder}
-          sx={{
-            // The DropChip look (Mobile V1): mint unset / slate-navy set, no outline, 8px.
-            // The placeholder IS the label ("All sites"), so it wears the chip ink.
-            '& .MuiInputBase-root': {
-              height,
-              borderRadius: chip.borderRadius,
-              bgcolor: chip.bgcolor,
-              color: chip.color,
-              transition: chip.transition,
-              fontSize: `${skin.FS_BODY}px`,
-              fontWeight: 500,
-              pl: `${skin.CARD_PAD - 9}px`
-            },
-            '& .MuiInputBase-input': { textOverflow: 'ellipsis' },
-            '& .MuiInputBase-input::placeholder': { color: chip.color, opacity: 1 },
-            '& .MuiAutocomplete-popupIndicator, & .MuiAutocomplete-clearIndicator': { color: 'inherit' },
-            '& .MuiOutlinedInput-notchedOutline': { border: 'none' }
-          }}
-        />
+    <>
+      {fill ? (
+        <Box sx={{ flex: dropChipSx(true, true).flex, minWidth: 0, display: 'flex' }}>{chip}</Box>
+      ) : (
+        <Box sx={{ width, maxWidth: '100%', minWidth: 0, display: 'flex' }}>{chip}</Box>
       )}
-    />
+      <OptionSheet<string | null>
+        open={open}
+        onClose={() => setOpen(false)}
+        title={name}
+        options={[{ value: null, label: placeholder, all: true }, ...options.map(o => ({ value: o as string | null, label: o }))]}
+        value={value}
+        onChange={onChange}
+        search={options.length > 8 ? { placeholder: `Search ${name.toLowerCase()}…` } : undefined}
+      />
+    </>
   )
 }
 
@@ -2574,23 +2929,17 @@ export const SiteFilterSelect: React.FC<{
   value,
   onChange,
   allCaption,
-  sitesTotal,
   multiple,
   multiValue,
   onMultiChange,
   allLabel,
-  headerTitle = 'Sites',
+  headerTitle = 'Site',
   searchPlaceholder = 'Search sites…',
-  rowIcon = 'mdi:map-marker-outline',
-  allIcon = 'mdi:map-marker-multiple-outline',
   plural = 'Sites',
   emptyText = 'No sites match.',
   fill
 }) => {
-  const theme = useTheme() as any
-  const c = cc(theme)
   const [open, setOpen] = useState(false)
-  const [siteQ, setSiteQ] = useState('')
 
   const sel = multiple ? multiValue ?? [] : []
   const applied = multiple ? sel.length > 0 : value != null
@@ -2602,176 +2951,44 @@ export const SiteFilterSelect: React.FC<{
       : `${sel.length} ${plural}`
     : value ?? allLabel ?? 'All sites'
 
-  // Multi mode: sites already selected when the sheet OPENS ride to the top, right under
-  // "All Sites" (user call 2026-09-04) — snapshotted at open so rows don't reshuffle while
-  // toggling mid-visit; a fresh open re-pins the latest selection. Picks stage into a
-  // DRAFT (2026-09-05) and commit only on Apply.
-  const [pinned, setPinned] = useState<string[]>([])
-  const [draft, setDraft] = useState<string[]>([])
-  const openSheet = () => {
-    setPinned(multiple ? sel : [])
-    setDraft(multiple ? [...sel] : [])
-    setOpen(true)
-  }
-
-  const filtered = siteQ.trim() ? sites.filter(s => s.site.toLowerCase().includes(siteQ.trim().toLowerCase())) : sites
-  const ordered =
-    multiple && pinned.length
-      ? [...filtered].sort((a, b) => (pinned.includes(b.site) ? 1 : 0) - (pinned.includes(a.site) ? 1 : 0))
-      : filtered
-  const pick = (v: string | null) => {
-    onChange?.(v)
-    setOpen(false)
-    setSiteQ('')
-  }
-  const toggle = (s: string) => setDraft(prev => (prev.includes(s) ? prev.filter(x => x !== s) : [...prev, s]))
-
-  const row = (opts: {
-    key: string
-    selected: boolean
-    onClick: () => void
-    icon: string
-    title: string
-    caption?: React.ReactNode
-    last: boolean
-    disabled?: boolean
-  }) => (
-    <Box
-      key={opts.key}
-      onClick={opts.disabled ? undefined : opts.onClick}
-      sx={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 2,
-        py: 4,
-        borderBottom: opts.last ? 'none' : `0.5px solid ${c.OutlineVariant}`,
-        opacity: opts.disabled ? 0.4 : 1,
-        cursor: opts.disabled ? 'default' : 'pointer',
-        '&:hover': opts.disabled ? {} : { backgroundColor: c.Surface }
-      }}
-    >
-      <Box
-        sx={{
-          width: 40,
-          height: 40,
-          flexShrink: 0,
-          borderRadius: '8px',
-          backgroundColor: c.displaybgPrimary,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center'
-        }}
-      >
-        <Icon icon={opts.icon} fontSize={20} color={c.OnPrimaryContainer} />
-      </Box>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography sx={{ fontSize: '16px', fontWeight: 600, color: c.OnSurfaceVariant }} noWrap>
-          {opts.title}
-        </Typography>
-        {opts.caption != null && opts.caption !== '' && (
-          <Typography
-            sx={{ fontSize: '14px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: skin.TRACK_CAPS, color: c.neutralSecondary, mt: '2px' }}
-            noWrap
-          >
-            {opts.caption}
-          </Typography>
-        )}
-      </Box>
-      {opts.selected ? (
-        <Icon icon='mdi:check-circle' fontSize={20} color={theme.palette.primary.dark} />
-      ) : (
-        <Icon icon='mdi:chevron-right' fontSize={16} color={c.Outline} />
-      )}
-    </Box>
-  )
+  // The kit OptionSheet: an "All Sites" row (= null / the empty selection) + one row per
+  // site with its caption as the note; a search field rides over long lists (> 8).
+  // Multi: picks stage until Done, sites already picked ride to the top at open.
+  const options: OptionSheetOption<string | null>[] = [
+    { value: null, label: allLabel ?? 'All Sites', note: allCaption, all: true },
+    ...sites.map(s => ({ value: s.site as string | null, label: s.site, note: s.caption, disabled: s.disabled }))
+  ]
+  const search = sites.length > 8 ? { placeholder: searchPlaceholder, emptyText } : undefined
 
   return (
     <>
       {/* Trigger = the kit DropChip (Mobile V1): dark fill once a site is applied. */}
-      <DropChip label={triggerLabel} set={applied} onClick={openSheet} fill={fill} ariaLabel={headerTitle} />
+      <DropChip label={triggerLabel} set={applied} onClick={() => setOpen(true)} fill={fill} ariaLabel={headerTitle} />
 
-      <SheetDrawer open={open} onClose={() => setOpen(false)} PaperProps={{ sx: sheetPaperSx('md') }}>
-        <Sheet>
-          <SheetHeader title={headerTitle} stats={[{ label: headerTitle, value: sitesTotal ?? sites.length }]} onClose={() => setOpen(false)} />
-          <SheetSearch value={siteQ} onChange={setSiteQ} placeholder={searchPlaceholder} />
-          <Box sx={{ flex: 1, overflowY: 'auto', px: SHEET_PX, pb: 3, mt: 1 }}>
-            {!siteQ.trim() &&
-              row({
-                key: '__all',
-                selected: multiple ? draft.length === 0 : value == null,
-                // multi: All Sites STAGES the default (empty) — Apply commits it
-                onClick: () => (multiple ? setDraft([]) : pick(null)),
-                icon: allIcon,
-                title: allLabel ?? 'All Sites',
-                caption: allCaption,
-                last: filtered.length === 0
-              })}
-            {ordered.map((s, i) =>
-              row({
-                key: s.site,
-                selected: multiple ? draft.includes(s.site) : value === s.site,
-                // multi: toggle the DRAFT in place, sheet stays open for the next pick
-                onClick: () => (multiple ? toggle(s.site) : pick(value === s.site ? null : s.site)),
-                icon: rowIcon,
-                title: s.site,
-                caption: s.caption,
-                last: i === ordered.length - 1,
-                disabled: s.disabled
-              })
-            )}
-            {filtered.length === 0 && siteQ.trim() && (
-              <Typography variant='body2' sx={{ color: c.neutralSecondary, textAlign: 'center', mt: 4 }}>
-                {emptyText}
-              </Typography>
-            )}
-          </Box>
-          {/* Multi mode footer (2026-09-05) — the CustomFilterDrawer button pair: Clear All
-              resets the draft to the DEFAULT (All Sites), only Apply commits + closes. */}
-          {multiple && (
-            <Box sx={{ display: 'flex', gap: 2, px: SHEET_PX, py: 3, borderTop: `1px solid ${skin.HAIR}`, flexShrink: 0, backgroundColor: '#ffffff' }}>
-              <Button
-                size='large'
-                fullWidth
-                color='inherit'
-                onClick={() => setDraft([])}
-                sx={{
-                  textTransform: 'none',
-                  fontWeight: 600,
-                  borderRadius: '999px',
-                  color: skin.INK2,
-                  border: `1px solid ${skin.TRACK}`,
-                  ...skin.cardPressSx,
-                  '&:hover': { bgcolor: skin.ROW_HOVER }
-                }}
-              >
-                Clear All
-              </Button>
-              <Button
-                size='large'
-                fullWidth
-                variant='contained'
-                disableElevation
-                onClick={() => {
-                  onMultiChange?.(draft)
-                  setOpen(false)
-                  setSiteQ('')
-                }}
-                sx={{
-                  textTransform: 'none',
-                  fontWeight: 600,
-                  borderRadius: '999px',
-                  color: '#ffffff',
-                  bgcolor: skin.LIST_GREEN,
-                  ...skin.cardPressSx,
-                  '&:hover': { bgcolor: skin.ACCENT_INK, color: '#ffffff' }
-                }}
-              >
-                Apply
-              </Button>
-            </Box>
-          )}
-        </Sheet>
-      </SheetDrawer>
+      {multiple ? (
+        <OptionSheet<string | null>
+          multiple
+          pinSelected
+          open={open}
+          onClose={() => setOpen(false)}
+          title={headerTitle}
+          options={options}
+          value={sel}
+          onChange={v => onMultiChange?.(v.filter((x): x is string => x != null))}
+          search={search}
+        />
+      ) : (
+        <OptionSheet<string | null>
+          open={open}
+          onClose={() => setOpen(false)}
+          title={headerTitle}
+          options={options}
+          value={value ?? null}
+          // tapping the applied site again clears it (back to All Sites)
+          onChange={v => onChange?.(v != null && v === value ? null : v)}
+          search={search}
+        />
+      )}
     </>
   )
 }

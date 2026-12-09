@@ -1,8 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { Avatar, Box, Button, Checkbox, Divider, IconButton, Menu, MenuItem, Select, TextField, Typography, useMediaQuery } from '@mui/material'
-import type { SelectChangeEvent } from '@mui/material/Select'
+import { Avatar, Box, Button, Checkbox, Divider, IconButton, TextField, Typography, useMediaQuery } from '@mui/material'
 import { alpha, useTheme } from '@mui/material/styles'
 import type { GridColDef, GridRenderCellParams } from '@mui/x-data-grid'
 import Icon from 'src/@core/components/icon'
@@ -43,7 +42,8 @@ import {
   thinScrollbarSx,
   SectionCard,
   SelectChevron,
-  PeriodDropChip
+  PeriodDropChip,
+  OptionSheet
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import type { ListRow, SheetView, YearSeries } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import {
@@ -125,13 +125,9 @@ const GENDER_OPTS = [
   { key: 'unsexed', label: 'Unsexed' }
 ]
 export const GenderFilter: React.FC<{ selected: string[]; onChange: (s: string[]) => void }> = ({ selected, onChange }) => {
-  const theme = useTheme() as any
-  const cc = theme.palette.customColors as Record<string, string>
-  const [anchor, setAnchor] = useState<null | HTMLElement>(null)
-  const toggle = (k: string) => {
-    const next = selected.includes(k) ? selected.filter(x => x !== k) : [...selected, k]
-    onChange(next.length >= GENDER_OPTS.length ? [] : next)
-  }
+  const [open, setOpen] = useState(false)
+  // all three ticked = no filter (cleared), as before
+  const apply = (next: string[]) => onChange(next.length >= GENDER_OPTS.length ? [] : next)
   const labelText = !selected.length
     ? 'Gender'
     : `Gender-${GENDER_OPTS.filter(o => selected.includes(o.key)).map(o => o.label.charAt(0)).join(' & ')}`
@@ -140,7 +136,7 @@ export const GenderFilter: React.FC<{ selected: string[]; onChange: (s: string[]
     <>
       <Button
         variant='outlined'
-        onClick={e => setAnchor(e.currentTarget)}
+        onClick={() => setOpen(true)}
         endIcon={<Icon icon='mdi:chevron-down' />}
         sx={{
           height: CTRL_H,
@@ -162,16 +158,15 @@ export const GenderFilter: React.FC<{ selected: string[]; onChange: (s: string[]
       >
         {labelText}
       </Button>
-      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} slotProps={{ paper: { sx: { mt: 1, minWidth: 180, borderRadius: '10px' } } }}>
-        {GENDER_OPTS.map(o => (
-          <MenuItem key={o.key} onClick={() => toggle(o.key)} sx={{ gap: 1 }}>
-            <Checkbox checked={selected.includes(o.key)} size='small' sx={{ p: 0.5 }} />
-            <Typography variant='body2' sx={{ color: cc.OnSurfaceVariant }}>
-              {o.label}
-            </Typography>
-          </MenuItem>
-        ))}
-      </Menu>
+      <OptionSheet<string>
+        multiple
+        open={open}
+        onClose={() => setOpen(false)}
+        title='Gender'
+        options={GENDER_OPTS.map(o => ({ value: o.key, label: o.label }))}
+        value={selected}
+        onChange={apply}
+      />
     </>
   )
 }
@@ -871,35 +866,55 @@ export const RangeSelect: React.FC<{
   items: { value: number; label: string }[]
   anyLabel: string
 }> = ({ value, onPick, items, anyLabel }) => {
-  const theme = useTheme() as any
-  const cc = theme.palette.customColors as Record<string, string>
+  const [open, setOpen] = useState(false)
+  const current = value == null ? anyLabel : items.find(i => i.value === value)?.label ?? String(value)
 
   return (
-    <Select
-      size='small'
-      value={value == null ? '' : String(value)}
-      displayEmpty
-      onChange={(e: SelectChangeEvent) => onPick(e.target.value === '' ? null : Number(e.target.value))}
-      renderValue={v => (v === '' ? anyLabel : items.find(i => String(i.value) === v)?.label ?? String(v))}
-      IconComponent={SelectChevron}
-      sx={{
-        height: skin.CONTROL_H,
-        minWidth: 84,
-        bgcolor: '#ffffff',
-        borderRadius: '999px',
-        '& .MuiSelect-select': { color: skin.INK2, fontSize: '15px', fontWeight: 500 },
-        '& .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER },
-        '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER_HOVER }
-      }}
-      MenuProps={{ slotProps: { paper: { sx: { maxHeight: 320, borderRadius: '10px' } } } }}
-    >
-      <MenuItem value=''>{anyLabel}</MenuItem>
-      {items.map(i => (
-        <MenuItem key={i.value} value={String(i.value)}>
-          {i.label}
-        </MenuItem>
-      ))}
-    </Select>
+    <>
+      {/* Trigger keeps the pill-select look; the options open in the kit OptionSheet. */}
+      <Box
+        role='button'
+        aria-label={anyLabel}
+        aria-haspopup='dialog'
+        tabIndex={0}
+        onClick={() => setOpen(true)}
+        onKeyDown={e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            setOpen(true)
+          }
+        }}
+        sx={{
+          height: skin.CONTROL_H,
+          minWidth: 84,
+          boxSizing: 'border-box',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '4px',
+          pl: '14px',
+          pr: '8px',
+          bgcolor: skin.BOX_FILL,
+          borderRadius: '999px',
+          border: `1px solid ${skin.DROPDOWN_BORDER}`,
+          cursor: 'pointer',
+          userSelect: 'none',
+          transition: skin.phoneTransition(['border-color']),
+          '&:hover': { borderColor: skin.DROPDOWN_BORDER_HOVER }
+        }}
+      >
+        <Typography sx={{ color: skin.INK2, fontSize: '15px', fontWeight: 500, whiteSpace: 'nowrap' }}>{current}</Typography>
+        <SelectChevron />
+      </Box>
+      <OptionSheet<number | null>
+        open={open}
+        onClose={() => setOpen(false)}
+        title={anyLabel}
+        options={[{ value: null, label: anyLabel, all: true }, ...items.map(i => ({ value: i.value as number | null, label: i.label }))]}
+        value={value}
+        onChange={onPick}
+      />
+    </>
   )
 }
 
@@ -1445,13 +1460,13 @@ const AnimalEventsTable: React.FC<{
       {searchField}
       {periodCtl}
       {ageFilterCtl}
-      <PillSelect items={TABLE_VIEWS.map(v => ({ value: v.key, label: v.label, icon: v.icon }))} value={viewMode} onChange={v => onViewModeChange(v as 'animal' | 'site')} height={TABLE_CTRL_H} />
+      <PillSelect title='View' items={TABLE_VIEWS.map(v => ({ value: v.key, label: v.label, icon: v.icon }))} value={viewMode} onChange={v => onViewModeChange(v as 'animal' | 'site')} height={TABLE_CTRL_H} />
     </ControlsRow>
   ) : (
     <ControlsRow>
       {periodCtl}
       {ageFilterCtl}
-      <PillSelect items={TABLE_VIEWS.map(v => ({ value: v.key, label: v.label, icon: v.icon }))} value={viewMode} onChange={v => onViewModeChange(v as 'animal' | 'site')} height={TABLE_CTRL_H} />
+      <PillSelect title='View' items={TABLE_VIEWS.map(v => ({ value: v.key, label: v.label, icon: v.icon }))} value={viewMode} onChange={v => onViewModeChange(v as 'animal' | 'site')} height={TABLE_CTRL_H} />
       {searchField}
     </ControlsRow>
   )
@@ -1466,7 +1481,7 @@ const AnimalEventsTable: React.FC<{
 
   if (!events.length) {
     return (
-      <SectionCard title={modeTabs} action={<PillSelect items={TABLE_VIEWS.map(v => ({ value: v.key, label: v.label, icon: v.icon }))} value={viewMode} onChange={v => onViewModeChange(v as 'animal' | 'site')} height={TABLE_CTRL_H} />}>
+      <SectionCard title={modeTabs} action={<PillSelect title='View' items={TABLE_VIEWS.map(v => ({ value: v.key, label: v.label, icon: v.icon }))} value={viewMode} onChange={v => onViewModeChange(v as 'animal' | 'site')} height={TABLE_CTRL_H} />}>
         <EmptyState message='No data for this selection' />
       </SectionCard>
     )

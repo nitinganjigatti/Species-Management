@@ -266,3 +266,27 @@ export const TAB_COUNT = NEUTRAL_SEC
 export const TAB_HAIR = DROPDOWN_BORDER
 export const TAB_LINE = ACCENT_FILL
 export const TAB_LINE_INK = ACCENT_INK
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// OPTION SHEET ROLES (Mobile V1 kit OptionSheet, 2026-12-09) — the antz app's task-module
+// option sheet (TaskAssessmentOptionSheet / TaskSheetRow / TaskStickyFooter) on the skin.
+// Each points at an existing value (no new hues).
+// ═══════════════════════════════════════════════════════════════════════════════
+/** Picked row wash (= app primary @10% → antz customColors.OnBackground). */
+export const OPTION_ON_WASH = TONE_SOFT.good
+/** Picked row label ink (accent INK — CC rule: brights never set type). */
+export const OPTION_ON_INK = ACCENT_INK
+/** Radio / checkbox mark, picked (= antz primary.main) and resting (= antz Outline). */
+export const OPTION_MARK_ON = ACCENT_FILL
+export const OPTION_MARK_OFF = DROPDOWN_BORDER_HOVER
+/** Row label ink (= antz OnSurfaceVariant) + note ink (= neutralSecondary). */
+export const OPTION_INK = ON_SURFACE
+export const OPTION_NOTE = NEUTRAL_SEC
+/** Hairline between rows + under the sheet header (= antz OutlineVariant). */
+export const OPTION_HAIR = DROPDOWN_BORDER
+/** Option row min height + the Done button height (app 56). */
+export const OPTION_ROW_H = 56
+/** The Done bar's soft top shadow — the list reads as sliding under it (app TASK_FOOTER_SHADOW). */
+export const SHADOW_FOOTER = '0 -4px 7px rgba(0,0,0,0.06)'
+/** How long the tick shows before a single-choice sheet closes (app PICK_HOLD_MS). */
+export const PICK_HOLD_MS = 160

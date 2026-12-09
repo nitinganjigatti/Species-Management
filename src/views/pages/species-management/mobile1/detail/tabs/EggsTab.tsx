@@ -1490,6 +1490,7 @@ const BreedingAnalytics: React.FC<{
         // whole tab), then the column-settings gear; search rides along.
         const clutchCtl = (
           <PillSelect
+            title='Clutches'
             value={clutchFilter}
             onChange={v => setClutchFilter(v as 'all' | 'one' | 'twoPlus')}
             items={[

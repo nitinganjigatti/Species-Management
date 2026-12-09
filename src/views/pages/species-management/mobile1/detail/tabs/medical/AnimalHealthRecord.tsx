@@ -512,6 +512,7 @@ const AnimalHealthRecord: React.FC<{
                 {/* the kit dropdown (DropChip look), full width */}
                 <PillSelect
                   fill
+                  title='Activity'
                   value={tab}
                   onChange={v => setTab(v as typeof tab)}
                   items={(

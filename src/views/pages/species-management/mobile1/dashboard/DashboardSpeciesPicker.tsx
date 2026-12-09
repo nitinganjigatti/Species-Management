@@ -1,12 +1,11 @@
 'use client'
 
-import Autocomplete from '@mui/material/Autocomplete'
+import { useState } from 'react'
 import Box from '@mui/material/Box'
-import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import { useTheme } from '@mui/material/styles'
 import Icon from 'src/@core/components/icon'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
+import { OptionSheet } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 
 export interface SpeciesOption {
   id: number
@@ -15,7 +14,8 @@ export interface SpeciesOption {
 }
 
 /** Compact, searchable species picker styled to match the date-range Select. Empty = All species
- *  (dashboard stays in cross-species mode); picking one drops the dashboard into single-species mode. */
+ *  (dashboard stays in cross-species mode); picking one drops the dashboard into single-species mode.
+ *  The options open in the kit OptionSheet (search over name + scientific name). */
 export default function DashboardSpeciesPicker({
   options,
   value,
@@ -25,55 +25,60 @@ export default function DashboardSpeciesPicker({
   value: number | null
   onChange: (id: number | null) => void
 }) {
-  const theme = useTheme() as any
-  const cc = theme.palette.customColors
+  const [open, setOpen] = useState(false)
   const selected = value != null ? options.find(o => o.id === value) ?? null : null
 
   return (
-    <Autocomplete
-      size='small'
-      options={options}
-      value={selected}
-      onChange={(_e, opt) => onChange(opt ? opt.id : null)}
-      getOptionLabel={o => o.name}
-      isOptionEqualToValue={(o, v) => o.id === v.id}
-      // 2,352 options — cap the rendered list so search stays snappy.
-      filterOptions={(opts, state) => {
-        const q = state.inputValue.trim().toLowerCase()
-        if (!q) return opts.slice(0, 50)
-        const hits = opts.filter(o => o.name.toLowerCase().includes(q) || o.scientific.toLowerCase().includes(q))
-
-        return hits.slice(0, 50)
-      }}
-      sx={{ width: 260 }}
-      popupIcon={<Icon icon='mdi:chevron-down' fontSize='1.25rem' color={skin.INK2} />}
-      renderInput={params => (
-        <TextField
-          {...params}
-          placeholder='All species'
-          sx={{
-            // The Gender-pill dropdown grammar (2026-09-01) — same as detailUi CategoryFilter.
-            bgcolor: 'background.paper',
-            borderRadius: '999px',
-            '& .MuiInputBase-root': { borderRadius: '999px', fontSize: '15px', fontWeight: 500, color: skin.INK2 },
-            '& .MuiInputBase-input::placeholder': { color: skin.INK2, opacity: 1 },
-            '& .MuiAutocomplete-popupIndicator': { color: skin.INK2 },
-            '& .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER },
-            '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER_HOVER },
-            '&:hover .MuiInputBase-root': { backgroundColor: skin.ROW_HOVER }
-          }}
-        />
-      )}
-      renderOption={(props, o) => (
-        <Box component='li' {...props} key={o.id} sx={{ display: 'block !important' }}>
-          <Typography variant='body2' sx={{ color: cc.OnSurfaceVariant, fontWeight: 500 }} noWrap>
-            {o.name}
-          </Typography>
-          <Typography variant='caption' sx={{ color: cc.neutralSecondary, fontStyle: 'italic' }} noWrap>
-            {o.scientific}
-          </Typography>
-        </Box>
-      )}
-    />
+    <>
+      {/* Trigger keeps the pill-dropdown look (the Gender-pill grammar). */}
+      <Box
+        role='button'
+        aria-label='Species'
+        aria-haspopup='dialog'
+        tabIndex={0}
+        onClick={() => setOpen(true)}
+        onKeyDown={e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            setOpen(true)
+          }
+        }}
+        sx={{
+          width: 260,
+          maxWidth: '100%',
+          height: skin.CONTROL_H,
+          boxSizing: 'border-box',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '4px',
+          pl: '14px',
+          pr: '8px',
+          bgcolor: 'background.paper',
+          borderRadius: '999px',
+          border: `1px solid ${skin.DROPDOWN_BORDER}`,
+          cursor: 'pointer',
+          userSelect: 'none',
+          transition: skin.phoneTransition(['border-color', 'background-color']),
+          '&:hover': { borderColor: skin.DROPDOWN_BORDER_HOVER, bgcolor: skin.ROW_HOVER }
+        }}
+      >
+        <Typography sx={{ fontSize: '15px', fontWeight: 500, color: skin.INK2, ...skin.ellipsisSx }}>{selected?.name ?? 'All species'}</Typography>
+        <Icon icon='mdi:chevron-down' fontSize='1.25rem' color={skin.INK2} style={{ flexShrink: 0 }} />
+      </Box>
+      <OptionSheet<number | null>
+        open={open}
+        onClose={() => setOpen(false)}
+        title='Species'
+        options={[
+          { value: null, label: 'All species', all: true },
+          ...options.map(o => ({ value: o.id as number | null, label: o.name, note: <i>{o.scientific}</i>, searchText: `${o.name} ${o.scientific}` }))
+        ]}
+        value={value}
+        onChange={onChange}
+        // 2,352 options — cap the rendered list so search stays snappy (as before).
+        search={{ placeholder: 'Search species…', emptyText: 'No species match.', limit: 50 }}
+      />
+    </>
   )
 }

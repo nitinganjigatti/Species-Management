@@ -1086,6 +1086,7 @@ const StripTypeTable: React.FC<{
         <ListControls search={q} onSearch={setQ} searchPlaceholder='Search animal…'>
           <PillSelect
             fill
+            title='Entries'
             value={entries}
             items={ENTRIES_FILTERS.map(f => ({ value: f.key, label: f.label }))}
             onChange={v => setEntries(v as EntriesFilter)}

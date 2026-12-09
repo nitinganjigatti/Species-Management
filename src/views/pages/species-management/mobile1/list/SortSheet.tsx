@@ -1,16 +1,13 @@
 'use client'
 
 // SortSheet + SortButton — the phone "Sort by" (Mobile V1, 2026-12-09). Cards have no
-// column headers to tap, so the sort keys move into a kit DrillSheet (bottom sheet on the
-// phone): one 48px row per key, check on the active one; picking applies and closes.
+// column headers to tap, so the sort keys move into the kit OptionSheet (the antz app's
+// option sheet): one radio row per key; a tap picks, the tick shows, the sheet closes.
 // SortButton = a "Sort ▾" drop chip in the ListControls row (max 2 chips per row — a
 // screen that needs a third moves Sort into its filter sheet as a single-choice group).
 
 import React, { useState } from 'react'
-import { Box, Typography } from '@mui/material'
-import Icon from 'src/@core/components/icon'
-import * as skin from 'src/views/pages/species-management/mobile1/skin'
-import { DrillSheet, DropChip } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import { DropChip, OptionSheet } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 
 export interface SortOption<K extends string = string> {
   key: K
@@ -66,38 +63,13 @@ export function SortSheet<K extends string>({
   onChange: (k: K) => void
 }) {
   return (
-    <DrillSheet open={open} onClose={onClose} title='Sort by' size='sm' ground={false} bodySx={{ px: `${skin.BAR_PAD}px`, pt: '4px' }}>
-      {options.map((o, i) => {
-        const on = o.key === value
-
-        return (
-          <Box
-            key={o.key}
-            role='option'
-            aria-selected={on}
-            onClick={() => {
-              onChange(o.key)
-              onClose()
-            }}
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '8px',
-              minHeight: 48,
-              borderBottom: i === options.length - 1 ? 'none' : `1px solid ${skin.HAIR}`,
-              cursor: 'pointer',
-              transition: skin.phoneTransition(['background-color']),
-              '&:hover': { bgcolor: skin.ROW_HOVER }
-            }}
-          >
-            <Typography sx={{ ...skin.bodySx, ...skin.ellipsisSx, fontWeight: on ? 600 : 400, color: on ? skin.LIST_GREEN : skin.INK2 }}>
-              {o.label}
-            </Typography>
-            {on && <Icon icon='mdi:check' fontSize='1.25rem' color={skin.LIST_GREEN} style={{ flexShrink: 0 }} />}
-          </Box>
-        )
-      })}
-    </DrillSheet>
+    <OptionSheet
+      open={open}
+      onClose={onClose}
+      title='Sort by'
+      options={options.map(o => ({ value: o.key, label: o.label }))}
+      value={value}
+      onChange={onChange}
+    />
   )
 }
