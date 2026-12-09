@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useTheme } from '@mui/material/styles'
 import { useQuery } from '@tanstack/react-query'
 import { debounce } from 'lodash'
-import toast from 'react-hot-toast'
 
 import { getSpeciesReportList } from 'src/lib/api/species-management'
 import { getSpeciesDashboard } from 'src/lib/api/species-management/dashboard'
@@ -156,7 +155,6 @@ const IpadListingContainer = () => {
   const [searchValue, setSearchValue] = useState('')
   const [query, setQuery] = useState('')
   const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 10 })
-  const [isDownloading, setIsDownloading] = useState(false)
   // Phone "Sort by" (Mobile V1) — 'default' keeps the incoming order (search / Analysis rank).
   const [sortKey, setSortKey] = useState<SpeciesSortKey>('default')
 
@@ -556,27 +554,6 @@ const IpadListingContainer = () => {
     [router]
   )
 
-  const handleDownload = useCallback(async () => {
-    if (isDownloading) return
-    try {
-      setIsDownloading(true)
-      const resp: any = await getSpeciesReportList({ ...REPORT_PARAMS, limit: undefined, page: undefined, response_type: 'csv' })
-      const csvUrl = resp?.data
-      if (typeof csvUrl === 'string' && csvUrl) {
-        const link = document.createElement('a')
-        link.href = csvUrl
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
-      } else {
-        toast.error('Could not generate the report')
-      }
-    } catch {
-      toast.error('Error connecting to the server')
-    } finally {
-      setIsDownloading(false)
-    }
-  }, [isDownloading])
 
   return (
     <V2TypeScale>
@@ -591,8 +568,6 @@ const IpadListingContainer = () => {
         paginationModel={paginationModel}
         onPaginationChange={setPaginationModel}
         onCellClick={handleCellClick}
-        onDownload={handleDownload}
-        isDownloading={isDownloading}
         chips={chips}
         onResetAll={handleResetAll}
         posture={posture}

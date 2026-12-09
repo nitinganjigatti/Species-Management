@@ -1,5 +1,6 @@
 'use client'
 
+import { useShellTitle } from 'src/views/pages/species-management/mobile1/shell/IpadShell'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { Box, CircularProgress } from '@mui/material'
@@ -78,6 +79,8 @@ const IpadDetailContainer = () => {
     retry: false,
     staleTime: 60_000
   })
+  // The ONE app header names the species: "← Bengal Tiger" (no second back row in the page).
+  useShellTitle(header.data?.commonName)
 
   // Shell-level: assessment alerts feed the Notifications & Alerts band (one cached detail-file read).
   const alertsQ = useQuery({

@@ -5,7 +5,7 @@
 // no persistent sidebar). Pages under /species-management/mobile-v1/ render inside
 // this shell instead of the web UserLayout.
 
-import React, { ReactNode, useState } from 'react'
+import React, { ReactNode, createContext, useContext, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
 import Box from '@mui/material/Box'
@@ -18,6 +18,20 @@ import Icon from 'src/@core/components/icon'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 
 export type IpadNavKey = 'dashboard' | 'species'
+
+// Page-set header title (same slot pattern as HeaderSubTabsProvider): a page inside the
+// shell names itself in the ONE app header (e.g. the species detail → "← Bengal Tiger"),
+// so no page ever draws a second back row of its own.
+const ShellTitleContext = createContext<((t: string | null) => void) | null>(null)
+export const useShellTitle = (title: string | null | undefined) => {
+  const set = useContext(ShellTitleContext)
+  useEffect(() => {
+    if (!set) return
+    set(title || null)
+
+    return () => set(null)
+  }, [set, title])
+}
 
 
 interface NavItem {
@@ -124,6 +138,7 @@ const IpadShell: React.FC<{
   const cc = theme.palette.customColors
   const router = useRouter()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [pageTitle, setPageTitle] = useState<string | null>(null)
 
   const navigate = (path: string) => {
     setDrawerOpen(false)
@@ -178,9 +193,9 @@ const IpadShell: React.FC<{
             </Box>
             <Typography
               component='h1'
-              sx={{ flex: 1, fontSize: '20px', fontWeight: 500, color: cc.OnSecondaryContainer, ...skin.ellipsisSx }}
+              sx={{ flex: 1, fontSize: `${skin.FS_HEADER}px`, fontWeight: 500, color: cc.OnSecondaryContainer, ...skin.ellipsisSx }}
             >
-              {title || backLabel || 'Back'}
+              {pageTitle || title || backLabel || 'Back'}
             </Typography>
           </>
         ) : (
@@ -217,7 +232,7 @@ const IpadShell: React.FC<{
           pb: `calc(env(safe-area-inset-bottom) + ${skin.GUTTER + 8}px)`
         }}
       >
-        {children}
+        <ShellTitleContext.Provider value={setPageTitle}>{children}</ShellTitleContext.Provider>
       </Box>
     </Box>
   )

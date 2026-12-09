@@ -484,19 +484,11 @@ const SpeciesDetailView: React.FC<SpeciesDetailViewProps> = ({
   return (
     <HeaderSubTabsProvider value={subTabsSlot.ctxValue}>
     <Box>
-      {/* Pinned block — appears once the in-flow rail scrolls under the shell bar:
-          compact identity row (folds on scroll down) + the rail + docked sub-tabs. */}
+      {/* Pinned block — appears once the in-flow rail scrolls under the shell bar: the rail +
+          docked sub-tabs only. Identity + back live in the shell's ONE app header ("← {species}"). */}
       <DetailStickyFold
         ref={pinRef}
         show={pinned}
-        fold={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, pl: '4px', pr: `${skin.BAR_PAD}px`, borderBottom: `1px solid ${skin.HAIR}` }}>
-            <IconButton onClick={onBack} aria-label='Back' sx={{ width: skin.TAP, height: skin.TAP, flexShrink: 0, color: skin.INK2 }}>
-              <Icon icon='mdi:arrow-left' />
-            </IconButton>
-            <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx }}>{h?.commonName || `Species #${speciesId}`}</Typography>
-          </Box>
-        }
         pinned={
           <>
             <CCTabs tabs={TABS} active={activeTab} onChange={onTabChange} onMenu={openNav} flat />

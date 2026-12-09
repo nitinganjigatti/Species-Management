@@ -53,9 +53,6 @@ interface SpeciesListingViewProps {
   paginationModel: { page: number; pageSize: number }
   onPaginationChange: (model: { page: number; pageSize: number }) => void
   onCellClick: (params: { field: string; row: Record<string, unknown> }) => void
-  /** Unused on phone — Download removed from the Species List header (user 2026-12-09). */
-  onDownload?: () => void
-  isDownloading?: boolean
   chips: AppliedChip[]
   onResetAll: () => void
   posture: PostureStats
