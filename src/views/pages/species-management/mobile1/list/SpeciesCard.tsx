@@ -86,7 +86,7 @@ const SpeciesCard: React.FC<SpeciesCardProps> = ({ row, onClick, showArrow = fal
             position: 'relative',
             overflow: 'hidden',
             borderRadius: `${skin.RADIUS}px`,
-            bgcolor: skin.mixOverWhite(theme.palette.common.black, 0.1), // app: neutralPrimary @ 10%
+            bgcolor: skin.mixOverWhite(cc.neutralPrimary, 0.1), // app: neutralPrimary @ 10%
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center'
@@ -114,23 +114,23 @@ const SpeciesCard: React.FC<SpeciesCardProps> = ({ row, onClick, showArrow = fal
             }}
           >
             <Box sx={{ flexShrink: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <Typography sx={{ fontSize: '16px', fontWeight: 500, color: ink, lineHeight: 1.3 }}>{title}</Typography>
-              <Typography sx={{ fontSize: '12px', fontWeight: 400, color: ink, fontStyle: 'italic', ...skin.ellipsisSx }}>
+              <Typography sx={{ fontSize: `${skin.FS_TITLE}px`, fontWeight: 500, color: ink, lineHeight: 1.3 }}>{title}</Typography>
+              <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 400, color: ink, fontStyle: 'italic', ...skin.ellipsisSx }}>
                 {subtitle}
               </Typography>
             </Box>
             {showCount && (
-              <Typography sx={{ fontSize: '16px', fontWeight: 600, color: ink, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+              <Typography sx={{ fontSize: `${skin.FS_TITLE}px`, fontWeight: 600, color: ink, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
                 {Number(row.population || 0).toLocaleString()}
               </Typography>
             )}
           </Box>
 
           {shownChips.length > 0 && (
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '8px 2px', pt: '4px', mt: '8px' }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '8px 4px', pt: '4px', mt: '8px' }}>
               {shownChips.map(c => (
                 <Box key={c.key} sx={{ px: '8px', py: '4px', borderRadius: '4px', bgcolor: c.bg }}>
-                  <Typography sx={{ fontSize: '12px', fontWeight: 400, color: c.fg, lineHeight: 1.3, fontVariantNumeric: 'tabular-nums' }}>
+                  <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 400, color: c.fg, lineHeight: 1.3, fontVariantNumeric: 'tabular-nums' }}>
                     {`${c.label} - ${Number(c.value).toLocaleString()}`}
                   </Typography>
                 </Box>
