@@ -24,24 +24,49 @@ import * as skin from 'src/views/pages/species-management/mobile1/skin'
  * scrolling DOWN past `threshold` folds; any scroll UP (or returning to the top) unfolds.
  * `jitter` ignores sub-pixel / momentum noise.
  */
-export const useScrollFold = (threshold = 24, jitter = 6): boolean => {
+export const useScrollFold = (threshold = 120, travel = 32, lockMs = 360): boolean => {
   const [folded, setFolded] = useState(false)
-  const lastY = useRef(0)
+  const foldedRef = useRef(false)
+  // Where the current gesture's travel is measured from (moves with the scroll while it keeps going the same way).
+  const anchor = useRef(0)
+  // Folding/unfolding changes the page height → the browser re-anchors scrollY → a fake scroll in the
+  // opposite direction → the fold flips back → endless flicker (user 2026-12-09). Ignore scroll events
+  // while the fold animates, and only flip after a REAL `travel` px in one direction.
+  const lockUntil = useRef(0)
 
   useEffect(() => {
-    lastY.current = window.scrollY
+    anchor.current = window.scrollY
+    const set = (v: boolean) => {
+      if (foldedRef.current === v) return
+      foldedRef.current = v
+      setFolded(v)
+      lockUntil.current = performance.now() + lockMs
+    }
     const onScroll = () => {
       const y = window.scrollY
-      if (y <= threshold) setFolded(false)
-      else if (y > lastY.current + jitter) setFolded(true)
-      else if (y < lastY.current - jitter) setFolded(false)
-      else return // inside the jitter band — keep the last anchor so slow scrolls still accumulate
-      lastY.current = y
+      if (performance.now() < lockUntil.current) {
+        anchor.current = y // the fold's own layout shift — not the user's gesture
+
+        return
+      }
+      if (y <= threshold) {
+        set(false)
+        anchor.current = y
+
+        return
+      }
+      const d = y - anchor.current
+      if (foldedRef.current ? d < -travel : d > travel) {
+        set(!foldedRef.current)
+        anchor.current = y
+      } else if (foldedRef.current ? d > 0 : d < 0) {
+        anchor.current = y // still going the way we already are → measure the next turn from here
+      }
     }
     window.addEventListener('scroll', onScroll, { passive: true })
 
     return () => window.removeEventListener('scroll', onScroll)
-  }, [threshold, jitter])
+  }, [threshold, travel, lockMs])
 
   return folded
 }
