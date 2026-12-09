@@ -962,7 +962,6 @@ const MostUsedSection: React.FC<{
       >
         <SiteFilterControl
           sites={(prog.sites ?? []) as unknown as PreventiveTypeSite[]}
-          sitesTotal={(prog.sites ?? []).length}
           tracked={prog.summary.animalsTracked}
           value={site}
           onChange={setSite}
@@ -1125,7 +1124,6 @@ const PreventiveIndex: React.FC<{
  *  so Medical + Eggs call sites stay untouched. */
 export const SiteFilterControl: React.FC<{
   sites: PreventiveTypeSite[]
-  sitesTotal: number
   tracked: number
   value: string | null
   onChange: (v: string | null) => void
@@ -1134,7 +1132,7 @@ export const SiteFilterControl: React.FC<{
   caption?: (s: PreventiveTypeSite) => React.ReactNode
   /** Drop-chip slot in a ListControls row (passes the kit `fill`). */
   fill?: boolean
-}> = ({ sites, sitesTotal, tracked, value, onChange, overdueWord, caption, fill }) => {
+}> = ({ sites, tracked, value, onChange, overdueWord, caption, fill }) => {
   const theme = useTheme() as any
   const c = cc(theme)
 
@@ -1143,7 +1141,6 @@ export const SiteFilterControl: React.FC<{
       value={value}
       onChange={onChange}
       fill={fill}
-      sitesTotal={sitesTotal}
       allCaption={`${tracked.toLocaleString()} animals`}
       sites={sites.map(st => ({
         site: st.site,
@@ -2235,7 +2232,6 @@ const PreventiveDetail: React.FC<{
         <ListControls search={q} onSearch={onQ} searchPlaceholder='Search animals…'>
           <SiteFilterControl
             sites={type.sites}
-            sitesTotal={type.sitesTotal}
             tracked={type.tracked}
             value={siteFilter}
             onChange={v => {
@@ -2942,7 +2938,6 @@ const PrescriptionDetail: React.FC<{ med: RxMedicine; rx: RxProgram; onBack: () 
         <ListControls search={q} onSearch={onQ} searchPlaceholder='Search animals…'>
           <SiteFilterControl
             sites={med.sites ?? []}
-            sitesTotal={med.sitesTotal ?? 0}
             tracked={med.tracked}
             value={siteFilter}
             onChange={v => {

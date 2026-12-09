@@ -2902,8 +2902,6 @@ export const SiteFilterSelect: React.FC<{
   onChange?: (v: string | null) => void
   /** Caption under the "All Sites" row (e.g. "246 animals"). */
   allCaption?: React.ReactNode
-  /** Total shown in the sheet header stat (defaults to the option count). */
-  sitesTotal?: number
   /** MULTI mode (Ledger, 2026-09-04; STAGED 2026-09-05 user call): site rows toggle a
    *  DRAFT — nothing applies until the footer's Apply; Clear All resets the draft to the
    *  default (All Sites). "All Sites" row stages the empty selection. The trigger reads
@@ -2917,8 +2915,6 @@ export const SiteFilterSelect: React.FC<{
   allLabel?: string
   headerTitle?: string
   searchPlaceholder?: string
-  rowIcon?: string
-  allIcon?: string
   /** Multi-trigger plural — "3 Sites" / "3 Verdicts". */
   plural?: string
   emptyText?: string

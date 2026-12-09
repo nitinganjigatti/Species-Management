@@ -1174,7 +1174,6 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
         {siteOpts.length > 1 && (
           <SiteFilterControl
             sites={siteOpts as any}
-            sitesTotal={siteOpts.length}
             tracked={babiesAll.length}
             value={siteFilter}
             onChange={v => setSiteFilter(v)}

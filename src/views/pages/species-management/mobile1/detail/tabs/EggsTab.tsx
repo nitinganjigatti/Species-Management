@@ -1422,7 +1422,6 @@ const BreedingAnalytics: React.FC<{
         {siteOpts.length > 1 && (
           <SiteFilterControl
             sites={siteOpts as any}
-            sitesTotal={siteOpts.length}
             tracked={s.totalFemales}
             value={siteFilter}
             onChange={pickSite}
@@ -1504,7 +1503,6 @@ const BreedingAnalytics: React.FC<{
           rosterSiteOpts.length > 1 ? (
             <SiteFilterControl
               sites={rosterSiteOpts as any}
-              sitesTotal={rosterSiteOpts.length}
               tracked={scopedFemales.length}
               value={rosterSite}
               onChange={setRosterSite}

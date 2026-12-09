@@ -101,6 +101,16 @@ const StickyFold: React.FC<StickyFoldProps> = ({ pinned, fold, holdOpen = false,
   const scrolled = useScrolledPast()
   const pad = padded ? `${skin.BAR_PAD}px` : 0
 
+  // The fold NEVER changes layout height (Fable review 2026-12-09): the sticky block keeps its open
+  // height in flow; folding only slides the fold row up UNDER the pinned row (transform) and hands the
+  // block's edge (hairline + shadow) to the pinned row. Nothing below moves → scrollY never re-anchors
+  // → no flicker loop, even on a short list. The empty strip left behind is transparent and click-through,
+  // so cards scroll visibly beneath it.
+  const edge = (on: boolean) => ({
+    borderBottom: `1px solid ${on ? skin.HAIR : 'transparent'}`,
+    boxShadow: on && scrolled ? skin.SHADOW_PIN : 'none'
+  })
+
   return (
     <Box
       sx={{
@@ -113,29 +123,42 @@ const StickyFold: React.FC<StickyFoldProps> = ({ pinned, fold, holdOpen = false,
         mx: `-${skin.GUTTER}px`,
         mt: `-${skin.GUTTER}px`,
         mb: `${skin.STACK_GAP}px`,
-        bgcolor: '#ffffff',
-        borderBottom: `1px solid ${skin.HAIR}`,
-        boxShadow: scrolled ? skin.SHADOW_PIN : 'none',
-        transition: skin.phoneTransition(['box-shadow'])
+        overflowAnchor: 'none',
+        pointerEvents: 'none'
       }}
     >
-      <Box sx={{ px: pad, pt: padded ? `${skin.CARD_PAD}px` : 0, pb: fold ? 0 : padded ? `${skin.CARD_PAD}px` : 0 }}>
+      <Box
+        sx={{
+          position: 'relative',
+          zIndex: 1,
+          pointerEvents: 'auto',
+          bgcolor: 'common.white',
+          px: pad,
+          pt: padded ? `${skin.CARD_PAD}px` : 0,
+          pb: fold ? 0 : padded ? `${skin.CARD_PAD}px` : 0,
+          ...(fold ? edge(folded) : edge(true)),
+          transition: skin.phoneTransition(['box-shadow', 'border-color'])
+        }}
+      >
         {pinned}
       </Box>
       {fold && (
-        // grid-rows 1fr ↔ 0fr: animates to the content's real height, no magic numbers.
         <Box
           aria-hidden={folded}
           sx={{
-            display: 'grid',
-            gridTemplateRows: folded ? '0fr' : '1fr',
+            bgcolor: 'common.white',
+            px: pad,
+            pt: `${skin.CARD_PAD}px`,
+            pb: padded ? `${skin.CARD_PAD}px` : 0,
+            ...edge(!folded),
+            transform: folded ? 'translateY(-100%)' : 'translateY(0)',
             opacity: folded ? 0 : 1,
-            transition: skin.phoneTransition(['grid-template-rows', 'opacity'])
+            visibility: folded ? 'hidden' : 'visible',
+            pointerEvents: folded ? 'none' : 'auto',
+            transition: `${skin.phoneTransition(['transform', 'opacity', 'box-shadow', 'border-color'])}, visibility ${skin.DUR_PHONE}`
           }}
         >
-          <Box sx={{ minHeight: 0, overflow: 'hidden', visibility: folded ? 'hidden' : 'visible', transition: `visibility ${skin.DUR_PHONE}` }}>
-            <Box sx={{ px: pad, pt: `${skin.CARD_PAD}px`, pb: padded ? `${skin.CARD_PAD}px` : 0 }}>{fold}</Box>
-          </Box>
+          {fold}
         </Box>
       )}
     </Box>
