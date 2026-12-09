@@ -110,7 +110,7 @@ const SpeciesCard: React.FC<SpeciesCardProps> = ({ row, onClick, showArrow = fal
           />
         </Box>
 
-        <Box sx={{ flex: 1, minWidth: 0, p: '12px' }}>
+        <Box sx={{ flex: 1, minWidth: 0, p: '12px', pl: '8px' }}>{/* 4 row gap + 8 = 12 photo→text (user 2026-12-09; was 16) */}
           <Box
             sx={{
               display: 'flex',
