@@ -9,7 +9,7 @@
 // (CardList), and the CardPager strip card. The filter sheet is the one filter surface.
 
 import React, { useState } from 'react'
-import { Box, IconButton, Typography } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import CircularProgress from '@mui/material/CircularProgress'
 import SpeciesFilterSheet from 'src/views/pages/species-management/mobile1/SpeciesFilterSheet'
 import type { GridColDef } from '@mui/x-data-grid'
@@ -53,8 +53,9 @@ interface SpeciesListingViewProps {
   paginationModel: { page: number; pageSize: number }
   onPaginationChange: (model: { page: number; pageSize: number }) => void
   onCellClick: (params: { field: string; row: Record<string, unknown> }) => void
-  onDownload: () => void
-  isDownloading: boolean
+  /** Unused on phone — Download removed from the Species List header (user 2026-12-09). */
+  onDownload?: () => void
+  isDownloading?: boolean
   chips: AppliedChip[]
   onResetAll: () => void
   posture: PostureStats
@@ -86,8 +87,6 @@ const SpeciesListingView: React.FC<SpeciesListingViewProps> = ({
   paginationModel,
   onPaginationChange,
   onCellClick,
-  onDownload,
-  isDownloading,
   chips,
   onResetAll,
   posture,
@@ -168,35 +167,9 @@ const SpeciesListingView: React.FC<SpeciesListingViewProps> = ({
     </Box>
   )
 
-  // ── Pinned: title row (16px title + icon-only Download) + the class tabs ──
+  // ── Pinned: the class tabs (the title + back live in the shell's app header; Download removed — user 2026-12-09) ──
   const pinned = (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minHeight: skin.TAP }}>
-        <Typography component='h1' sx={{ ...skin.titleSx, ...skin.ellipsisSx }}>
-          Species List
-        </Typography>
-        <IconButton
-          onClick={onDownload}
-          disabled={isDownloading}
-          aria-label={isDownloading ? 'Preparing species report' : 'Download species report'}
-          aria-busy={isDownloading}
-          sx={{
-            width: skin.TAP,
-            height: skin.TAP,
-            flexShrink: 0,
-            border: `1px solid ${skin.HAIR}`,
-            bgcolor: '#ffffff',
-            ...skin.cardPressSx,
-            '&:hover': { bgcolor: skin.ROW_HOVER }
-          }}
-        >
-          {isDownloading ? (
-            <CircularProgress size={18} sx={{ color: skin.LIST_GREEN }} />
-          ) : (
-            <Icon icon='mdi:download-outline' fontSize='1.25rem' color={skin.LIST_GREEN} />
-          )}
-        </IconButton>
-      </Box>
       <TabRail
         variant='pill'
         inset={skin.BAR_PAD}

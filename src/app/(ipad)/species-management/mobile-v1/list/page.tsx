@@ -4,7 +4,7 @@ import IpadShell from 'src/views/pages/species-management/mobile1/shell/IpadShel
 import IpadListingContainer from 'src/components/species-management/mobile1/ListingContainer'
 
 const IpadSpeciesListPage = () => (
-  <IpadShell active='species'>
+  <IpadShell active='species' backHref='/species-management/mobile-v1/dashboard' title='Species List'>
     <IpadListingContainer />
   </IpadShell>
 )

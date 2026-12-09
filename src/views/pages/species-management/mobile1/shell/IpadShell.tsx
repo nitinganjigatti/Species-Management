@@ -113,11 +113,13 @@ const SidebarContent: React.FC<{ active: IpadNavKey; onNavigate: (path: string) 
 
 const IpadShell: React.FC<{
   active: IpadNavKey
-  /** When set, the top bar shows a back button (chevron + label) to this path. */
+  /** When set, the top bar is the app's standard header: ← back to this path + the title. */
   backHref?: string
   backLabel?: string
+  /** Header title (falls back to backLabel). */
+  title?: string
   children: ReactNode
-}> = ({ active, backHref, backLabel, children }) => {
+}> = ({ active, backHref, backLabel, title, children }) => {
   const theme = useTheme() as any
   const cc = theme.palette.customColors
   const router = useRouter()
@@ -136,57 +138,62 @@ const IpadShell: React.FC<{
         sx={{
           display: 'flex',
           alignItems: 'center',
-          gap: 2,
+          gap: 0,
           position: 'sticky',
           top: 0,
           zIndex: theme.zIndex.appBar,
           minHeight: skin.SHELL_BAR_H,
           pt: 'env(safe-area-inset-top)',
-          // Icon buttons carry their own 12px inner slack → 4px outer lands the glyph on the 16 gutter.
-          px: '4px',
+          // App header: 16 at the screen edge.
+          px: `${skin.BAR_PAD}px`,
           bgcolor: '#ffffff',
           borderBottom: `1px solid ${skin.HAIR}`
         }}
       >
-        <IconButton onClick={() => setDrawerOpen(true)} sx={{ width: 48, height: 48, color: cc.OnSurfaceVariant }}>
-          <Icon icon='mdi:menu' fontSize='1.5rem' />
-        </IconButton>
         {backHref ? (
-          <Box
-            onClick={() => navigate(backHref)}
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1,
-              minHeight: 48,
-              pl: '4px',
-              pr: '14px',
-              borderRadius: '10px',
-              cursor: 'pointer',
-              '&:active': { bgcolor: 'customColors.Surface' }
-            }}
-          >
-            <Icon icon='mdi:chevron-left' fontSize='1.6rem' color={theme.palette.primary.dark} />
-            <Typography variant='subtitle1' sx={{ fontWeight: 600, color: 'primary.dark' }}>
-              {backLabel || 'Back'}
+          // The antz mobile app's standard header (components/Header.tsx, Tasks look): ← arrow 24 in
+          // OnSecondaryContainer on a 36-wide × 48 tap target (12 to the title), title Antz_Medium_Medium
+          // 20/500 one line. Replaces the menu on any page that has somewhere to go back to.
+          <>
+            <Box
+              component='button'
+              type='button'
+              onClick={() => navigate(backHref)}
+              aria-label='Go back'
+              sx={{
+                width: 36,
+                height: 48,
+                flexShrink: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'flex-start',
+                p: 0,
+                border: 0,
+                bgcolor: 'transparent',
+                cursor: 'pointer',
+                color: cc.OnSecondaryContainer
+              }}
+            >
+              <Icon icon='mdi:arrow-left' fontSize={24} />
+            </Box>
+            <Typography
+              component='h1'
+              sx={{ flex: 1, fontSize: '20px', fontWeight: 500, color: cc.OnSecondaryContainer, ...skin.ellipsisSx }}
+            >
+              {title || backLabel || 'Back'}
             </Typography>
-          </Box>
+          </>
         ) : (
           <>
-            <Box component='img' src='/images/branding/Antz_logomark_h_color.svg' alt='Antz' sx={{ height: 28, width: 28 }} />
+            <IconButton onClick={() => setDrawerOpen(true)} sx={{ width: 48, height: 48, ml: '-12px', color: cc.OnSurfaceVariant }}>
+              <Icon icon='mdi:menu' fontSize='1.5rem' />
+            </IconButton>
+            <Box component='img' src='/images/branding/Antz_logomark_h_color.svg' alt='Antz' sx={{ height: 28, width: 28, mr: '8px' }} />
             <Typography variant='subtitle1' sx={{ fontWeight: 700, color: cc.OnSurfaceVariant }}>
-              Species Management
+              {title || 'Species Management'}
             </Typography>
           </>
         )}
-        <Box sx={{ flex: 1 }} />
-        <IconButton
-          onClick={() => navigate('/species-management/dashboard-2')}
-          sx={{ width: 48, height: 48, color: cc.Outline }}
-          aria-label='Back to V2 (web)'
-        >
-          <Icon icon='mdi:exit-to-app' fontSize='1.4rem' />
-        </IconButton>
       </Box>
 
       {/* Nav drawer */}
