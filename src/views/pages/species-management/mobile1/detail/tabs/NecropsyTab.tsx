@@ -2,8 +2,11 @@
 
 // Mobile V1 phone pass (2026-12-09): the DetailTable is retired here — rows render as the
 // minimal AnimalIdCard + a 2-col grid of the old columns (shared deathCards.tsx, same as
-// Mortality), header sorting moved to a Sort sheet, one-row chips, equal-width status
-// sub-tabs, CardPager keeps the 20-per-page paging. History of the iPad build below.
+// Mortality), header sorting moved to a Sort sheet, CardPager keeps the 20-per-page paging.
+// Kit pass (2026-12-09, antz-app controls): title + ONE ListControls row (Site ▾ · Sort ▾ ·
+// expand search · filter square with the applied count) + the status tabs (kit TabRail
+// 'pill', equal cells) in one inset white card; each record its own white card below.
+// History of the iPad build below.
 //
 // iPad 3 Necropsy tab (2026-08-31, animal-card standard 2026-09-02) — the deaths viewed
 // through the necropsy lens: only records with a necropsy status of Pending or Completed
@@ -23,18 +26,11 @@ import { useTheme } from '@mui/material/styles'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import type { LifecycleDeath, SpeciesLifecycle } from 'src/types/species-management/detail'
 import SpeciesFilterSheet from 'src/views/pages/species-management/mobile1/SpeciesFilterSheet'
-import { SearchPill, SiteFilterSelect, EmptyState, SectionCard } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import { CardList, ListControls, SiteFilterSelect, SectionCard, TabRail } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
-import AppliedChipsRow from 'src/views/pages/species-management/mobile1/list/AppliedChipsRow'
 import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
 import { SortButton } from 'src/views/pages/species-management/mobile1/list/SortSheet'
-import {
-  DeathCard,
-  DeathDateValue,
-  DeathValue,
-  FiltersButton,
-  stretchSiteSx
-} from 'src/views/pages/species-management/mobile1/detail/tabs/deathCards'
+import { DeathCard, DeathDateValue, DeathValue } from 'src/views/pages/species-management/mobile1/detail/tabs/deathCards'
 import type { DeathField } from 'src/views/pages/species-management/mobile1/detail/tabs/deathCards'
 
 // TODO(route): the necropsy module's detail page is /necropsy/necropsy/[id] but [id] is a
@@ -165,18 +161,8 @@ const NecropsyTab: React.FC<NecropsyTabProps> = ({ lifecycle }) => {
   const pending = useMemo(() => filtered.filter(e => necStatusOf(e.y) === 'Pending').length, [filtered])
   const completed = filtered.length - pending
 
-  const filterCount = Object.values(extra).reduce((n, v) => n + v.length, 0)
-
-  const chips: { key: string; label: string; onClear: () => void }[] = [
-    ...(site ? [{ key: 'site', label: site, onClear: () => setSite(null) }] : []),
-    ...Object.entries(extra).flatMap(([k, vals]) =>
-      vals.map(v => ({
-        key: `${k}:${v}`,
-        label: v,
-        onClear: () => setExtra(prev => ({ ...prev, [k]: (prev[k] || []).filter(x => x !== v) }))
-      }))
-    )
-  ]
+  // Filter badge = every applied value the old chip row listed (the site + each sheet pick).
+  const filterCount = (site ? 1 : 0) + Object.values(extra).reduce((n, v) => n + v.length, 0)
 
   /* ── cards (Mobile V1 phone pass) — the table columns become the card's 2-col field
      grid, same colours / weights per field as the old cells ───────────────────── */
@@ -210,21 +196,20 @@ const NecropsyTab: React.FC<NecropsyTabProps> = ({ lifecycle }) => {
 
   const siteFilterCtl = multiSite && (
     // THE standard site dropdown (2026-09-02): bottom-sheet picker with per-site counts
-    <Box sx={stretchSiteSx}>
-      <SiteFilterSelect
-        sites={sites.map(name => ({ site: name, caption: `${all.filter(e => e.s === name).length.toLocaleString()} records` }))}
-        value={site}
-        onChange={v => setSite(v)}
-        allCaption={`${all.length.toLocaleString()} records`}
-      />
-    </Box>
+    <SiteFilterSelect
+      fill
+      sites={sites.map(name => ({ site: name, caption: `${all.filter(e => e.s === name).length.toLocaleString()} records` }))}
+      value={site}
+      onChange={v => setSite(v)}
+      allCaption={`${all.length.toLocaleString()} records`}
+    />
   )
 
   // Sort sheet = the keys the table headers sorted by (field:dir into useSortableTable).
   const sortValue = `${table.sortModel[0]?.field}:${table.sortModel[0]?.sort}`
   const sortCtl = (
     <SortButton
-      iconOnly
+      fill
       options={NEC_SORTS}
       value={NEC_SORTS.some(o => o.key === sortValue) ? sortValue : NEC_SORTS[0].key}
       onChange={k => {
@@ -236,55 +221,22 @@ const NecropsyTab: React.FC<NecropsyTabProps> = ({ lifecycle }) => {
 
   const titleText = `Necropsies · ${table.total.toLocaleString()}`
 
-  // Status control: with a MIX of statuses → equal-width underline sub-tabs with live
-  // counts; single-status species → one quiet ledger line.
+  // Status control: with a MIX of statuses → the kit pill tabs (equal cells, live counts);
+  // single-status species → one quiet ledger line.
   const statusLine = hasMix ? (
-    <Box sx={{ ...skin.equalRowSx, gap: 0, borderBottom: `1px solid ${skin.HAIR}`, mb: `${skin.CARD_PAD}px` }}>
-      {(
-        [
-          { key: 'all', label: 'All', count: filtered.length },
-          { key: 'Pending', label: 'Pending', count: pending },
-          { key: 'Completed', label: 'Completed', count: completed }
-        ] as const
-      ).map(t => {
-        const on = statusTab === t.key
-
-        return (
-          <Box
-            key={t.key}
-            onClick={() => setStatusTab(t.key)}
-            role='tab'
-            aria-selected={on}
-            sx={{
-              minWidth: 0,
-              minHeight: skin.TAP,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              mb: '-1px',
-              borderBottom: '2.5px solid',
-              borderColor: on ? theme.palette.primary.main : 'transparent',
-              transition: skin.phoneTransition(['border-color', 'color']),
-              cursor: 'pointer'
-            }}
-          >
-            <Typography
-              sx={{
-                ...skin.bodySx,
-                ...skin.ellipsisSx,
-                fontWeight: 600,
-                color: on ? theme.palette.primary.dark : cc.neutralSecondary,
-                transition: skin.phoneTransition(['color'])
-              }}
-            >
-              {t.label} ({t.count.toLocaleString()})
-            </Typography>
-          </Box>
-        )
-      })}
-    </Box>
+    <TabRail
+      variant='pill'
+      equal
+      tabs={[
+        { key: 'all' as const, label: 'All', count: filtered.length },
+        { key: 'Pending' as const, label: 'Pending', count: pending },
+        { key: 'Completed' as const, label: 'Completed', count: completed }
+      ]}
+      value={statusTab}
+      onChange={setStatusTab}
+    />
   ) : (
-    <Typography sx={{ ...skin.bodySx, color: skin.FAINT, mb: `${skin.CARD_PAD}px` }}>
+    <Typography sx={{ ...skin.bodySx, color: skin.FAINT }}>
       All {filtered.length.toLocaleString()} necropsies{' '}
       <Box
         component='span'
@@ -295,64 +247,33 @@ const NecropsyTab: React.FC<NecropsyTabProps> = ({ lifecycle }) => {
     </Typography>
   )
 
-  if (!all.length) {
-    return (
-      <SectionCard title='Necropsies' sx={{ p: `${skin.CARD_PAD}px` }}>
-        <EmptyState message='No necropsies recorded for this species' />
-      </SectionCard>
-    )
-  }
+  if (!all.length) return <CardList empty='No necropsies recorded for this species' />
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
-      <SectionCard sx={{ p: `${skin.CARD_PAD}px` }}>
-        {/* Header: title + Sort → search (own row) → Site | Filters (equal) → one-row chips */}
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: '8px', mb: `${skin.CARD_PAD}px` }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minWidth: 0 }}>
-            <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx }}>{titleText}</Typography>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>{sortCtl}</Box>
-          </Box>
-          <SearchPill value={q} onChange={setQ} placeholder='Search animals…' sx={{ width: '100%' }} />
-          <Box sx={skin.equalRowSx}>
-            {siteFilterCtl}
-            <FiltersButton count={filterCount} onClick={() => setSheetOpen(true)} />
-          </Box>
-          {chips.length > 0 && (
-            <AppliedChipsRow
-              chips={chips.map(c => ({ id: c.key, label: c.label, onRemove: c.onClear }))}
-              onClearAll={() => {
-                setSite(null)
-                setExtra({})
-              }}
-            />
-          )}
-        </Box>
-
-        {statusLine}
-
-        {table.total ? (
-          <Box sx={{ borderTop: `1px solid ${skin.HAIR}` }}>
-            {table.rows.map((r, i) => (
-              <DeathCard
-                key={r.id}
-                row={r}
-                cardShowsSite={cardShowsSite}
-                fields={fieldsOf(r)}
-                last={i === table.rows.length - 1}
-                onOpen={detailsRoute && r.aid ? () => window.location.assign(detailsRoute(r.aid as string)) : undefined}
-              />
-            ))}
-          </Box>
-        ) : (
-          <EmptyState message='No necropsies match your filters' />
-        )}
-
-        {table.total > table.paginationModel.pageSize && (
-          <Box sx={{ pt: `${skin.CARD_PAD}px`, borderTop: `1px solid ${skin.HAIR}` }}>
-            <CardPager total={table.total} paginationModel={table.paginationModel} onChange={table.setPaginationModel} />
-          </Box>
-        )}
+      {/* Top block: title + the ONE controls row + status tabs, in one inset white card */}
+      <SectionCard>
+        <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx, mb: `${skin.CARD_PAD}px` }}>{titleText}</Typography>
+        <ListControls search={q} onSearch={setQ} searchPlaceholder='Search animals…' onFilter={() => setSheetOpen(true)} filterCount={filterCount}>
+          {siteFilterCtl}
+          {sortCtl}
+        </ListControls>
+        <Box sx={{ mt: '8px' }}>{statusLine}</Box>
       </SectionCard>
+
+      <CardList empty='No necropsies match your filters'>
+        {table.rows.map(r => (
+          <DeathCard
+            key={r.id}
+            row={r}
+            cardShowsSite={cardShowsSite}
+            fields={fieldsOf(r)}
+            onOpen={detailsRoute && r.aid ? () => window.location.assign(detailsRoute(r.aid as string)) : undefined}
+          />
+        ))}
+      </CardList>
+
+      <CardPager total={table.total} paginationModel={table.paginationModel} onChange={table.setPaginationModel} />
 
       <SpeciesFilterSheet
         open={sheetOpen}
@@ -361,6 +282,7 @@ const NecropsyTab: React.FC<NecropsyTabProps> = ({ lifecycle }) => {
         sections={facets}
         selected={extra}
         onApply={setExtra}
+        onClearAll={() => setSite(null)}
       />
     </Box>
   )

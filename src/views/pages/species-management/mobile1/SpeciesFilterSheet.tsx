@@ -21,7 +21,8 @@ import { SheetDrawer } from 'src/views/pages/species-management/mobile1/detail/d
 export interface FilterSheetOption {
   value: string
   label: string
-  count: number
+  /** Omit for options that aren't counts (e.g. sort keys). */
+  count?: number
 }
 
 export interface FilterSheetSection {
@@ -31,6 +32,8 @@ export interface FilterSheetSection {
   /** SINGLE-choice section (e.g. a duration/period facet): picking an option replaces
    *  the selection, tapping the selected one keeps it, and Select all is hidden. */
   single?: boolean
+  /** Not a filter (e.g. a Sort group): left out of the heading count. */
+  uncounted?: boolean
 }
 
 interface SpeciesFilterSheetProps {
@@ -45,19 +48,34 @@ interface SpeciesFilterSheetProps {
   /** Applied selection per section key — the sheet stages a draft and commits on Apply. */
   selected: Record<string, string[]>
   onApply: (selected: Record<string, string[]>) => void
+  /** Filters held OUTSIDE the sheet's sections that the screen's filter badge counts (e.g. a
+   *  Site drop chip, an alert): Cancel All stages their reset too, committed on Apply. */
+  onClearAll?: () => void
 }
 
 /** Section menu width — narrow enough that the option pane keeps ~200px at 390px. */
 const MENU_W = 128
 
-const SpeciesFilterSheet: React.FC<SpeciesFilterSheetProps> = ({ open, onClose, title = 'Filter', sections, resolveSections, selected, onApply }) => {
+const SpeciesFilterSheet: React.FC<SpeciesFilterSheetProps> = ({
+  open,
+  onClose,
+  title = 'Filter',
+  sections,
+  resolveSections,
+  selected,
+  onApply,
+  onClearAll
+}) => {
   const [selectedMenu, setSelectedMenu] = useState<string>(sections[0]?.key || '')
   const [searchQuery, setSearchQuery] = useState('')
   const [draft, setDraft] = useState<Record<string, string[]>>({})
+  // Cancel All pressed in this visit — Apply then also clears the outside filters.
+  const [clearOutside, setClearOutside] = useState(false)
 
   useEffect(() => {
     if (open) {
       setDraft({ ...selected })
+      setClearOutside(false)
       setSearchQuery('')
       setSelectedMenu(prev => (sections.some(s => s.key === prev) ? prev : sections[0]?.key || ''))
     }
@@ -101,14 +119,18 @@ const SpeciesFilterSheet: React.FC<SpeciesFilterSheetProps> = ({ open, onClose, 
     })
   }
 
-  const handleCancelAll = () => setDraft({})
+  const handleCancelAll = () => {
+    setDraft({})
+    setClearOutside(true)
+  }
 
   const handleApply = () => {
+    if (clearOutside) onClearAll?.()
     onApply(draft)
     onClose()
   }
 
-  const totalCount = allSections.reduce((n, s) => n + draftFor(s.key).length, 0)
+  const totalCount = allSections.reduce((n, s) => n + (s.uncounted ? 0 : draftFor(s.key).length), 0)
   const heading = totalCount > 0 ? `${title} - ${totalCount}` : title
 
   return (
@@ -289,9 +311,11 @@ const SpeciesFilterSheet: React.FC<SpeciesFilterSheetProps> = ({ open, onClose, 
                           />
                           <Typography sx={{ ...skin.bodySx, ...skin.ellipsisSx }}>{opt.label}</Typography>
                         </Box>
-                        <Typography sx={{ ...skin.subSx, flexShrink: 0, ml: '8px', fontVariantNumeric: 'tabular-nums' }}>
-                          {opt.count.toLocaleString()}
-                        </Typography>
+                        {opt.count != null && (
+                          <Typography sx={{ ...skin.subSx, flexShrink: 0, ml: '8px', fontVariantNumeric: 'tabular-nums' }}>
+                            {opt.count.toLocaleString()}
+                          </Typography>
+                        )}
                       </Box>
                     ))}
                   </Box>

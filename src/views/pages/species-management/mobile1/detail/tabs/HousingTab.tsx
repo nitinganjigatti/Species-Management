@@ -306,7 +306,6 @@ const HousingTab: React.FC<HousingTabProps> = ({ housing, animals = [] }) => {
   // The kit CategoryFilter, speaking the ladder vocabulary (user call 2026-09-05).
   const enclFilterCtl = isEncl && (
     <CategoryFilter
-      radius='999px'
       width={200}
       options={compositionOptions}
       value={composition}

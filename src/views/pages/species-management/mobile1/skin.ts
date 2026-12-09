@@ -238,3 +238,29 @@ export const SHADOW_PIN = '0 4px 12px rgba(15,42,30,0.10)'
 export const phoneCardSx = { ...cardSx, p: `${CARD_PAD}px` } as const
 /** Equal-width side-by-side buttons / controls: wrap a row in this. */
 export const equalRowSx = { display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '1fr', gap: '8px' } as const
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ANTZ-APP CONTROL ROLES (Mobile V1 kit, 2026-12-09) — the mobile app's task-list
+// controls (TaskListControls / TaskChoiceChip / TaskTabs) mapped onto the skin: ONE
+// token per role, each pointing at an existing skin value (no new hues).
+// ═══════════════════════════════════════════════════════════════════════════════
+/** Side of every control-row box (drop chip height, search square, filter square). */
+export const CHIP_H = 40
+/** Drop chip, unset: the mint ground fill (= app displaybgPrimary) + the theme ink. */
+export const CHIP_FILL = GROUND
+export const CHIP_INK = ON_SURFACE
+/** Drop chip, set / pill tab, picked: slate-navy fill (= app onPrimaryContainer) + white ink. */
+export const CHIP_FILL_ON = TAB_PILL
+export const CHIP_INK_ON = SEARCH_BG // white
+/** Search square + filter square: white box with the dropdown outline. */
+export const BOX_FILL = SEARCH_BG
+export const BOX_LINE = DROPDOWN_BORDER // = app outlineVariant
+/** Filter-count badge: brand green fill, white figure. */
+export const BADGE_FILL = ACCENT_FILL
+/** Tab counts at rest (pill + underline). */
+export const TAB_COUNT = NEUTRAL_SEC
+/** Underline tabs: full-width hairline under the rail, green line under the picked tab
+ *  (fill green — it is a mark), picked label in the accent INK (CC rule: brights never set type). */
+export const TAB_HAIR = DROPDOWN_BORDER
+export const TAB_LINE = ACCENT_FILL
+export const TAB_LINE_INK = ACCENT_INK

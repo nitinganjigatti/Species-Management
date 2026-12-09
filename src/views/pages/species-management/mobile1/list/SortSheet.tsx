@@ -3,62 +3,50 @@
 // SortSheet + SortButton — the phone "Sort by" (Mobile V1, 2026-12-09). Cards have no
 // column headers to tap, so the sort keys move into a kit DrillSheet (bottom sheet on the
 // phone): one 48px row per key, check on the active one; picking applies and closes.
+// SortButton = a "Sort ▾" drop chip in the ListControls row (max 2 chips per row — a
+// screen that needs a third moves Sort into its filter sheet as a single-choice group).
 
 import React, { useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import Icon from 'src/@core/components/icon'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
-import { DrillSheet } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import { DrillSheet, DropChip } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 
 export interface SortOption<K extends string = string> {
   key: K
   label: string
 }
 
-/** Trigger pill ("Sort · Most animals") + its sheet. Owns only open/close state. */
+/** Trigger = the kit DropChip: "Sort ▾" while the default key holds; once changed it shows
+ *  the picked key in the set (dark) look. Owns only open/close state. */
 export function SortButton<K extends string>({
   options,
   value,
   onChange,
-  fullWidth,
-  iconOnly
+  fill,
+  defaultKey
 }: {
   options: SortOption<K>[]
   value: K
   onChange: (k: K) => void
-  fullWidth?: boolean
-  /** 44px round icon trigger — for crowded header rows; the sheet shows the active key. */
-  iconOnly?: boolean
+  /** Shares the controls row with the other drop chips. */
+  fill?: boolean
+  /** The resting key (default: the first option). */
+  defaultKey?: K
 }) {
   const [open, setOpen] = useState(false)
   const current = options.find(o => o.key === value)
+  const changed = value !== (defaultKey ?? options[0]?.key)
 
   return (
     <>
-      <Box
-        role='button'
-        aria-label={`Sort by${current ? `: ${current.label}` : ''}`}
+      <DropChip
+        label={changed && current ? current.label : 'Sort'}
+        set={changed}
         onClick={() => setOpen(true)}
-        sx={{
-          ...(iconOnly ? { width: skin.TAP, flexShrink: 0, borderRadius: '50%' } : {}),
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: iconOnly || fullWidth ? 'center' : 'flex-start',
-          gap: '6px',
-          height: skin.TAP,
-          ...(iconOnly
-            ? {}
-            : { px: '12px', minWidth: 0, maxWidth: '100%', width: fullWidth ? '100%' : 'auto', borderRadius: '999px' }),
-          bgcolor: '#ffffff',
-          border: `1px solid ${skin.DROPDOWN_BORDER}`,
-          cursor: 'pointer',
-          ...skin.cardPressSx,
-          '&:hover': { bgcolor: skin.ROW_HOVER }
-        }}
-      >
-        <Icon icon='mdi:sort' fontSize='1.15rem' color={skin.INK2} style={{ flexShrink: 0 }} />
-        {!iconOnly && <Typography sx={{ ...skin.bodySx, fontWeight: 500, ...skin.ellipsisSx }}>{current?.label ?? 'Sort'}</Typography>}
-      </Box>
+        fill={fill}
+        ariaLabel={`Sort by${current ? `: ${current.label}` : ''}`}
+      />
       <SortSheet open={open} onClose={() => setOpen(false)} options={options} value={value} onChange={onChange} />
     </>
   )

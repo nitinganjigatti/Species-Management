@@ -3,18 +3,18 @@
 // Mobile V1 phone pass (2026-12-09) — the shared card grammar of the two death-list tabs
 // (Mortality + Necropsy), carried over from the converted PopulationTab: each table row
 // becomes the minimal AnimalIdCard (tag='mortality', real idn/idv > synth, ONE location
-// line) over a 2-col label/value grid of what used to be the row's columns. Also the
-// equal-width "Filters" control and the phone death-date value (+ the data-driven
-// "Approximate" flag, same isApproxDeathDate rule as the kit's DeathDateCell).
+// line) over a 2-col label/value grid of what used to be the row's columns, each record its
+// OWN white card (kit CardListItem inside a CardList). Also the phone death-date value
+// (+ the data-driven "Approximate" flag, same isApproxDeathDate rule as the kit's DeathDateCell).
 
 import React from 'react'
 import { Box, Typography } from '@mui/material'
-import Icon from 'src/@core/components/icon'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import type { LifecycleDeath } from 'src/types/species-management/detail'
 import {
   AnimalCell,
   AnimalIdCard,
+  CardListItem,
   HeroPhotoContext,
   idTypeLabel,
   isApproxDeathDate,
@@ -54,9 +54,8 @@ export const DeathCard: React.FC<{
   row: LifecycleDeath & { animal: string }
   cardShowsSite: boolean
   fields: DeathField[]
-  last: boolean
   onOpen?: () => void
-}> = ({ row, cardShowsSite, fields, last, onOpen }) => {
+}> = ({ row, cardShowsSite, fields, onOpen }) => {
   const heroPhoto = React.useContext(HeroPhotoContext)
 
   const identity = (() => {
@@ -88,19 +87,7 @@ export const DeathCard: React.FC<{
   })()
 
   return (
-    <Box
-      role={onOpen ? 'button' : undefined}
-      onClick={onOpen}
-      sx={{
-        py: `${skin.CARD_PAD}px`,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '8px',
-        minWidth: 0,
-        borderBottom: last ? 'none' : `1px solid ${skin.HAIR}`,
-        cursor: onOpen ? 'pointer' : 'default'
-      }}
-    >
+    <CardListItem onClick={onOpen} sx={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
       {identity}
       {fields.length > 0 && (
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: `${skin.CARD_PAD}px`, rowGap: '8px' }}>
@@ -112,55 +99,6 @@ export const DeathCard: React.FC<{
           ))}
         </Box>
       )}
-    </Box>
+    </CardListItem>
   )
 }
-
-/** Equal-width "Filters" control (Population's phone button) with the applied count. */
-export const FiltersButton: React.FC<{ count: number; onClick: () => void }> = ({ count, onClick }) => (
-  <Box
-    role='button'
-    onClick={onClick}
-    sx={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: '6px',
-      px: '12px',
-      height: skin.TAP,
-      minWidth: 0,
-      borderRadius: '999px',
-      bgcolor: 'common.white',
-      border: `1px solid ${skin.DROPDOWN_BORDER}`,
-      cursor: 'pointer',
-      userSelect: 'none',
-      ...skin.cardPressSx,
-      '&:hover': { bgcolor: skin.ROW_HOVER }
-    }}
-  >
-    <Icon icon='mage:filter' fontSize='1.15rem' color={skin.INK2} style={{ flexShrink: 0 }} />
-    <Typography sx={{ ...skin.bodySx, fontWeight: 500, whiteSpace: 'nowrap' }}>Filters</Typography>
-    {count > 0 && (
-      <Box
-        sx={{
-          minWidth: 20,
-          height: 20,
-          px: '4px',
-          flexShrink: 0,
-          borderRadius: '999px',
-          display: 'grid',
-          placeItems: 'center',
-          fontSize: `${skin.FS_SUB}px`,
-          fontWeight: 700,
-          bgcolor: skin.ACCENT_FILL,
-          color: 'common.white'
-        }}
-      >
-        {count}
-      </Box>
-    )}
-  </Box>
-)
-
-/** Site dropdown stretched to its equal-width cell (Population's wrapper). */
-export const stretchSiteSx = { minWidth: 0, '& > .MuiBox-root': { width: '100%', justifyContent: 'space-between' } } as const

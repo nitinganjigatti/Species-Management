@@ -8,12 +8,12 @@ import type { GridColDef } from '@mui/x-data-grid'
 import Icon from 'src/@core/components/icon'
 import ReactApexcharts from 'src/@core/components/react-apexcharts'
 import NoDataFound from 'src/views/utility/NoDataFound'
-import AnimalCard from 'src/views/utility/AnimalCard'
 import CommonTable from 'src/views/table/data-grid/CommonTable'
 import type { RangePreset } from 'src/views/pages/species-management/mobile1/dashboard/DashboardDateRange'
 import type { AnimalRecord } from 'src/types/species-management/detail'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import { BarColumns, Slices } from 'src/views/pages/species-management/mobile1/marks'
+import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
 
 /**
  * Shared, on-system UI primitives for the Species Management detail tabs.
@@ -645,22 +645,62 @@ export const YearLinesChart: React.FC<{
   )
 }
 
-/* ── UnderlineTabs — the in-card underline sub-tabs (Ledger/Lab/Medical anatomy;
-   kit-level per user call 2026-09-05). Accent-ink active label over a 2.5px underline.
-   TODO next consolidation pass: the icon+hover variant (Eggs/Hospital/Medical drills)
-   and the per-tab-accent variant (CoL) fold in here via icon/accent props. */
-export const UnderlineTabs: React.FC<{
-  tabs: { key: string; label: React.ReactNode }[]
-  value: string
-  onChange: (k: string) => void
-}> = ({ tabs, value, onChange }) => {
-  const theme = useTheme() as any
-  const c = cc(theme)
+/* ── TabRail — THE tab strip (Mobile V1 2026-12-09, the antz app's TaskTabs). Two looks:
+   · 'underline' (default — in-card sub-tabs, docked sub-tabs): one-line tabs over a
+     full-width hairline, min height 48; the picked label in the accent ink with a green
+     line under it that fades in over 280ms.
+   · 'pill' (detail-level status / class rails, sheet tabs): the picked tab fills
+     slate-navy with white ink; resting tabs are bare ink. 44px tall, 8px corners.
+   Both: ONE row that scrolls sideways (the tab-rail exception), optional count after the
+   label (tabular-nums), `equal` shares the width in equal cells instead of scrolling,
+   `inset` pads the rail's ends and bleeds it out by the same amount (so tabs slide out
+   under the container's edge). Merged here: the old UnderlineTabs, SheetTabs' body,
+   the Species List ClassTabs and the Necropsy status tabs. */
+export type TabRailItem<K extends string = string> = { key: K; label: React.ReactNode; count?: number | string }
+
+export function TabRail<K extends string = string>({
+  tabs,
+  value,
+  onChange,
+  variant = 'underline',
+  equal = false,
+  inset = 0
+}: {
+  tabs: TabRailItem<K>[]
+  value: K
+  onChange: (k: K) => void
+  variant?: 'underline' | 'pill'
+  /** Tabs share the row in equal cells (labels ellipsize) instead of scrolling. */
+  equal?: boolean
+  /** Horizontal padding (px) at the rail's ends, bled out of the parent by the same amount. */
+  inset?: number
+}) {
+  const pill = variant === 'pill'
+  const countOf = (t: TabRailItem<K>) =>
+    t.count == null ? null : typeof t.count === 'number' ? t.count.toLocaleString() : t.count
 
   return (
-    <Box sx={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+    <Box
+      role='tablist'
+      sx={{
+        position: 'relative',
+        display: 'flex',
+        alignItems: 'stretch',
+        gap: equal ? 0 : '8px',
+        flexWrap: 'nowrap',
+        overflowX: equal ? 'hidden' : 'auto',
+        scrollbarWidth: 'none',
+        '&::-webkit-scrollbar': { display: 'none' },
+        WebkitOverflowScrolling: 'touch',
+        ...(inset ? { mx: `-${inset}px`, px: `${inset}px` } : {}),
+        ...(pill ? { py: '4px' } : { boxShadow: `inset 0 -1px 0 ${skin.TAB_HAIR}` })
+      }}
+    >
       {tabs.map(t => {
         const on = value === t.key
+        const n = countOf(t)
+        const ink = pill ? (on ? skin.CHIP_INK_ON : skin.CHIP_INK) : on ? skin.TAB_LINE_INK : skin.CHIP_INK
+        const countInk = pill ? (on ? skin.CHIP_INK_ON : skin.TAB_COUNT) : on ? skin.TAB_LINE_INK : skin.TAB_COUNT
 
         return (
           <Box
@@ -668,11 +708,67 @@ export const UnderlineTabs: React.FC<{
             onClick={() => onChange(t.key)}
             role='tab'
             aria-selected={on}
-            sx={{ py: 1.5, mb: '-1px', borderBottom: '2.5px solid', borderColor: on ? skin.ACCENT_FILL : 'transparent', cursor: 'pointer' }}
+            sx={{
+              position: 'relative',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              minWidth: 0,
+              flex: equal ? '1 1 0' : '0 0 auto',
+              cursor: 'pointer',
+              userSelect: 'none',
+              ...(pill
+                ? {
+                    height: skin.TAP,
+                    px: `${skin.BAR_PAD}px`,
+                    borderRadius: `${skin.RADIUS}px`,
+                    bgcolor: on ? skin.CHIP_FILL_ON : 'transparent',
+                    transition: skin.phoneTransition(['background-color'])
+                  }
+                : { minHeight: 48, px: `${skin.CARD_PAD}px` })
+            }}
           >
-            <Typography variant='body1' sx={{ fontWeight: 600, whiteSpace: 'nowrap', color: on ? skin.ACCENT_INK : c.neutralSecondary }}>
+            <Typography
+              sx={{
+                fontSize: `${skin.FS_BODY}px`,
+                fontWeight: on ? 600 : 500,
+                color: ink,
+                transition: skin.phoneTransition(['color']),
+                ...skin.ellipsisSx
+              }}
+            >
               {t.label}
             </Typography>
+            {n != null && (
+              <Typography
+                sx={{
+                  fontSize: `${skin.FS_BODY}px`,
+                  fontWeight: 600,
+                  flexShrink: 0,
+                  color: countInk,
+                  fontVariantNumeric: 'tabular-nums',
+                  transition: skin.phoneTransition(['color'])
+                }}
+              >
+                {n}
+              </Typography>
+            )}
+            {!pill && (
+              <Box
+                aria-hidden
+                sx={{
+                  position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 2,
+                  bgcolor: skin.TAB_LINE,
+                  opacity: on ? 1 : 0,
+                  transition: skin.phoneTransition(['opacity'])
+                }}
+              />
+            )}
           </Box>
         )
       })}
@@ -742,68 +838,165 @@ export const HeaderSubTabs: React.FC<HeaderSubTabsSpec> = ({ tabs, value, onChan
   // Leaving the screen clears the slot.
   useEffect(() => () => ctx?.publish(null), [ctx])
 
-  if (!ctx) return <UnderlineTabs tabs={tabs} value={value} onChange={onChange} />
+  if (!ctx) return <TabRail tabs={tabs} value={value} onChange={onChange} />
 
   return null
 }
 
-/* ── SearchPill — THE rounded search field (user call 2026-09-05: kit-first; was
-   hand-rolled in nearly every tab). Two skin variants (skin.ts standard): on WHITE
-   surfaces the quiet FIELD_BG fill w/ no outline; on the sage GROUND / sheet bodies
-   (`ground`) the SEARCH_BG white fill w/ HAIR outline.
-
-   COLLAPSING (user calls 2026-09-05): behavior is a CONDITION on the component —
-   `collapsible` idles the search COLLAPSED (round icon button; with an active query a
-   compact pill showing the text ellipsized). Tapping it expands the field over the
-   FULL header row (overlay — the row's other controls sit beneath, unseen) and
-   focuses it; blur/Escape collapses back. DEFAULT is the classic always-expanded
-   field — screens opt IN per surface (CoL table header does; everywhere else stays
-   expanded). */
+/* ── SearchPill — THE search field (user call 2026-09-05: kit-first). Fill follows the
+   surface behind it (skin.ts standard): on WHITE surfaces the quiet FIELD_BG fill w/ no
+   outline; on the sage GROUND / sheet bodies (`ground`) white + HAIR outline. 8px corners.
+   Modes (one prop each; default = the always-expanded full-width field):
+   · `elastic` — a flex filler that yields only what its row neighbours need.
+   · `expand` (Mobile V1 2026-12-09, the antz app's TaskExpandSearch) — a 40px 🔍 square
+     at the END of `children` (the row's drop chips). Tap → it grows over the children to
+     the full width of this block (280ms) and focuses; ✕ clears + folds it back; letting go
+     while empty folds it too; a live query keeps it open. Takes the row's free width. ── */
 export const SearchPill: React.FC<{
   value: string
   onChange: (v: string) => void
   placeholder?: string
   /** Sage-ground/sheet variant: white fill + hairline outline; always expanded. */
   ground?: boolean
-  /** Opt-IN: idle collapsed (icon / query pill), expand over the full row on tap. */
-  collapsible?: boolean
   /** Opt-IN: elastic — always visible, GROWS on focus and shrinks back on blur. */
   elastic?: boolean
+  /** Opt-IN: the app's expanding 40px search square; `children` = what it grows over. */
+  expand?: boolean
+  /** expand mode: reports open / closed (e.g. to hold a StickyFold open). */
+  onOpenChange?: (open: boolean) => void
+  children?: React.ReactNode
   height?: number
   sx?: Record<string, unknown>
-}> = ({ value, onChange, placeholder = 'Search…', ground, collapsible, elastic, height = 44, sx }) => {
-  const [open, setOpen] = useState(false)
-  const wrapRef = useRef<HTMLDivElement | null>(null)
-  const [ov, setOv] = useState<{ left: number; width: number } | null>(null)
+}> = ({ value, onChange, placeholder = 'Search…', ground, elastic, expand, onOpenChange, children, height = skin.TAP, sx }) => {
+  const [open, setOpen] = useState(!!value)
+  const inputRef = useRef<HTMLInputElement | null>(null)
+  const onOpenRef = useRef(onOpenChange)
+  onOpenRef.current = onOpenChange
+
+  // A query set from elsewhere keeps the field open.
+  useEffect(() => {
+    if (value) setOpen(true)
+  }, [value])
+  useEffect(() => {
+    if (!expand) return
+    onOpenRef.current?.(open)
+    if (open) inputRef.current?.focus()
+  }, [open, expand])
 
   const fieldSx = {
     '& .MuiInputBase-root': {
       height,
       bgcolor: ground ? skin.SEARCH_BG : skin.FIELD_BG,
-      borderRadius: '999px',
-      fontSize: '14px'
+      borderRadius: `${skin.RADIUS}px`,
+      fontSize: `${skin.FS_BODY}px`
     },
     '& .MuiOutlinedInput-notchedOutline': ground ? { border: `1px solid ${skin.HAIR}` } : { border: 'none' },
     '& .MuiInputBase-root.Mui-focused': { boxShadow: `0 0 0 2px ${skin.FOCUS_RING}` }
   }
+  const magnify = <Icon icon='mdi:magnify' fontSize='1.15rem' style={{ marginRight: 6, color: skin.FAINT }} />
 
-  const field = (extra?: Record<string, unknown>, autoFocus?: boolean) => (
-    <TextField
-      size='small'
-      placeholder={placeholder}
-      value={value}
-      autoFocus={autoFocus}
-      onChange={e => onChange(e.target.value)}
-      onBlur={autoFocus ? () => setOpen(false) : undefined}
-      onKeyDown={autoFocus ? e => e.key === 'Escape' && setOpen(false) : undefined}
-      sx={{ ...fieldSx, ...extra }}
-      InputProps={{ startAdornment: <Icon icon='mdi:magnify' fontSize='1.15rem' style={{ marginRight: 6, color: skin.FAINT }} /> }}
-    />
-  )
+  if (expand) {
+    const size = skin.CHIP_H
+    const close = () => {
+      onChange('')
+      setOpen(false)
+    }
+
+    return (
+      <Box sx={{ position: 'relative', flex: '1 1 auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: '8px', ...sx }}>
+        {/* the row's chips — faded + inert while the field covers them */}
+        <Box
+          aria-hidden={open}
+          sx={{
+            flex: '1 1 auto',
+            minWidth: 0,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            opacity: open ? 0 : 1,
+            pointerEvents: open ? 'none' : 'auto',
+            transition: skin.phoneTransition(['opacity'])
+          }}
+        >
+          {children}
+        </Box>
+        {/* keeps the square's room so the chips never run under it */}
+        <Box sx={{ width: size, height: size, flexShrink: 0 }} />
+        <Box
+          sx={{
+            position: 'absolute',
+            top: 0,
+            right: 0,
+            height: size,
+            width: open ? '100%' : `${size}px`,
+            zIndex: 2,
+            display: 'flex',
+            alignItems: 'center',
+            overflow: 'hidden',
+            boxSizing: 'border-box',
+            borderRadius: `${skin.RADIUS}px`,
+            bgcolor: skin.BOX_FILL,
+            border: `1px solid ${skin.BOX_LINE}`,
+            transition: skin.phoneTransition(['width', 'box-shadow']),
+            '&:focus-within': { boxShadow: `0 0 0 2px ${skin.FOCUS_RING}` }
+          }}
+        >
+          {open ? (
+            <>
+              <Box sx={{ width: size - 2, flexShrink: 0, display: 'grid', placeItems: 'center' }}>
+                <Icon icon='mdi:magnify' fontSize={20} color={skin.CHIP_INK} />
+              </Box>
+              <Box
+                component='input'
+                ref={inputRef}
+                value={value}
+                placeholder={placeholder}
+                aria-label={placeholder}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
+                onBlur={() => !value && setOpen(false)}
+                onKeyDown={(e: React.KeyboardEvent) => e.key === 'Escape' && close()}
+                sx={{
+                  flex: 1,
+                  minWidth: 0,
+                  height: '100%',
+                  border: 'none',
+                  outline: 'none',
+                  p: 0,
+                  fontFamily: 'inherit',
+                  fontSize: `${skin.FS_BODY}px`,
+                  color: skin.CHIP_INK,
+                  bgcolor: 'transparent',
+                  '&::placeholder': { color: skin.NEUTRAL_SEC, opacity: 1 }
+                }}
+              />
+              <Box
+                role='button'
+                aria-label='Close search'
+                // mousedown keeps the input from blurring first (blur-while-empty would fold it)
+                onMouseDown={(e: React.MouseEvent) => e.preventDefault()}
+                onClick={close}
+                sx={{ width: size - 2, height: size - 2, flexShrink: 0, display: 'grid', placeItems: 'center', cursor: 'pointer' }}
+              >
+                <Icon icon='mdi:close' fontSize={20} color={skin.CHIP_INK} />
+              </Box>
+            </>
+          ) : (
+            <Box
+              role='button'
+              aria-label={placeholder}
+              onClick={() => setOpen(true)}
+              sx={{ width: size - 2, height: size - 2, flexShrink: 0, display: 'grid', placeItems: 'center', cursor: 'pointer' }}
+            >
+              <Icon icon='mdi:magnify' fontSize={20} color={skin.CHIP_INK} />
+            </Box>
+          )}
+        </Box>
+      </Box>
+    )
+  }
 
   // Elastic (user calls 2026-09-05): a FLEX FILLER — takes the row's free space and
-  // yields ONLY what the other controls need (down to a floor), never snapping to an
-  // icon. When Custom's year selects appear, the field shrinks just enough to fit them.
+  // yields ONLY what the other controls need (down to a floor), never snapping to an icon.
   if (elastic && !ground) {
     return (
       <TextField
@@ -817,88 +1010,21 @@ export const SearchPill: React.FC<{
           '&&': { flex: '1 1 auto', minWidth: 130 },
           ...sx
         }}
-        InputProps={{ startAdornment: <Icon icon='mdi:magnify' fontSize='1.15rem' style={{ marginRight: 6, color: skin.FAINT }} /> }}
+        InputProps={{ startAdornment: magnify }}
       />
     )
   }
 
-  // Default = the classic always-expanded field; collapsing is per-surface opt-in.
-  if (!collapsible || ground) return field(sx)
-
-  const expand = () => {
-    const el = wrapRef.current
-    const row = el?.parentElement
-    if (el && row) {
-      const a = el.getBoundingClientRect()
-      const b = row.getBoundingClientRect()
-      setOv({ left: b.left - a.left, width: b.width })
-    } else {
-      setOv(null)
-    }
-    setOpen(true)
-  }
-
+  // Default = the classic always-expanded field.
   return (
-    <Box ref={wrapRef} sx={{ position: 'relative', flexShrink: 0, display: 'inline-flex' }}>
-      {value ? (
-        // collapsed WITH a query — the pill keeps the searched text visible, ellipsized
-        <Box
-          onClick={expand}
-          sx={{
-            height,
-            maxWidth: 190,
-            px: 3,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 1.5,
-            borderRadius: '999px',
-            bgcolor: skin.FIELD_BG,
-            cursor: 'pointer',
-            minWidth: 0
-          }}
-        >
-          <Icon icon='mdi:magnify' fontSize='1.15rem' style={{ color: skin.FAINT, flexShrink: 0 }} />
-          <Typography sx={{ fontSize: '14px', color: skin.INK2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {value}
-          </Typography>
-        </Box>
-      ) : (
-        // collapsed idle — the round icon button (the header Filters-button grammar)
-        <Box
-          onClick={expand}
-          aria-label='Search'
-          sx={{
-            width: height,
-            height,
-            borderRadius: '999px',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            bgcolor: skin.FIELD_BG,
-            cursor: 'pointer',
-            '&:hover': { bgcolor: skin.ROW_HOVER }
-          }}
-        >
-          <Icon icon='mdi:magnify' fontSize='1.3rem' style={{ color: skin.INK2 }} />
-        </Box>
-      )}
-
-      {open && (
-        <Box
-          sx={{
-            position: 'absolute',
-            top: 0,
-            left: ov ? `${ov.left}px` : 0,
-            width: ov ? `${ov.width}px` : '100%',
-            zIndex: 12,
-            backgroundColor: '#ffffff',
-            borderRadius: '999px'
-          }}
-        >
-          {field({ width: '100%' }, true)}
-        </Box>
-      )}
-    </Box>
+    <TextField
+      size='small'
+      placeholder={placeholder}
+      value={value}
+      onChange={e => onChange(e.target.value)}
+      sx={{ ...fieldSx, ...sx }}
+      InputProps={{ startAdornment: magnify }}
+    />
   )
 }
 
@@ -925,16 +1051,143 @@ export const ControlsRow: React.FC<{ children: React.ReactNode; sx?: Record<stri
   </Box>
 )
 
-/* ── PillSelect — compact required single-choice dropdown in the pill grammar (the
-   space-saving stand-in for a ViewToggle when a header row is crowded — user call
-   2026-09-05, CoL table's Animal/Site view). Always has a value; no empty option. */
+/* ── DropChip — THE dropdown trigger (Mobile V1 2026-12-09, the antz app's TaskChoiceChip
+   variant 'drop'): 40px, 8px corners, label + ▾ at the end. Unset = mint fill + ink;
+   set = slate-navy fill + white ink, the label showing the pick; fill/ink move over 280ms.
+   `fill` = shares its row with the other chips by label width (flex 1 1 auto, ▾ pinned
+   right); labels ellipsize, never wrap. Every kit dropdown (PillSelect, CategoryFilter,
+   SiteFilterSelect, SortButton) wears this look — `dropChipSx` is the one style source. ── */
+export const dropChipSx = (set: boolean, fill?: boolean) =>
+  ({
+    height: skin.CHIP_H,
+    minWidth: 0,
+    flex: fill ? '1 1 auto' : '0 1 auto',
+    maxWidth: fill ? 'none' : 220,
+    boxSizing: 'border-box',
+    borderRadius: `${skin.RADIUS}px`,
+    bgcolor: set ? skin.CHIP_FILL_ON : skin.CHIP_FILL,
+    color: set ? skin.CHIP_INK_ON : skin.CHIP_INK,
+    transition: `${skin.phoneTransition(['background-color', 'color'])}, transform ${skin.DUR_FAST} ${skin.EASE}`
+  }) as const
+
+export const DropChip: React.FC<{
+  label: React.ReactNode
+  /** A value is picked (dark fill). */
+  set?: boolean
+  onClick: () => void
+  fill?: boolean
+  ariaLabel?: string
+}> = ({ label, set = false, onClick, fill, ariaLabel }) => (
+  <Box
+    role='button'
+    aria-label={ariaLabel}
+    onClick={onClick}
+    sx={{
+      ...dropChipSx(set, fill),
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: fill ? 'space-between' : 'flex-start',
+      gap: '4px',
+      pl: `${skin.CARD_PAD}px`,
+      pr: '8px',
+      cursor: 'pointer',
+      userSelect: 'none',
+      '&:active': { transform: 'scale(0.98)' }
+    }}
+  >
+    <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 500, lineHeight: 1.3, color: 'inherit', ...skin.ellipsisSx }}>{label}</Typography>
+    <Icon icon='mdi:chevron-down' fontSize={20} style={{ flexShrink: 0 }} />
+  </Box>
+)
+
+/* ── ListControls — THE list control row (Mobile V1 2026-12-09, the antz app's
+   TaskListControls): ONE row, never wraps, never scrolls sideways —
+   [drop chips (children, share the width)] [40px expand search] [40px filter square].
+   Applied filters show ONLY as the count badge on the filter square (no chip row); the
+   filter sheet's Clear all resets everything the badge counts. MAX 2 drop chips at 390
+   (a third → move Sort into the filter sheet as a group). Card settings never ride here
+   (a 40px icon in the title row). ── */
+export const ListControls: React.FC<{
+  search: string
+  onSearch: (v: string) => void
+  searchPlaceholder?: string
+  /** Opens the filter sheet; no square without it. */
+  onFilter?: () => void
+  /** Applied filters, shown as the badge on the filter square. */
+  filterCount?: number
+  /** Search opened / closed (hold a StickyFold open while it is). */
+  onSearchOpenChange?: (open: boolean) => void
+  /** The row's drop chips (pass `fill` on each). */
+  children?: React.ReactNode
+}> = ({ search, onSearch, searchPlaceholder = 'Search…', onFilter, filterCount = 0, onSearchOpenChange, children }) => (
+  <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+    <SearchPill expand value={search} onChange={onSearch} placeholder={searchPlaceholder} onOpenChange={onSearchOpenChange}>
+      {children}
+    </SearchPill>
+    {onFilter && (
+      <Box
+        role='button'
+        aria-label={filterCount > 0 ? `Filters, ${filterCount} applied` : 'Filters'}
+        onClick={onFilter}
+        sx={{
+          position: 'relative',
+          flexShrink: 0,
+          width: skin.CHIP_H,
+          height: skin.CHIP_H,
+          boxSizing: 'border-box',
+          display: 'grid',
+          placeItems: 'center',
+          borderRadius: `${skin.RADIUS}px`,
+          bgcolor: skin.BOX_FILL,
+          border: `1px solid ${skin.BOX_LINE}`,
+          cursor: 'pointer',
+          ...skin.cardPressSx
+        }}
+      >
+        <Icon icon='mage:filter' fontSize={20} color={skin.CHIP_INK} />
+        {filterCount > 0 && (
+          // the count badge on the square's top-end corner
+          <Box
+            sx={{
+              position: 'absolute',
+              top: -6,
+              right: -6,
+              minWidth: 18,
+              height: 18,
+              px: '4px',
+              boxSizing: 'border-box',
+              borderRadius: '999px',
+              display: 'grid',
+              placeItems: 'center',
+              bgcolor: skin.BADGE_FILL,
+              color: skin.CHIP_INK_ON,
+              fontSize: `${skin.FS_SUB}px`,
+              fontWeight: 600,
+              lineHeight: 1,
+              fontVariantNumeric: 'tabular-nums'
+            }}
+          >
+            {filterCount}
+          </Box>
+        )}
+      </Box>
+    )}
+  </Box>
+)
+
+/* ── PillSelect — compact required single-choice dropdown (the space-saving stand-in for
+   a ViewToggle when a header row is crowded — user call 2026-09-05). Always has a value;
+   no empty option. Wears the DropChip look (unset mint by default — it is a view switch,
+   not a filter; `set` darkens it when a caller treats a pick as applied). */
 export const PillSelect: React.FC<{
   value: string
   items: { value: string; label: string; icon?: string }[]
   onChange: (v: string) => void
   height?: number
   minWidth?: number
-}> = ({ value, items, onChange, height = 44, minWidth = 150 }) => {
+  set?: boolean
+  fill?: boolean
+}> = ({ value, items, onChange, height = skin.CHIP_H, minWidth = 150, set = false, fill }) => {
   const active = items.find(i => i.value === value)
 
   return (
@@ -942,25 +1195,24 @@ export const PillSelect: React.FC<{
       size='small'
       value={value}
       onChange={e => onChange(String(e.target.value))}
-      IconComponent={SelectChevron}
+      IconComponent={props => <Icon {...props} icon='mdi:chevron-down' fontSize={20} color='currentColor' />}
       renderValue={() => (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
-          {active?.icon && <Icon icon={active.icon} fontSize='1.1rem' color={skin.INK2} />}
-          <Typography sx={{ fontSize: '14px', fontWeight: 500, color: skin.INK2 }} noWrap>
+          {active?.icon && <Icon icon={active.icon} fontSize='1.1rem' color='currentColor' />}
+          <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 500, color: 'inherit', ...skin.ellipsisSx }}>
             {active?.label ?? value}
           </Typography>
         </Box>
       )}
       sx={{
+        ...dropChipSx(set, fill),
         height,
-        minWidth,
-        bgcolor: '#ffffff',
-        borderRadius: '999px',
-        '& .MuiSelect-select': { display: 'flex', alignItems: 'center', py: 0 },
-        '& .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER },
-        '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER_HOVER }
+        minWidth: fill ? 0 : minWidth,
+        '& .MuiSelect-select': { display: 'flex', alignItems: 'center', py: 0, pl: `${skin.CARD_PAD}px`, pr: '32px !important', minWidth: 0 },
+        '& .MuiSelect-icon': { color: 'inherit', right: 8 },
+        '& .MuiOutlinedInput-notchedOutline': { border: 'none' }
       }}
-      MenuProps={{ slotProps: { paper: { sx: { maxHeight: 320, borderRadius: '10px' } } } }}
+      MenuProps={{ slotProps: { paper: { sx: { maxHeight: 320, borderRadius: `${skin.RADIUS}px` } } } }}
     >
       {items.map(i => (
         <MenuItem key={i.value} value={i.value}>
@@ -2042,31 +2294,41 @@ export const CategoryFilter: React.FC<{
   height?: number
   placeholder?: string
   icon?: string
-  radius?: string
-}> = ({ options, value, onChange, width = 210, height = 44, placeholder = 'All categories', radius = '999px' }) => {
+  /** Shares its row with the other drop chips (flex 1 1 auto) instead of a fixed width. */
+  fill?: boolean
+}> = ({ options, value, onChange, width = 210, height = skin.CHIP_H, placeholder = 'All categories', fill }) => {
+  const set = value != null
+  const chip = dropChipSx(set, fill)
+
   return (
     <Autocomplete
       size='small'
       options={options}
       value={value}
       onChange={(_e, v) => onChange(v)}
-      sx={{ width }}
-      popupIcon={<Icon icon='mdi:chevron-down' fontSize='1.25rem' color={skin.INK2} />}
+      sx={fill ? { flex: chip.flex, minWidth: 0 } : { width, maxWidth: '100%', minWidth: 0 }}
+      popupIcon={<Icon icon='mdi:chevron-down' fontSize={20} color='currentColor' />}
       renderInput={params => (
         <TextField
           {...params}
           placeholder={placeholder}
           sx={{
-            bgcolor: 'background.paper',
-            borderRadius: radius,
-            // The Gender-pill clone: ink text (placeholder too — it's a label, not a hint),
-            // ink chevron, hairline, hover matches the Button pills. No leading icon.
-            '& .MuiInputBase-root': { height, borderRadius: radius, fontSize: '14px', fontWeight: 500, color: skin.INK2 },
-            '& .MuiInputBase-input::placeholder': { color: skin.INK2, opacity: 1 },
-            '& .MuiAutocomplete-popupIndicator': { color: skin.INK2 },
-            '& .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER },
-            '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER_HOVER },
-            '&:hover .MuiInputBase-root': { backgroundColor: skin.ROW_HOVER }
+            // The DropChip look (Mobile V1): mint unset / slate-navy set, no outline, 8px.
+            // The placeholder IS the label ("All sites"), so it wears the chip ink.
+            '& .MuiInputBase-root': {
+              height,
+              borderRadius: chip.borderRadius,
+              bgcolor: chip.bgcolor,
+              color: chip.color,
+              transition: chip.transition,
+              fontSize: `${skin.FS_BODY}px`,
+              fontWeight: 500,
+              pl: `${skin.CARD_PAD - 9}px`
+            },
+            '& .MuiInputBase-input': { textOverflow: 'ellipsis' },
+            '& .MuiInputBase-input::placeholder': { color: chip.color, opacity: 1 },
+            '& .MuiAutocomplete-popupIndicator, & .MuiAutocomplete-clearIndicator': { color: 'inherit' },
+            '& .MuiOutlinedInput-notchedOutline': { border: 'none' }
           }}
         />
       )}
@@ -2075,16 +2337,10 @@ export const CategoryFilter: React.FC<{
 }
 
 /**
- * Sheet filter bar — one row holding a COLLAPSIBLE search on the left and a facet dropdown on the
- * right. Collapsed: a "🔍 Search" pill on the left, the dropdown filling the rest. Click the pill
- * and the search input EXPANDS as an overlay covering the whole row (dropdown hidden beneath) with
- * a ✕ inside. Clicking away with an empty query — or hitting ✕ — collapses back and clears. A
- * non-empty query keeps it open so the active search stays visible. Pure presentation; the parent
- * owns `search`/`facet` values and does the actual filtering.
- *
- * TWO-FACET mode: pass the optional `facet2*` props (rendered FIRST — e.g. Site before Enclosure)
- * and the search collapses to an icon-only square at the row's end so both dropdowns share the row.
- * The expanded search still overlays everything.
+ * Sheet filter bar (below, after SiteFilterSelect) — ONE row: the facet drop chip(s) share the
+ * width and the 40px search square at the row's end grows over them (the ListControls anatomy,
+ * no filter square). TWO-FACET mode: pass the optional `facet2*` props (rendered FIRST — e.g.
+ * Site before Enclosure). Pure presentation; the parent owns the values and does the filtering.
  */
 /** THE standard site dropdown (user call 2026-09-02, promoted from Medical's
  *  SiteFilterControl): a Gender-pill trigger that opens a BOTTOM-SHEET picker — searchable
@@ -2125,6 +2381,8 @@ export const SiteFilterSelect: React.FC<{
   /** Multi-trigger plural — "3 Sites" / "3 Verdicts". */
   plural?: string
   emptyText?: string
+  /** Shares its row with the other drop chips (flex 1 1 auto). */
+  fill?: boolean
 }> = ({
   sites,
   value,
@@ -2140,7 +2398,8 @@ export const SiteFilterSelect: React.FC<{
   rowIcon = 'mdi:map-marker-outline',
   allIcon = 'mdi:map-marker-multiple-outline',
   plural = 'Sites',
-  emptyText = 'No sites match.'
+  emptyText = 'No sites match.',
+  fill
 }) => {
   const theme = useTheme() as any
   const c = cc(theme)
@@ -2242,33 +2501,8 @@ export const SiteFilterSelect: React.FC<{
 
   return (
     <>
-      {/* Trigger = the Gender-pill dropdown grammar (2026-09-01): ink label + ink chevron
-          on a white hairline pill; the applied state wears Gender's green tint. */}
-      <Box
-        onClick={openSheet}
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 2,
-          px: 3,
-          height: 44,
-          flexShrink: 0,
-          borderRadius: '999px',
-          border: `1px solid ${applied ? skin.mixOverWhite(skin.LIST_GREEN, 0.28) : skin.DROPDOWN_BORDER}`,
-          backgroundColor: applied ? skin.mixOverWhite(skin.LIST_GREEN, 0.1) : '#ffffff',
-          cursor: 'pointer',
-          transition: 'border-color .15s ease, background-color .15s ease',
-          '&:hover': {
-            borderColor: applied ? skin.mixOverWhite(skin.LIST_GREEN, 0.4) : skin.DROPDOWN_BORDER_HOVER,
-            backgroundColor: applied ? skin.mixOverWhite(skin.LIST_GREEN, 0.13) : skin.ROW_HOVER
-          }
-        }}
-      >
-        <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 500, maxWidth: 140, color: applied ? skin.LIST_GREEN : skin.INK2 }} noWrap>
-          {triggerLabel}
-        </Typography>
-        <Icon icon='mdi:chevron-down' fontSize='1.25rem' color={applied ? skin.LIST_GREEN : skin.INK2} />
-      </Box>
+      {/* Trigger = the kit DropChip (Mobile V1): dark fill once a site is applied. */}
+      <DropChip label={triggerLabel} set={applied} onClick={openSheet} fill={fill} ariaLabel={headerTitle} />
 
       <SheetDrawer open={open} onClose={() => setOpen(false)} PaperProps={{ sx: sheetPaperSx('md') }}>
         <Sheet>
@@ -2893,140 +3127,6 @@ export const ColumnSettingsSheet: React.FC<{
   )
 }
 
-/** Collapsible card-header search (user calls 2026-09-02): rests as a COMPACT pill the
- *  same width as the dropdowns beside it (never a bare icon), sits FIRST in its controls
- *  row; on tap it expands to cover the WHOLE row (the row must be position:relative), and
- *  collapses back when the user leaves it — a live query stays visible, truncated, in the
- *  compact pill so an active filter is never hidden. In-card grammar: FIELD_BG borderless. */
-export const CollapsibleSearch: React.FC<{
-  value: string
-  onChange: (v: string) => void
-  placeholder?: string
-  /** Resting pill width — match the neighbouring dropdown (CategoryFilter default 210). */
-  collapsedWidth?: number
-  /** Elastic mode (user call 2026-09-02): the resting pill FILLS the row's spare width —
-   *  dropdowns keep their content size and the search absorbs/yields the remainder. */
-  grow?: boolean
-  /** Fill follows the SURFACE BEHIND the search (the fixed contextual rule): default =
-   *  FIELD_BG grey borderless for WHITE surfaces (cards, white sheet bodies); 'ground' =
-   *  white + hairline for the mint/sage ground (page ground, sage drill sheets). */
-  variant?: 'card' | 'ground'
-}> = ({ value, onChange, placeholder = 'Search…', collapsedWidth = 210, grow = false, variant = 'card' }) => {
-  const theme = useTheme() as any
-  const c = cc(theme)
-  const [open, setOpen] = useState(false)
-  const wrapRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
-  const fillSx =
-    variant === 'ground'
-      ? { backgroundColor: skin.SEARCH_BG, border: `1px solid ${skin.HAIR}` }
-      : { backgroundColor: skin.FIELD_BG }
-
-  useEffect(() => {
-    if (open) inputRef.current?.focus()
-  }, [open])
-
-  // leaving the search collapses it — the query itself survives in the compact pill
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [open])
-
-  return (
-    <>
-      {/* resting pill — dropdown-sized, keeps the row's rhythm */}
-      <Box
-        onClick={() => setOpen(true)}
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1.5,
-          height: 44,
-          ...(grow ? { flex: '1 1 0', minWidth: skin.TAP } : { width: collapsedWidth }),
-          maxWidth: '100%',
-          px: 3,
-          borderRadius: '999px',
-          ...fillSx,
-          cursor: 'pointer',
-          flexShrink: 0,
-          visibility: open ? 'hidden' : 'visible'
-        }}
-      >
-        <Icon icon='mdi:magnify' fontSize={20} color={skin.FAINT} style={{ flexShrink: 0 }} />
-        <Typography sx={{ fontSize: '14px', color: value ? c.OnSurfaceVariant : c.neutralSecondary, minWidth: 0 }} noWrap>
-          {value || placeholder}
-        </Typography>
-        {value && (
-          <IconButton
-            size='small'
-            onClick={e => {
-              e.stopPropagation()
-              onChange('')
-            }}
-            sx={{ ml: 'auto', color: c.Outline, p: 0.25 }}
-          >
-            <Icon icon='mdi:close' fontSize={16} />
-          </IconButton>
-        )}
-      </Box>
-
-      {/* expanded — covers the WHOLE controls row (row provides position:relative) */}
-      {open && (
-        <Box
-          ref={wrapRef}
-          sx={{
-            position: 'absolute',
-            inset: 0,
-            zIndex: 3,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1.5,
-            px: 3,
-            borderRadius: '999px',
-            ...fillSx,
-            '&:focus-within': { boxShadow: `0 0 0 2px ${skin.FOCUS_RING}` }
-          }}
-        >
-          <Icon icon='mdi:magnify' fontSize={20} color={skin.FAINT} style={{ flexShrink: 0 }} />
-          <Box
-            component='input'
-            ref={inputRef}
-            value={value}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
-            placeholder={placeholder}
-            sx={{
-              border: 'none',
-              outline: 'none',
-              flex: 1,
-              minWidth: 0,
-              fontFamily: 'inherit',
-              fontSize: '14px',
-              color: c.OnSurfaceVariant,
-              backgroundColor: 'transparent',
-              '&::placeholder': { color: c.neutralSecondary }
-            }}
-          />
-          <IconButton
-            size='small'
-            onClick={() => {
-              onChange('')
-              setOpen(false)
-            }}
-            sx={{ color: c.Outline }}
-          >
-            <Icon icon='mdi:close' fontSize={18} />
-          </IconButton>
-        </Box>
-      )}
-    </>
-  )
-}
-
 export const SheetFilterBar: React.FC<{
   search: string
   onSearch: (v: string) => void
@@ -3060,31 +3160,15 @@ export const SheetFilterBar: React.FC<{
   const twoFacets = !!facet2Options && !!onFacet2
 
   return (
-    // ONE row, the Hospital-table grammar (user call 2026-09-02): the ELASTIC search pill
-    // leads and fills the spare width; the facet dropdowns sit content-sized on the right.
-    // Tapping the search expands it over the whole row (hence position:relative).
+    // ONE row, the ListControls anatomy (Mobile V1): the facet drop chips share the width,
+    // the 40px search square at the end grows over them (280ms) when tapped.
     <Box sx={{ px: SHEET_PX, pt: 2 }}>
-      <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        {/* Sheet bodies are WHITE (background.paper) → the on-white search grammar applies:
-            the quiet FIELD_BG grey pill, borderless — same as the card tables. */}
-        <CollapsibleSearch value={search} onChange={onSearch} placeholder={searchPlaceholder} grow />
-        {/* Mobile V1: facets flex into the row (390px) instead of fixed 210px pills. */}
+      <SearchPill expand value={search} onChange={onSearch} placeholder={searchPlaceholder}>
         {twoFacets && (
-          <Box sx={{ flex: '1 1 0', minWidth: 0 }}>
-            <CategoryFilter
-              options={facet2Options!}
-              value={facet2Value}
-              onChange={onFacet2!}
-              icon={facet2Icon}
-              placeholder={facet2Placeholder}
-              width='100%'
-            />
-          </Box>
+          <CategoryFilter options={facet2Options!} value={facet2Value} onChange={onFacet2!} icon={facet2Icon} placeholder={facet2Placeholder} fill />
         )}
-        <Box sx={{ flex: '1 1 0', minWidth: 0 }}>
-          <CategoryFilter options={facetOptions} value={facetValue} onChange={onFacet} icon={facetIcon} placeholder={facetPlaceholder} width='100%' />
-        </Box>
-      </Box>
+        <CategoryFilter options={facetOptions} value={facetValue} onChange={onFacet} icon={facetIcon} placeholder={facetPlaceholder} fill />
+      </SearchPill>
     </Box>
   )
 }
@@ -3124,69 +3208,22 @@ export const SheetSection: React.FC<{
 }
 
 /**
- * In-sheet status/filter tab row (underline style, sits under the header). Generic over a key
- * string; each tab shows a label. Use for All / Covered / Not-covered style filters in a sheet.
+ * In-sheet status/filter tab row under the header — the kit TabRail 'pill' look (Mobile V1),
+ * one rail scrolling sideways inside the sheet gutter, hairline under it. Generic over a key
+ * string; optional per-tab count.
  */
 export function SheetTabs<K extends string>({
   tabs,
   value,
   onPick
 }: {
-  tabs: { key: K; label: React.ReactNode }[]
+  tabs: TabRailItem<K>[]
   value: K
   onPick: (k: K) => void
 }) {
-  const theme = useTheme() as any
-  const c = cc(theme)
-
   return (
-    // Mobile V1: ONE rail that scrolls sideways (tab-rail exception) — 5-tab sheets never
-    // wrap into stacked rows; each tab is a 44px tap target.
-    <Box
-      sx={{
-        px: SHEET_PX,
-        display: 'flex',
-        alignItems: 'flex-end',
-        gap: 5,
-        flexWrap: 'nowrap',
-        overflowX: 'auto',
-        scrollbarWidth: 'none',
-        '&::-webkit-scrollbar': { display: 'none' },
-        WebkitOverflowScrolling: 'touch',
-        borderBottom: `1px solid ${c.SurfaceVariant}`
-      }}
-    >
-      {tabs.map(t => {
-        const active = value === t.key
-
-        return (
-          <Box
-            key={t.key}
-            onClick={() => onPick(t.key)}
-            role='tab'
-            aria-selected={active}
-            sx={{
-              minHeight: skin.TAP,
-              display: 'flex',
-              alignItems: 'flex-end',
-              pb: 1.5,
-              flexShrink: 0,
-              borderBottom: '2.5px solid',
-              borderColor: active ? theme.palette.primary.main : 'transparent',
-              cursor: 'pointer',
-              transition: skin.phoneTransition(['border-color']),
-              '&:hover': { borderColor: active ? theme.palette.primary.main : c.OutlineVariant }
-            }}
-          >
-            <Typography
-              variant='body2'
-              sx={{ fontWeight: 600, color: active ? theme.palette.primary.main : c.neutralSecondary, whiteSpace: 'nowrap' }}
-            >
-              {t.label}
-            </Typography>
-          </Box>
-        )
-      })}
+    <Box sx={{ px: SHEET_PX, pb: '4px', borderBottom: `1px solid ${skin.HAIR}` }}>
+      <TabRail variant='pill' tabs={tabs} value={value} onChange={onPick} inset={skin.BAR_PAD} />
     </Box>
   )
 }
@@ -3552,34 +3589,6 @@ export const StatusChip: React.FC<{
       <Typography variant={size === 'medium' ? 'body2' : 'caption'} sx={{ fontWeight: 600, color: fgOverride || fg }}>
         {label}
       </Typography>
-    </Box>
-  )
-}
-
-/**
- * Standard animal-card list for side sheets — one AnimalCard per row, with a hairline divider
- * and breathing space between each. Use this EVERYWHERE an animal-card list appears in a sheet
- * (Housing / Pairing / Assessments …) so the styling stays consistent. Pass pre-mapped card data.
- */
-export const AnimalCardList: React.FC<{ cards: any[]; onClick?: (index: number) => void }> = ({ cards, onClick }) => {
-  const theme = useTheme() as any
-  const c = cc(theme)
-
-  return (
-    <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-      {cards.map((data, i) => (
-        <Box
-          key={i}
-          onClick={onClick ? () => onClick(i) : undefined}
-          sx={{
-            py: 2.5,
-            borderBottom: i < cards.length - 1 ? `1px solid ${c.SurfaceVariant}` : 'none',
-            ...(onClick ? { cursor: 'pointer', transition: '0.15s', '&:hover': { bgcolor: c.Surface } } : {})
-          }}
-        >
-          <AnimalCard data={data} />
-        </Box>
-      ))}
     </Box>
   )
 }
@@ -3972,13 +3981,13 @@ export const DetailTable: React.FC<{
 
 /* ── CardTable — Mobile V1 (HARD 2026-12-09: tables become CARDS on phone, nothing
    scrolls sideways). A DROP-IN for DetailTable: same columns / rows / pagination /
-   sort props, so a tab swaps one word. Each row = ONE card block: the identity column's
-   own renderCell on top (the AnimalIdCard minimal card), then every other column as a
-   caps label over its renderCell value in a 2-column grid. `fullFields` span both
-   columns (sparklines, reading timelines). Sorting = a Sort pill (the sortable columns)
-   + a direction button; paging = equal-width Prev / Next with the range between.
-   rowHeight / stickyFields / framed are accepted for drop-in parity (stickyFields[0]
-   names the identity column when identityField is not given). ── */
+   sort props, so a tab swaps one word. Each row = its OWN white card (kit CardList):
+   the identity column's renderCell on top (the AnimalIdCard minimal card), then every
+   other column as a caps label over its renderCell value in a 2-column grid.
+   `fullFields` span both columns. Sorting = a white Sort strip (PillSelect drop chip +
+   direction square); paging = the kit CardPager strip card. Lives ON THE GROUND —
+   never inside a white SectionCard. rowHeight / stickyFields / framed are accepted for
+   drop-in parity (stickyFields[0] names the identity column when identityField is not given). ── */
 export const CardTable: React.FC<{
   columns: GridColDef[]
   rows: any[]
@@ -3996,6 +4005,8 @@ export const CardTable: React.FC<{
   rowHeight?: number
   stickyFields?: string[]
   framed?: boolean
+  /** Title of the single empty-state card. */
+  emptyTitle?: React.ReactNode
 }> = ({
   columns,
   rows,
@@ -4009,7 +4020,7 @@ export const CardTable: React.FC<{
   identityField,
   fullFields = [],
   stickyFields,
-  framed = false
+  emptyTitle = 'No records'
 }) => {
   const cols = columns.filter(c => c.field !== 'sl_no')
   const idField = identityField ?? stickyFields?.[0] ?? cols[0]?.field
@@ -4030,126 +4041,122 @@ export const CardTable: React.FC<{
   const flipDir = () =>
     active && handleSortModel?.([{ field: active.field, sort: active.sort === 'asc' ? 'desc' : 'asc' }])
 
-  const { page, pageSize } = paginationModel
-  const start = total ? page * pageSize + 1 : 0
-  const end = Math.min(total, (page + 1) * pageSize)
-  const pages = Math.max(1, Math.ceil(total / pageSize))
-  const showFooter = !hideFooter && total > pageSize
-
-  const pagerBtn = (label: string, icon: string, disabled: boolean, onClick: () => void, iconRight?: boolean) => (
-    <Box
-      role='button'
-      aria-disabled={disabled}
-      onClick={disabled ? undefined : onClick}
-      sx={{
-        height: skin.TAP,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 1,
-        borderRadius: `${skin.RADIUS}px`,
-        border: `1px solid ${skin.HAIR}`,
-        bgcolor: '#ffffff',
-        cursor: disabled ? 'default' : 'pointer',
-        opacity: disabled ? 0.45 : 1,
-        transition: skin.phoneTransition(['background-color', 'opacity']),
-        ...(!disabled && { '&:active': { bgcolor: skin.ROW_HOVER } })
-      }}
-    >
-      {!iconRight && <Icon icon={icon} fontSize='1.1rem' color={skin.INK2} />}
-      <Typography sx={{ ...skin.bodySx, fontWeight: 500 }}>{label}</Typography>
-      {iconRight && <Icon icon={icon} fontSize='1.1rem' color={skin.INK2} />}
-    </Box>
-  )
-
-  const body = (
-    <Box sx={{ minWidth: 0 }}>
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px`, minWidth: 0 }}>
       {sortItems.length > 1 && active && (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2, minWidth: 0 }}>
+        // the sort strip — its own white strip card, like the pager
+        <Box sx={{ ...skin.phoneCardSx, display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
           <Typography sx={{ ...skin.subSx, flexShrink: 0 }}>Sort</Typography>
-          <Box sx={{ flex: 1, minWidth: 0, '& .MuiInputBase-root': { width: '100%' } }}>
-            <PillSelect
-              value={active.field}
-              items={sortItems}
-              onChange={f => handleSortModel?.([{ field: f, sort: active.sort || 'desc' }])}
-              minWidth={0}
-            />
-          </Box>
+          <PillSelect
+            value={active.field}
+            items={sortItems}
+            onChange={f => handleSortModel?.([{ field: f, sort: active.sort || 'desc' }])}
+            fill
+          />
           <Box
             role='button'
             aria-label={active.sort === 'asc' ? 'Ascending' : 'Descending'}
             onClick={flipDir}
             sx={{
-              width: skin.TAP,
-              height: skin.TAP,
+              width: skin.CHIP_H,
+              height: skin.CHIP_H,
               flexShrink: 0,
+              boxSizing: 'border-box',
               display: 'grid',
               placeItems: 'center',
-              borderRadius: '50%',
-              border: `1px solid ${skin.DROPDOWN_BORDER}`,
-              bgcolor: '#ffffff',
+              borderRadius: `${skin.RADIUS}px`,
+              border: `1px solid ${skin.BOX_LINE}`,
+              bgcolor: skin.BOX_FILL,
               cursor: 'pointer',
-              '&:active': { bgcolor: skin.ROW_HOVER }
+              ...skin.cardPressSx
             }}
           >
-            <Icon icon={active.sort === 'asc' ? 'mdi:sort-ascending' : 'mdi:sort-descending'} fontSize='1.2rem' color={skin.INK2} />
+            <Icon icon={active.sort === 'asc' ? 'mdi:sort-ascending' : 'mdi:sort-descending'} fontSize='1.2rem' color={skin.CHIP_INK} />
           </Box>
         </Box>
       )}
 
-      {rows.map((row, i) => (
-        <Box
-          key={row.id ?? i}
-          onClick={onRowClick ? () => onRowClick({ row, id: row.id }) : undefined}
-          sx={{
-            py: `${skin.CARD_PAD}px`,
-            borderTop: i ? `1px solid ${skin.ROW_LINE}` : 'none',
-            minWidth: 0,
-            ...(onRowClick && { cursor: 'pointer', ...skin.cardPressSx })
-          }}
-        >
-          {idCol && <Box sx={{ minWidth: 0 }}>{cellOf(idCol, row)}</Box>}
-          {rest.length > 0 && (
-            <Box sx={{ mt: idCol ? 2 : 0, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px 12px' }}>
-              {rest.map(col => (
-                <Box key={col.field} sx={{ minWidth: 0, gridColumn: fullFields.includes(col.field) ? '1 / -1' : undefined }}>
-                  {col.headerName ? (
-                    <Typography
-                      sx={{
-                        ...skin.subSx,
-                        fontWeight: 600,
-                        textTransform: 'uppercase',
-                        letterSpacing: skin.TRACK_CAPS,
-                        mb: '2px',
-                        ...skin.ellipsisSx,
-                        display: 'block'
-                      }}
-                    >
-                      {col.headerName}
-                    </Typography>
-                  ) : null}
-                  <Box sx={{ minWidth: 0, overflow: 'hidden', display: 'flex', '& > *': { minWidth: 0 } }}>{cellOf(col, row)}</Box>
-                </Box>
-              ))}
-            </Box>
-          )}
-        </Box>
-      ))}
+      <CardList empty={emptyTitle}>
+        {rows.map((row, i) => (
+          <CardListItem key={row.id ?? i} onClick={onRowClick ? () => onRowClick({ row, id: row.id }) : undefined}>
+            {idCol && <Box sx={{ minWidth: 0 }}>{cellOf(idCol, row)}</Box>}
+            {rest.length > 0 && (
+              <Box sx={{ mt: idCol ? 2 : 0, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px 12px' }}>
+                {rest.map(col => (
+                  <Box key={col.field} sx={{ minWidth: 0, gridColumn: fullFields.includes(col.field) ? '1 / -1' : undefined }}>
+                    {col.headerName ? (
+                      <Typography
+                        sx={{
+                          ...skin.subSx,
+                          fontWeight: 600,
+                          textTransform: 'uppercase',
+                          letterSpacing: skin.TRACK_CAPS,
+                          mb: '2px',
+                          ...skin.ellipsisSx,
+                          display: 'block'
+                        }}
+                      >
+                        {col.headerName}
+                      </Typography>
+                    ) : null}
+                    <Box sx={{ minWidth: 0, overflow: 'hidden', display: 'flex', '& > *': { minWidth: 0 } }}>{cellOf(col, row)}</Box>
+                  </Box>
+                ))}
+              </Box>
+            )}
+          </CardListItem>
+        ))}
+      </CardList>
 
-      {showFooter && (
-        <Box sx={{ mt: 1, pt: `${skin.CARD_PAD}px`, borderTop: `1px solid ${skin.ROW_LINE}`, display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 2 }}>
-          {pagerBtn('Prev', 'mdi:chevron-left', page <= 0, () => setPaginationModel({ ...paginationModel, page: page - 1 }))}
-          <Typography sx={{ ...skin.subSx, fontVariantNumeric: 'tabular-nums', textAlign: 'center' }}>
-            {start}–{end} of {total.toLocaleString()}
-          </Typography>
-          {pagerBtn('Next', 'mdi:chevron-right', page >= pages - 1, () => setPaginationModel({ ...paginationModel, page: page + 1 }), true)}
+      {!hideFooter && <CardPager total={total} paginationModel={paginationModel} onChange={setPaginationModel} scrollTop={false} />}
+    </Box>
+  )
+}
+
+/* ── CardList — THE phone card list (Mobile V1 2026-12-09, the antz app's card stacks):
+   every item is its OWN white card on the mint ground (12 gap, 12 pad, 8px, hairline) —
+   never several cards inside one white section. Empty = ONE white card with a centred
+   title (no "0"). The pager (CardPager) follows as its own white strip card. Pass each
+   card as a CardListItem child. ── */
+export const CardList: React.FC<{
+  children?: React.ReactNode
+  /** Title of the single empty-state card when there are no items. */
+  empty?: React.ReactNode
+}> = ({ children, empty = 'Nothing to show' }) => {
+  const items = React.Children.toArray(children).filter(Boolean)
+
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px`, minWidth: 0 }}>
+      {items.length ? (
+        items
+      ) : (
+        <Box sx={{ ...skin.phoneCardSx, py: '24px', textAlign: 'center' }}>
+          <Typography sx={{ ...skin.cardHeadingSx, color: skin.INK2 }}>{empty}</Typography>
         </Box>
       )}
     </Box>
   )
-
-  return framed ? <Box sx={{ ...skin.phoneCardSx, py: 0 }}>{body}</Box> : body
 }
+
+/** One card of a CardList — white, 12 pad, 8px, hairline; pressable when `onClick` is set. */
+export const CardListItem: React.FC<{ children: React.ReactNode; onClick?: () => void; sx?: Record<string, unknown> }> = ({
+  children,
+  onClick,
+  sx
+}) => (
+  <Box
+    role={onClick ? 'button' : undefined}
+    onClick={onClick}
+    sx={{
+      ...skin.phoneCardSx,
+      minWidth: 0,
+      ...(onClick && { cursor: 'pointer', ...skin.cardPressSx }),
+      ...sx
+    }}
+  >
+    {children}
+  </Box>
+)
 
 /* ── SignalsGrid — Mobile V1's stat strip: the SignalsBand anatomy (ONE white card,
    hairline dividers, caps label over the toned figure) folded into a 2-column grid so

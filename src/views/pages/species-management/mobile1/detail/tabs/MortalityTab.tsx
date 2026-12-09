@@ -2,8 +2,11 @@
 
 // Mobile V1 phone pass (2026-12-09): the DetailTable is retired here — rows render as the
 // minimal AnimalIdCard + a 2-col grid of the old columns (shared deathCards.tsx, same as
-// Necropsy), header sorting moved to a Sort sheet, one-row chips, CardPager keeps the
-// 20-per-page paging. History of the iPad build below.
+// Necropsy), header sorting moved to a Sort sheet, CardPager keeps the 20-per-page paging.
+// Kit pass (2026-12-09, antz-app controls): title + ONE ListControls row (Site ▾ · Sort ▾ ·
+// expand search · filter square with the applied count) in one inset white card; each
+// death record its own white card below (CardList); pager = its own strip card.
+// History of the iPad build below.
 //
 // iPad 3 Mortality tab (2026-08-31, animal-card standard 2026-09-02) — every death on
 // record as ONE SectionCard table on the Housing section anatomy. Identity column is the
@@ -24,18 +27,11 @@ import { useTheme } from '@mui/material/styles'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import type { LifecycleDeath, SpeciesLifecycle } from 'src/types/species-management/detail'
 import SpeciesFilterSheet from 'src/views/pages/species-management/mobile1/SpeciesFilterSheet'
-import { SearchPill, SiteFilterSelect, EmptyState, SectionCard } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import { CardList, ListControls, SiteFilterSelect, SectionCard } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
-import AppliedChipsRow from 'src/views/pages/species-management/mobile1/list/AppliedChipsRow'
 import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
 import { SortButton } from 'src/views/pages/species-management/mobile1/list/SortSheet'
-import {
-  DeathCard,
-  DeathDateValue,
-  DeathValue,
-  FiltersButton,
-  stretchSiteSx
-} from 'src/views/pages/species-management/mobile1/detail/tabs/deathCards'
+import { DeathCard, DeathDateValue, DeathValue } from 'src/views/pages/species-management/mobile1/detail/tabs/deathCards'
 import type { DeathField } from 'src/views/pages/species-management/mobile1/detail/tabs/deathCards'
 
 // TODO(route): set to the app's mortality-details path pattern (e.g. id => `/animals/mortality/${id}`)
@@ -166,18 +162,8 @@ const MortalityTab: React.FC<MortalityTabProps> = ({ lifecycle }) => {
 
   const table = useSortableTable(data, { field: 'd', sort: 'desc' }, 20)
 
-  const filterCount = Object.values(extra).reduce((n, v) => n + v.length, 0)
-
-  const chips: { key: string; label: string; onClear: () => void }[] = [
-    ...(site ? [{ key: 'site', label: site, onClear: () => setSite(null) }] : []),
-    ...Object.entries(extra).flatMap(([k, vals]) =>
-      vals.map(v => ({
-        key: `${k}:${v}`,
-        label: k === 'necropsy' ? `Necropsy: ${v}` : v,
-        onClear: () => setExtra(prev => ({ ...prev, [k]: (prev[k] || []).filter(x => x !== v) }))
-      }))
-    )
-  ]
+  // Filter badge = every applied value the old chip row listed (the site + each sheet pick).
+  const filterCount = (site ? 1 : 0) + Object.values(extra).reduce((n, v) => n + v.length, 0)
 
   /* ── cards (Mobile V1 phone pass) — the CoL deaths-table columns become the card's
      2-col field grid, same colours / weights per field as the old cells ────────── */
@@ -224,21 +210,20 @@ const MortalityTab: React.FC<MortalityTabProps> = ({ lifecycle }) => {
 
   const siteFilterCtl = multiSite && (
     // THE standard site dropdown (2026-09-02): bottom-sheet picker with per-site counts
-    <Box sx={stretchSiteSx}>
-      <SiteFilterSelect
-        sites={sites.map(name => ({ site: name, caption: `${all.filter(e => e.s === name).length.toLocaleString()} deaths` }))}
-        value={site}
-        onChange={v => setSite(v)}
-        allCaption={`${all.length.toLocaleString()} deaths`}
-      />
-    </Box>
+    <SiteFilterSelect
+      fill
+      sites={sites.map(name => ({ site: name, caption: `${all.filter(e => e.s === name).length.toLocaleString()} deaths` }))}
+      value={site}
+      onChange={v => setSite(v)}
+      allCaption={`${all.length.toLocaleString()} deaths`}
+    />
   )
 
   // Sort sheet = the keys the table headers sorted by (field:dir into useSortableTable).
   const sortValue = `${table.sortModel[0]?.field}:${table.sortModel[0]?.sort}`
   const sortCtl = (
     <SortButton
-      iconOnly
+      fill
       options={MORT_SORTS}
       value={MORT_SORTS.some(o => o.key === sortValue) ? sortValue : MORT_SORTS[0].key}
       onChange={k => {
@@ -250,62 +235,32 @@ const MortalityTab: React.FC<MortalityTabProps> = ({ lifecycle }) => {
 
   const titleText = `Deaths · ${table.total.toLocaleString()}`
 
-  if (!all.length) {
-    return (
-      <SectionCard title='Deaths' sx={{ p: `${skin.CARD_PAD}px` }}>
-        <EmptyState message='No deaths recorded for this species' />
-      </SectionCard>
-    )
-  }
+  if (!all.length) return <CardList empty='No deaths recorded for this species' />
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
-      <SectionCard sx={{ p: `${skin.CARD_PAD}px` }}>
-        {/* Header: title + Sort → search (own row) → Site | Filters (equal) → one-row chips */}
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: '8px', mb: `${skin.CARD_PAD}px` }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minWidth: 0 }}>
-            <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx }}>{titleText}</Typography>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>{sortCtl}</Box>
-          </Box>
-          <SearchPill value={q} onChange={setQ} placeholder='Search animals…' sx={{ width: '100%' }} />
-          <Box sx={skin.equalRowSx}>
-            {siteFilterCtl}
-            <FiltersButton count={filterCount} onClick={() => setSheetOpen(true)} />
-          </Box>
-          {chips.length > 0 && (
-            <AppliedChipsRow
-              chips={chips.map(c => ({ id: c.key, label: c.label, onRemove: c.onClear }))}
-              onClearAll={() => {
-                setSite(null)
-                setExtra({})
-              }}
-            />
-          )}
-        </Box>
-
-        {table.total ? (
-          <Box sx={{ borderTop: `1px solid ${skin.HAIR}` }}>
-            {table.rows.map((r, i) => (
-              <DeathCard
-                key={r.id}
-                row={r}
-                cardShowsSite={cardShowsSite}
-                fields={fieldsOf(r)}
-                last={i === table.rows.length - 1}
-                onOpen={detailsRoute && r.aid ? () => window.location.assign(detailsRoute(r.aid as string)) : undefined}
-              />
-            ))}
-          </Box>
-        ) : (
-          <EmptyState message='No deaths match your filters' />
-        )}
-
-        {table.total > table.paginationModel.pageSize && (
-          <Box sx={{ pt: `${skin.CARD_PAD}px`, borderTop: `1px solid ${skin.HAIR}` }}>
-            <CardPager total={table.total} paginationModel={table.paginationModel} onChange={table.setPaginationModel} />
-          </Box>
-        )}
+      {/* Top block: title + the ONE controls row, in one inset white card */}
+      <SectionCard>
+        <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx, mb: `${skin.CARD_PAD}px` }}>{titleText}</Typography>
+        <ListControls search={q} onSearch={setQ} searchPlaceholder='Search animals…' onFilter={() => setSheetOpen(true)} filterCount={filterCount}>
+          {siteFilterCtl}
+          {sortCtl}
+        </ListControls>
       </SectionCard>
+
+      <CardList empty='No deaths match your filters'>
+        {table.rows.map(r => (
+          <DeathCard
+            key={r.id}
+            row={r}
+            cardShowsSite={cardShowsSite}
+            fields={fieldsOf(r)}
+            onOpen={detailsRoute && r.aid ? () => window.location.assign(detailsRoute(r.aid as string)) : undefined}
+          />
+        ))}
+      </CardList>
+
+      <CardPager total={table.total} paginationModel={table.paginationModel} onChange={table.setPaginationModel} />
 
       <SpeciesFilterSheet
         open={sheetOpen}
@@ -314,6 +269,7 @@ const MortalityTab: React.FC<MortalityTabProps> = ({ lifecycle }) => {
         sections={facets}
         selected={extra}
         onApply={setExtra}
+        onClearAll={() => setSite(null)}
       />
     </Box>
   )

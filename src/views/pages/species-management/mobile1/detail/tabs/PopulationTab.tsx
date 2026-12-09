@@ -2,8 +2,12 @@
 
 // Mobile V1 phone pass (2026-12-09): the DetailTable is retired here — rows render as the
 // minimal AnimalIdCard + a 2-col grid of the settings-picked fields (ColumnSettingsSheet
-// now reads "Card Settings"), header sorting moved to a Sort sheet, one-row chips, and the
-// CardPager keeps the same 20-per-page paging. History of the iPad build below.
+// now reads "Card Settings"), header sorting moved to a Sort sheet, and the CardPager keeps
+// the same 20-per-page paging. Kit pass (2026-12-09, antz-app controls) — THE reference
+// layout for card-list tabs: ONE inset white card holding the title row (title + 40px Card
+// Settings icon) and the ONE ListControls row (Site ▾ · Sort ▾ · expand search · filter
+// square with the applied count); below it each animal is its own white card (CardList);
+// the pager is its own strip card. History of the iPad build below.
 //
 // iPad 3 Population tab (3rd tab, 2026-08-31, rebuilt on the HOUSING section anatomy
 // after the first cut drifted off-standard) — the species' full animal list as ONE
@@ -29,14 +33,15 @@ import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import type { AnimalRecord } from 'src/types/species-management/detail'
 import SpeciesFilterSheet from 'src/views/pages/species-management/mobile1/SpeciesFilterSheet'
 import {
-  SearchPill,
   SiteFilterSelect,
   AnimalCardRow,
   AnimalIdCard,
+  CardList,
+  CardListItem,
   ColumnSettingsSheet,
   DrillSheet,
-  EmptyState,
   genderTagOf,
+  ListControls,
   HeroPhotoContext,
   RowMetaText,
   SectionCard,
@@ -46,7 +51,6 @@ import {
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import type { AnimalCardId, CardIdentityValue, ColumnPref } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
-import AppliedChipsRow from 'src/views/pages/species-management/mobile1/list/AppliedChipsRow'
 import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
 import { SortButton } from 'src/views/pages/species-management/mobile1/list/SortSheet'
 
@@ -394,18 +398,8 @@ const PopulationTab: React.FC<PopulationTabProps> = ({ animals, totalAnimals }) 
 
   const table = useSortableTable(data, { field: 'animal', sort: 'asc' }, 20)
 
-  const filterCount = Object.values(extra).reduce((n, v) => n + v.length, 0)
-
-  const chips: { key: string; label: string; onClear: () => void }[] = [
-    ...(site ? [{ key: 'site', label: site, onClear: () => setSite(null) }] : []),
-    ...Object.entries(extra).flatMap(([k, vals]) =>
-      vals.map(v => ({
-        key: `${k}:${v}`,
-        label: k === 'chipped' ? `Chipped: ${v}` : v,
-        onClear: () => setExtra(prev => ({ ...prev, [k]: (prev[k] || []).filter(x => x !== v) }))
-      }))
-    )
-  ]
+  // Filter badge = every applied value the old chip row listed (the site + each sheet pick).
+  const filterCount = (site ? 1 : 0) + Object.values(extra).reduce((n, v) => n + v.length, 0)
 
   const capped = (totalAnimals ?? all.length) > all.length
 
@@ -489,18 +483,8 @@ const PopulationTab: React.FC<PopulationTabProps> = ({ animals, totalAnimals }) 
 
   const shownFields = colPrefs.filter(p => p.on && COL_LABELS[p.key])
 
-  const animalCard = (a: AnimalRecord, last: boolean) => (
-    <Box
-      key={a.antzId}
-      sx={{
-        py: `${skin.CARD_PAD}px`,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '8px',
-        minWidth: 0,
-        borderBottom: last ? 'none' : `1px solid ${skin.HAIR}`
-      }}
-    >
+  const animalCard = (a: AnimalRecord) => (
+    <CardListItem key={a.antzId} sx={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
       {/* TABLE-VIEW minimal card (user calls 2026-09-05): EXACTLY 3 text rows. */}
       <AnimalIdCard
         identifiers={cardIdentifiers(a, cardId)}
@@ -521,97 +505,50 @@ const PopulationTab: React.FC<PopulationTabProps> = ({ animals, totalAnimals }) 
           ))}
         </Box>
       )}
-    </Box>
+    </CardListItem>
   )
 
   /* ── controls ───────────────────────────────────────────────────────────── */
 
   const siteFilterCtl = multiSite && (
     // THE standard site dropdown (2026-09-02): bottom-sheet picker with per-site counts.
-    // Stretched to its equal-width cell on the phone.
-    <Box sx={{ minWidth: 0, '& > .MuiBox-root': { width: '100%', justifyContent: 'space-between' } }}>
-      <SiteFilterSelect
-        sites={sites.map(name => ({ site: name, caption: `${all.filter(a => a.site === name).length.toLocaleString()} animals` }))}
-        value={site}
-        onChange={v => setSite(v)}
-        allCaption={`${all.length.toLocaleString()} animals`}
-      />
-    </Box>
+    <SiteFilterSelect
+      fill
+      sites={sites.map(name => ({ site: name, caption: `${all.filter(a => a.site === name).length.toLocaleString()} animals` }))}
+      value={site}
+      onChange={v => setSite(v)}
+      allCaption={`${all.length.toLocaleString()} animals`}
+    />
   )
 
-  const filtersBtn = (
-    <Box
-      role='button'
-      onClick={() => setSheetOpen(true)}
-      sx={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: '6px',
-        px: '12px',
-        height: skin.TAP,
-        minWidth: 0,
-        borderRadius: '999px',
-        bgcolor: '#ffffff',
-        border: `1px solid ${skin.DROPDOWN_BORDER}`,
-        cursor: 'pointer',
-        userSelect: 'none',
-        ...skin.cardPressSx,
-        '&:hover': { bgcolor: skin.ROW_HOVER }
-      }}
-    >
-      <Icon icon='mage:filter' fontSize='1.15rem' color={skin.INK2} style={{ flexShrink: 0 }} />
-      <Typography sx={{ ...skin.bodySx, fontWeight: 500, whiteSpace: 'nowrap' }}>Filters</Typography>
-      {filterCount > 0 && (
-        <Box
-          sx={{
-            minWidth: 20,
-            height: 20,
-            px: '4px',
-            flexShrink: 0,
-            borderRadius: '999px',
-            display: 'grid',
-            placeItems: 'center',
-            fontSize: `${skin.FS_SUB}px`,
-            fontWeight: 700,
-            bgcolor: skin.ACCENT_FILL,
-            color: '#ffffff'
-          }}
-        >
-          {filterCount}
-        </Box>
-      )}
-    </Box>
-  )
-
-  // Settings — the card-field picker (+ card identity), beside Sort in the title row.
+  // Card Settings — the card-field picker (+ card identity): a 40px icon in the title row.
   const settingsBtn = (
     <Box
       role='button'
       onClick={() => setColsOpen(true)}
       aria-label='Card settings'
       sx={{
-        width: skin.TAP,
-        height: skin.TAP,
+        width: skin.CHIP_H,
+        height: skin.CHIP_H,
         flexShrink: 0,
+        boxSizing: 'border-box',
         display: 'grid',
         placeItems: 'center',
-        borderRadius: '50%',
-        bgcolor: '#ffffff',
-        border: `1px solid ${skin.DROPDOWN_BORDER}`,
+        borderRadius: `${skin.RADIUS}px`,
+        bgcolor: skin.BOX_FILL,
+        border: `1px solid ${skin.BOX_LINE}`,
         cursor: 'pointer',
-        ...skin.cardPressSx,
-        '&:hover': { bgcolor: skin.ROW_HOVER }
+        ...skin.cardPressSx
       }}
     >
-      <Icon icon='mdi:cog-outline' fontSize='1.2rem' color={skin.INK2} />
+      <Icon icon='mdi:cog-outline' fontSize={20} color={skin.CHIP_INK} />
     </Box>
   )
 
   const sortValue = `${table.sortModel[0]?.field}:${table.sortModel[0]?.sort}`
   const sortCtl = (
     <SortButton
-      iconOnly
+      fill
       options={POP_SORTS.map(o => ({ key: o.key, label: o.label }))}
       value={POP_SORTS.some(o => o.key === sortValue) ? sortValue : POP_SORTS[0].key}
       onChange={k => {
@@ -623,60 +560,31 @@ const PopulationTab: React.FC<PopulationTabProps> = ({ animals, totalAnimals }) 
 
   const titleText = `Animals · ${table.total.toLocaleString()}`
 
-  if (!all.length) {
-    return (
-      <SectionCard title='Animals' sx={{ p: `${skin.CARD_PAD}px` }}>
-        <EmptyState message='No animals recorded for this species' />
-      </SectionCard>
-    )
-  }
+  if (!all.length) return <CardList empty='No animals recorded for this species' />
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
-      <SectionCard sx={{ p: `${skin.CARD_PAD}px` }}>
-        {/* Header: title + Sort + Settings → search (own row) → Site | Filters (equal) → one-row chips */}
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: '8px', mb: `${skin.CARD_PAD}px` }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minWidth: 0 }}>
-            <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx }}>{titleText}</Typography>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-              {sortCtl}
-              {settingsBtn}
-            </Box>
-          </Box>
-          <SearchPill value={q} onChange={setQ} placeholder='Search animals…' sx={{ width: '100%' }} />
-          <Box sx={skin.equalRowSx}>
-            {siteFilterCtl}
-            {filtersBtn}
-          </Box>
-          {chips.length > 0 && (
-            <AppliedChipsRow
-              chips={chips.map(c => ({ id: c.key, label: c.label, onRemove: c.onClear }))}
-              onClearAll={() => {
-                setSite(null)
-                setExtra({})
-              }}
-            />
-          )}
+      {/* Top block: title row (title + Card Settings) → the ONE controls row */}
+      <SectionCard>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minWidth: 0, mb: `${skin.CARD_PAD}px` }}>
+          <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx }}>{titleText}</Typography>
+          {settingsBtn}
         </Box>
-
-        {table.total ? (
-          <Box sx={{ borderTop: `1px solid ${skin.HAIR}` }}>{table.rows.map((a, i) => animalCard(a, i === table.rows.length - 1))}</Box>
-        ) : (
-          <EmptyState message='No animals match your filters' />
-        )}
-
-        {table.total > table.paginationModel.pageSize && (
-          <Box sx={{ pt: `${skin.CARD_PAD}px`, borderTop: `1px solid ${skin.HAIR}` }}>
-            <CardPager total={table.total} paginationModel={table.paginationModel} onChange={table.setPaginationModel} />
-          </Box>
-        )}
-
-        {capped && (
-          <Typography sx={{ ...skin.subSx, mt: `${skin.CARD_PAD}px` }}>
-            Showing the first {all.length.toLocaleString()} of {(totalAnimals ?? 0).toLocaleString()} animals.
-          </Typography>
-        )}
+        <ListControls search={q} onSearch={setQ} searchPlaceholder='Search animals…' onFilter={() => setSheetOpen(true)} filterCount={filterCount}>
+          {siteFilterCtl}
+          {sortCtl}
+        </ListControls>
       </SectionCard>
+
+      <CardList empty='No animals match your filters'>{table.rows.map(a => animalCard(a))}</CardList>
+
+      <CardPager total={table.total} paginationModel={table.paginationModel} onChange={table.setPaginationModel} />
+
+      {capped && (
+        <Typography sx={{ ...skin.subSx }}>
+          Showing the first {all.length.toLocaleString()} of {(totalAnimals ?? 0).toLocaleString()} animals.
+        </Typography>
+      )}
 
       {/* Filters — the standard sheet (bottom in portrait, side in landscape) */}
       <SpeciesFilterSheet
@@ -686,6 +594,7 @@ const PopulationTab: React.FC<PopulationTabProps> = ({ animals, totalAnimals }) 
         sections={facets}
         selected={extra}
         onApply={setExtra}
+        onClearAll={() => setSite(null)}
       />
 
       {/* Settings — columns (choose + order) AND card identity, saved per user */}

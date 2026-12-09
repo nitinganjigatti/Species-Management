@@ -47,7 +47,7 @@ import {
   HeaderSubTabs,
   SearchPill,
   SheetDrawer,
-  UnderlineTabs,
+  TabRail,
   YearLinesChart
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import type { YearSeries } from 'src/views/pages/species-management/mobile1/detail/detailUi'
@@ -318,27 +318,6 @@ const Headline: React.FC<{ children: React.ReactNode; count?: React.ReactNode }>
       </Box>
     )}
   </Typography>
-)
-
-/** Mobile V1: an underline sub-tab rail inside a card — ONE row that scrolls sideways
- *  (tab-rail exception), each tab a 44px tap target. Wraps the kit UnderlineTabs. */
-const TabRail: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <Box
-    sx={{
-      display: 'flex',
-      minWidth: 0,
-      width: '100%',
-      overflowX: 'auto',
-      scrollbarWidth: 'none',
-      '&::-webkit-scrollbar': { display: 'none' },
-      WebkitOverflowScrolling: 'touch',
-      '& > div': { flexWrap: 'nowrap', gap: 5 },
-      '& [role="tab"]': { minHeight: skin.TAP, display: 'flex', alignItems: 'flex-end', flexShrink: 0 },
-      '& [role="tab"] .MuiTypography-root': { fontSize: `${skin.FS_BODY}px` }
-    }}
-  >
-    {children}
-  </Box>
 )
 
 /** Mobile V1: back button + screen title for a drilled-in medicine/vaccine screen. */
@@ -3574,16 +3553,14 @@ const ClinicalMergedPanel: React.FC<{
      standard search pill at full width beneath ── */
   const stackedHeader = (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', minWidth: 0 }}>
-      <TabRail>
-        <UnderlineTabs
-          tabs={[
-            { key: 'symptom', label: `Symptoms (${symTypes.length.toLocaleString()})` },
-            { key: 'assessment', label: `Clinical Assessment (${condTypes.length.toLocaleString()})` }
-          ]}
-          value={domain}
-          onChange={k => setDomain(k as Domain)}
-        />
-      </TabRail>
+      <TabRail
+        tabs={[
+          { key: 'symptom', label: 'Symptoms', count: symTypes.length },
+          { key: 'assessment', label: 'Clinical Assessment', count: condTypes.length }
+        ]}
+        value={domain}
+        onChange={k => setDomain(k as Domain)}
+      />
       <SearchPill
         value={q}
         onChange={setQ}

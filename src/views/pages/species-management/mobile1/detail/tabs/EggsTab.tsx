@@ -30,7 +30,7 @@ import {
   SheetDrawer,
   ColumnSettingsSheet,
   thinScrollbarSx,
-  UnderlineTabs
+  TabRail
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import Icon from 'src/@core/components/icon'
 import { CTRL_H, RangeSelect, yearItemsFor } from 'src/views/pages/species-management/mobile1/detail/tabs/CircleOfLifeTab'
@@ -412,8 +412,8 @@ const FemalePage: React.FC<{ speciesId: number; className?: string; row: FemaleR
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, width: '100%', minWidth: 0 }}>
             <Typography sx={{ fontSize: '20px', fontWeight: 600, color: skin.INK }}>Eggs · {eggs.length}</Typography>
             {eggTabs.length > 0 && (
-              <UnderlineTabs
-                tabs={eggTabs.map(t => ({ key: t.status, label: `${t.label} (${t.n})` }))}
+              <TabRail
+                tabs={eggTabs.map(t => ({ key: t.status, label: t.label, count: t.n }))}
                 value={activeEggTab}
                 onChange={k => setEggTab(k as EggStatus)}
               />

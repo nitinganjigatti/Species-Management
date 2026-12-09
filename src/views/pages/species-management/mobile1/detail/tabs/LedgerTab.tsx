@@ -42,7 +42,7 @@ import {
   SectionCard,
   SHEET_PX,
   SheetSearch,
-  UnderlineTabs,
+  TabRail,
   synthAnimalIdentity
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import type { AnimalCardId, AnimalTagKind } from 'src/views/pages/species-management/mobile1/detail/detailUi'
@@ -859,9 +859,9 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
   /* ── the two sub-tabs (Lab Recurring-Tests underline anatomy) ── */
 
   const subTabsNode = (
-    <UnderlineTabs
+    <TabRail
       tabs={[
-        { key: 'ledger', label: `Ledger (${stmt.total.toLocaleString()})` },
+        { key: 'ledger', label: 'Ledger', count: stmt.total },
         { key: 'recon', label: 'Reconciliation' }
       ]}
       value={subTab}

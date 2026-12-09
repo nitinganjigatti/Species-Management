@@ -18,7 +18,6 @@ import {
   AnimalIdCard,
   CategoryFilter,
   CellText,
-  CollapsibleSearch,
   DetailTable,
   EmptyState,
   HeroPhotoContext,
@@ -26,7 +25,7 @@ import {
   synthAnimalIdentity,
   thinScrollbarSx,
   ViewToggle
-, GappedSegmentBar, YearLinesChart, type YearSeries } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+, GappedSegmentBar, SearchPill, YearLinesChart, type YearSeries } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import { CTRL_H, RangeSelect, yearItemsFor } from 'src/views/pages/species-management/mobile1/detail/tabs/CircleOfLifeTab'
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
 import DashboardDateRange, {
@@ -284,19 +283,21 @@ const AdmissionsSection: React.FC<{ admissions: Admission[]; portrait: boolean; 
     // ONE row (user calls 2026-09-02): search FIRST as a compact dropdown-width pill, then
     // Site · Hospital · Period. Tapping the search expands it over this whole row (hence
     // position:relative); leaving it collapses back, keeping a live query visible.
-    <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 2, minWidth: 0, width: portrait ? '100%' : undefined }}>
-      <CollapsibleSearch
-        value={q}
-        onChange={v => {
-          setQ(v)
-          resetPage()
-        }}
-        placeholder='Search animals…'
-        grow
-      />
+    // Mobile V1 kit: the expand search square sits at the row's END and grows over the chips.
+    <SearchPill
+      expand
+      value={q}
+      onChange={v => {
+        setQ(v)
+        resetPage()
+      }}
+      placeholder='Search animals…'
+      sx={{ width: portrait ? '100%' : undefined }}
+    >
       {sites.length > 1 && (
         // THE standard site dropdown (2026-09-02): bottom-sheet picker with per-site counts
         <SiteFilterSelect
+          fill
           sites={sites.map(name => ({ site: name, caption: `${admissions.filter(a => a.site === name).length.toLocaleString()} admissions` }))}
           value={site}
           onChange={v => {
@@ -316,6 +317,7 @@ const AdmissionsSection: React.FC<{ admissions: Admission[]; portrait: boolean; 
           }}
           icon='mdi:hospital-building'
           placeholder='All Hospitals'
+          fill
         />
       )}
       <DashboardDateRange
@@ -325,7 +327,7 @@ const AdmissionsSection: React.FC<{ admissions: Admission[]; portrait: boolean; 
           resetPage()
         }}
       />
-    </Box>
+    </SearchPill>
   )
 
   const stackedHeader = (

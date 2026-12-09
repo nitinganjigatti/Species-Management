@@ -23,7 +23,7 @@ import {
   SheetSearch,
   sheetPaperSx,
   SHEET_PX,
-  UnderlineTabs,
+  TabRail,
   useHeaderSubTabsSlot,
   setDetailJump
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
@@ -251,7 +251,7 @@ const CCTabs: React.FC<{
               whiteSpace: 'nowrap',
               fontSize: `${skin.FS_BODY}px`,
               fontWeight: 500,
-              color: on ? '#ffffff' : '#55524a',
+              color: on ? skin.CHIP_INK_ON : skin.CHIP_INK,
               ...skin.cardPressSx,
               transition: skin.phoneTransition(['transform', 'color']),
               // the pill fill lives on the sliding pill — this paints only the frame
@@ -268,10 +268,10 @@ const CCTabs: React.FC<{
   )
 }
 
-/* ── the docked second-level row — UnderlineTabs attached under the CC track ─
-   Scrolls, never wraps. The optional gear is the main track's menu-button anatomy
-   MIRRORED: a fixed block at the right end the tabs slide beneath, casting a soft
-   leftward shadow while more tabs hide behind it. Phone: 14px labels, 44px taps. */
+/* ── the docked second-level row — the kit TabRail 'underline' look attached under the
+   CC track. Scrolls, never wraps. The optional gear is the main track's menu-button
+   anatomy MIRRORED: a fixed block at the right end the tabs slide beneath, casting a soft
+   leftward shadow while more tabs hide behind it. */
 const DockedSubTabs: React.FC<{
   tabs: { key: string; label: string }[]
   value: string
@@ -280,9 +280,9 @@ const DockedSubTabs: React.FC<{
 }> = ({ tabs, value, onChange, onSettings }) => {
   // true while tabs are clipped behind the right edge (→ the gear casts its shadow)
   const [more, setMore] = useState(false)
-  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const wrapRef = useRef<HTMLDivElement | null>(null)
   const measure = () => {
-    const el = scrollRef.current
+    const el = wrapRef.current?.querySelector('[role="tablist"]') as HTMLElement | null
     if (el) setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
   }
   useEffect(() => {
@@ -296,27 +296,8 @@ const DockedSubTabs: React.FC<{
 
   return (
     <Box sx={{ borderTop: `1px solid ${skin.HAIR}`, display: 'flex', alignItems: 'stretch', bgcolor: '#ffffff' }}>
-      <Box
-        ref={scrollRef}
-        onScroll={measure}
-        sx={{
-          flex: '1 1 auto',
-          minWidth: 0,
-          px: `${skin.BAR_PAD}px`,
-          // Breathing room on TOP only — the 2.5px accent bar must TOUCH the block's
-          // bottom edge, so the tabs' own bottom padding is the gap.
-          pt: '6px',
-          '& [role="tab"]': { pb: 3, display: 'flex', alignItems: 'flex-end', minHeight: skin.TAP - 6 },
-          '& [role="tab"] .MuiTypography-root': { fontSize: `${skin.FS_BODY}px` },
-          '& > div': { flexWrap: 'nowrap', gap: 5 },
-          display: 'flex',
-          overflowX: 'auto',
-          scrollbarWidth: 'none',
-          '&::-webkit-scrollbar': { display: 'none' },
-          WebkitOverflowScrolling: 'touch'
-        }}
-      >
-        <UnderlineTabs tabs={tabs} value={value} onChange={onChange} />
+      <Box ref={wrapRef} onScrollCapture={measure} sx={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', px: `${skin.BAR_PAD}px` }}>
+        <TabRail tabs={tabs} value={value} onChange={onChange} inset={skin.BAR_PAD} />
       </Box>
       {onSettings && (
         <Box
@@ -330,7 +311,7 @@ const DockedSubTabs: React.FC<{
             placeItems: 'center',
             cursor: 'pointer',
             backgroundColor: '#ffffff',
-            boxShadow: more ? '-10px 0 12px -8px rgba(0,0,0,0.28)' : 'none',
+            boxShadow: more ? '-10px 0 12px -8px rgba(0,0,0,0.28)' : `inset 0 -1px 0 ${skin.TAB_HAIR}`,
             transition: skin.phoneTransition(['background-color', 'box-shadow']),
             '&:active': { backgroundColor: '#f4f3ef' }
           }}

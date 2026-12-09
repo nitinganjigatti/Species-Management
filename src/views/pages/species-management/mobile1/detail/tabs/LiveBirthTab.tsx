@@ -36,7 +36,7 @@ import {
   YearLinesChart,
   ListSheet,
   ColumnSettingsSheet,
-  UnderlineTabs
+  TabRail
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import Icon from 'src/@core/components/icon'
 import { CTRL_H, RangeSelect, yearItemsFor } from 'src/views/pages/species-management/mobile1/detail/tabs/CircleOfLifeTab'
@@ -445,8 +445,8 @@ const MotherPage: React.FC<{ data: LiveBirths; motherId: string; onBack: () => v
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, width: '100%', minWidth: 0 }}>
             <Typography sx={{ fontSize: '20px', fontWeight: 600, color: skin.INK }}>Litters · {events.length}</Typography>
             {eventTabs.length > 0 && (
-              <UnderlineTabs
-                tabs={eventTabs.map(t => ({ key: t.key, label: `${t.label} (${t.n})` }))}
+              <TabRail
+                tabs={eventTabs.map(t => ({ key: t.key, label: t.label, count: t.n }))}
                 value={activeTab}
                 onChange={k => setTabRaw(k as 'confirmed' | 'probable')}
               />
@@ -1115,8 +1115,8 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
       </Box>
       {portrait && <ControlsRow>{searchCtl}</ControlsRow>}
       {view === 'births' && birthTabs.length > 0 && (
-        <UnderlineTabs
-          tabs={birthTabs.map(t => ({ key: t.key, label: `${t.label} (${t.n})` }))}
+        <TabRail
+          tabs={birthTabs.map(t => ({ key: t.key, label: t.label, count: t.n }))}
           value={activeBirthTab}
           onChange={k => setBirthTab(k as BirthTabKey)}
         />

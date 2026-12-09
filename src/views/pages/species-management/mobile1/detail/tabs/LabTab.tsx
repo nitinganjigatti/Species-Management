@@ -21,7 +21,7 @@ import {
   CellText,
   FilterChip,
   HeroPhotoContext,
-  UnderlineTabs,
+  TabRail,
   synthAnimalIdentity,
   DetailTable,
   EmptyState,
@@ -446,10 +446,10 @@ const ScopePage: React.FC<{
       <SectionCard
         titleMb={3}
         title={
-          <UnderlineTabs
+          <TabRail
             tabs={[
-              { key: 'animals', label: `Animal Wise (${animalsAll.length.toLocaleString()})` },
-              { key: 'requests', label: `Request Wise (${requestsAll.length.toLocaleString()})` }
+              { key: 'animals', label: 'Animal Wise', count: animalsAll.length },
+              { key: 'requests', label: 'Request Wise', count: requestsAll.length }
             ]}
             value={tab}
             onChange={k => setTab(k as 'animals' | 'requests')}

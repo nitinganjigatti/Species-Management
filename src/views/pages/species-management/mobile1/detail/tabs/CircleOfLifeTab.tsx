@@ -1427,7 +1427,6 @@ const AnimalEventsTable: React.FC<{
 
   const ageFilterCtl = mode === 'deaths' && (
     <CategoryFilter
-      radius='999px'
       width={150}
       options={AGE_BUCKETS.map(b => b.label)}
       value={ageBand}

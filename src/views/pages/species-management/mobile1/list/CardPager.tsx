@@ -1,8 +1,10 @@
 'use client'
 
-// CardPager — the phone pager under a card list (Mobile V1, 2026-12-09). Replaces the
+// CardPager — THE phone pager under a card list (Mobile V1, 2026-12-09). Replaces the
 // DataGrid footer the table-to-cards pass dropped: same paginationModel in / out, so
-// the page size and paging behaviour stay exactly what the table had.
+// the page size and paging behaviour stay exactly what the table had. Renders as its
+// OWN white strip card at the bottom of the list (never bare between cards) — the same
+// on every list (kit CardTable included).
 //   "1–10 of 248"                                   ‹  ›
 
 import React from 'react'
@@ -14,7 +16,9 @@ const CardPager: React.FC<{
   total: number
   paginationModel: { page: number; pageSize: number }
   onChange: (model: { page: number; pageSize: number }) => void
-}> = ({ total, paginationModel, onChange }) => {
+  /** Scroll the window to the top on a page change (default true — full-page lists). */
+  scrollTop?: boolean
+}> = ({ total, paginationModel, onChange, scrollTop = true }) => {
   const { page, pageSize } = paginationModel
   const pages = Math.max(1, Math.ceil(total / pageSize))
   if (total <= pageSize) return null
@@ -23,7 +27,7 @@ const CardPager: React.FC<{
 
   const go = (p: number) => {
     onChange({ page: p, pageSize })
-    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
+    if (scrollTop && typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const btn = (icon: string, label: string, disabled: boolean, onClick: () => void) => (
@@ -33,26 +37,27 @@ const CardPager: React.FC<{
       aria-disabled={disabled}
       onClick={disabled ? undefined : onClick}
       sx={{
-        width: skin.TAP,
-        height: skin.TAP,
+        width: skin.CHIP_H,
+        height: skin.CHIP_H,
         flexShrink: 0,
+        boxSizing: 'border-box',
         display: 'grid',
         placeItems: 'center',
-        borderRadius: '50%',
-        bgcolor: '#ffffff',
-        border: `1px solid ${skin.HAIR}`,
+        borderRadius: `${skin.RADIUS}px`,
+        bgcolor: skin.BOX_FILL,
+        border: `1px solid ${skin.BOX_LINE}`,
         cursor: disabled ? 'default' : 'pointer',
         opacity: disabled ? 0.4 : 1,
         transition: skin.phoneTransition(['opacity', 'background-color']),
         ...(disabled ? {} : { ...skin.cardPressSx, '&:hover': { bgcolor: skin.ROW_HOVER } })
       }}
     >
-      <Icon icon={icon} fontSize='1.25rem' color={skin.INK2} />
+      <Icon icon={icon} fontSize='1.25rem' color={skin.CHIP_INK} />
     </Box>
   )
 
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+    <Box sx={{ ...skin.phoneCardSx, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
       <Typography sx={{ ...skin.bodySx, fontVariantNumeric: 'tabular-nums' }}>
         {from.toLocaleString()}–{to.toLocaleString()} of {total.toLocaleString()}
       </Typography>
