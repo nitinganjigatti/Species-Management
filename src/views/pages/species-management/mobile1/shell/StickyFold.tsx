@@ -1,0 +1,120 @@
+'use client'
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// StickyFold — Mobile V1's ONE sticky-top / scroll-fold kit piece (user ask 2026-12-09).
+//
+//   ┌ shell top bar (IpadShell, sticky top 0) ┐
+//   ├ pinned   — page header + tabs           ┤  ← stays pinned while scrolling
+//   ├ fold     — search / filter row          ┤  ← folds away on scroll DOWN, returns on scroll UP
+//   └──────── one shadow under the whole block ┘
+//
+// Pages pass content only; spacing / shadow / motion live here. Sits full-bleed:
+// it cancels the shell's GUTTER with negative margins so the white block spans the
+// phone edge-to-edge, and pads its own content back to BAR_PAD.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+import React, { ReactNode, useEffect, useRef, useState } from 'react'
+
+import Box from '@mui/material/Box'
+
+import * as skin from 'src/views/pages/species-management/mobile1/skin'
+
+/**
+ * Scroll-direction fold signal. Returns true while the fold row should be hidden:
+ * scrolling DOWN past `threshold` folds; any scroll UP (or returning to the top) unfolds.
+ * `jitter` ignores sub-pixel / momentum noise.
+ */
+export const useScrollFold = (threshold = 24, jitter = 6): boolean => {
+  const [folded, setFolded] = useState(false)
+  const lastY = useRef(0)
+
+  useEffect(() => {
+    lastY.current = window.scrollY
+    const onScroll = () => {
+      const y = window.scrollY
+      if (y <= threshold) setFolded(false)
+      else if (y > lastY.current + jitter) setFolded(true)
+      else if (y < lastY.current - jitter) setFolded(false)
+      else return // inside the jitter band — keep the last anchor so slow scrolls still accumulate
+      lastY.current = y
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [threshold, jitter])
+
+  return folded
+}
+
+/** True once the page has scrolled past `threshold` — for showing the block's shadow only when content runs under it. */
+export const useScrolledPast = (threshold = 2): boolean => {
+  const [past, setPast] = useState(false)
+  useEffect(() => {
+    const onScroll = () => setPast(window.scrollY > threshold)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [threshold])
+
+  return past
+}
+
+export interface StickyFoldProps {
+  /** Always pinned: page header + tabs. */
+  pinned: ReactNode
+  /** Folds on scroll down, returns on scroll up: search / filter row. */
+  fold?: ReactNode
+  /** Force the fold open (e.g. while its search input has focus). */
+  holdOpen?: boolean
+  /** Pad the pinned / fold content to BAR_PAD (default). Pass false when the content brings its own padding. */
+  padded?: boolean
+}
+
+const StickyFold: React.FC<StickyFoldProps> = ({ pinned, fold, holdOpen = false, padded = true }) => {
+  const folded = useScrollFold() && !holdOpen
+  const scrolled = useScrolledPast()
+  const pad = padded ? `${skin.BAR_PAD}px` : 0
+
+  return (
+    <Box
+      sx={{
+        position: 'sticky',
+        // Directly under the shell bar (which carries the safe-area inset on top).
+        top: `calc(env(safe-area-inset-top) + ${skin.SHELL_BAR_H}px)`,
+        // Below the shell bar (appBar 1100) so the block's shadow never paints over it.
+        zIndex: 1090,
+        // Full-bleed: cancel the shell gutter (sides + top) so the white block meets the bar.
+        mx: `-${skin.GUTTER}px`,
+        mt: `-${skin.GUTTER}px`,
+        mb: `${skin.STACK_GAP}px`,
+        bgcolor: '#ffffff',
+        borderBottom: `1px solid ${skin.HAIR}`,
+        boxShadow: scrolled ? skin.SHADOW_PIN : 'none',
+        transition: skin.phoneTransition(['box-shadow'])
+      }}
+    >
+      <Box sx={{ px: pad, pt: padded ? `${skin.CARD_PAD}px` : 0, pb: fold ? 0 : padded ? `${skin.CARD_PAD}px` : 0 }}>
+        {pinned}
+      </Box>
+      {fold && (
+        // grid-rows 1fr ↔ 0fr: animates to the content's real height, no magic numbers.
+        <Box
+          aria-hidden={folded}
+          sx={{
+            display: 'grid',
+            gridTemplateRows: folded ? '0fr' : '1fr',
+            opacity: folded ? 0 : 1,
+            transition: skin.phoneTransition(['grid-template-rows', 'opacity'])
+          }}
+        >
+          <Box sx={{ minHeight: 0, overflow: 'hidden', visibility: folded ? 'hidden' : 'visible', transition: `visibility ${skin.DUR_PHONE}` }}>
+            <Box sx={{ px: pad, pt: `${skin.CARD_PAD}px`, pb: padded ? `${skin.CARD_PAD}px` : 0 }}>{fold}</Box>
+          </Box>
+        </Box>
+      )}
+    </Box>
+  )
+}
+
+export default StickyFold

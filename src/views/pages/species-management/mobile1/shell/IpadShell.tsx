@@ -19,8 +19,6 @@ import * as skin from 'src/views/pages/species-management/mobile1/skin'
 
 export type IpadNavKey = 'dashboard' | 'species'
 
-// Landscape gets roomier content gutters; nav is a drawer in both orientations.
-const LANDSCAPE = '@media (orientation: landscape)'
 
 interface NavItem {
   key: IpadNavKey
@@ -142,9 +140,10 @@ const IpadShell: React.FC<{
           position: 'sticky',
           top: 0,
           zIndex: theme.zIndex.appBar,
-          minHeight: 56,
+          minHeight: skin.SHELL_BAR_H,
           pt: 'env(safe-area-inset-top)',
-          px: '10px',
+          // Icon buttons carry their own 12px inner slack → 4px outer lands the glyph on the 16 gutter.
+          px: '4px',
           bgcolor: '#ffffff',
           borderBottom: `1px solid ${skin.HAIR}`
         }}
@@ -205,9 +204,10 @@ const IpadShell: React.FC<{
         component='main'
         sx={{
           minWidth: 0,
-          p: '12px',
-          pb: 'calc(env(safe-area-inset-bottom) + 20px)',
-          [LANDSCAPE]: { p: '14px 16px' }
+          // Phone gutter: 16 at the screen edge (skin.GUTTER), all orientations.
+          px: `${skin.GUTTER}px`,
+          pt: `${skin.GUTTER}px`,
+          pb: `calc(env(safe-area-inset-bottom) + ${skin.GUTTER + 8}px)`
         }}
       >
         {children}

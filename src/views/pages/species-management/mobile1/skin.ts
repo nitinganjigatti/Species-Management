@@ -26,7 +26,7 @@ export const SURFACE = '#f2fff8' // = antz customColors.Surface — tooltip head
 export const ON_SURFACE = '#44544a' // = antz customColors.OnSurfaceVariant — primary ink on Surface
 export const NEUTRAL_SEC = '#7a8684' // = antz customColors.neutralSecondary — tooltip labels
 export const HAIR = '#f0efec' // the universal hairline / border
-export const CARD_RADIUS = '16px' // CC steps 16→20 by container; iPad uses 16
+export const CARD_RADIUS = '8px' // Mobile V1: 8px max on every box (user 2026-12-09 "8px fix"); only true circles round
 export const TRACK = '#dae7df' // unfilled meters/bars (= antz SurfaceVariant)
 export const GRID = 'rgba(0,0,0,0.05)' // chart gridlines (neutral05)
 
@@ -201,3 +201,40 @@ export const cardSx = {
   borderRadius: CARD_RADIUS,
   boxShadow: 'none'
 } as const
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MOBILE V1 PHONE TOKENS (HARD standard 2026-12-09, target 390px). The ONE place
+// phone spacing / type / motion is decided — screens read these, never per-screen values.
+// ═══════════════════════════════════════════════════════════════════════════════
+/** Spacing (px). GUTTER = screen edge; CARD_PAD = inside a white box on the ground
+ *  (sections, sub-sections, inner items); BAR_PAD = full-width white bar / header / sheet head. */
+export const GUTTER = 16
+export const CARD_PAD = 12
+export const BAR_PAD = 16
+/** Gap between stacked cards / sections on the ground. */
+export const STACK_GAP = 12
+/** Radius — 8px max on every box; only true circles round. */
+export const RADIUS = 8
+/** Type scale (px) — floor 12, never 10. title 16 / body 14 / sub 12; card heading 16 medium. */
+export const FS_TITLE = 16
+export const FS_BODY = 14
+export const FS_SUB = 12
+export const titleSx = { fontSize: `${FS_TITLE}px`, fontWeight: 600, color: INK, lineHeight: 1.3 } as const
+export const cardHeadingSx = { fontSize: `${FS_TITLE}px`, fontWeight: 500, color: INK, lineHeight: 1.3 } as const
+export const bodySx = { fontSize: `${FS_BODY}px`, fontWeight: 400, color: INK2, lineHeight: 1.4 } as const
+export const subSx = { fontSize: `${FS_SUB}px`, fontWeight: 400, color: FAINT, lineHeight: 1.35 } as const
+/** One-line label that never overflows sideways. */
+export const ellipsisSx = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 } as const
+/** Minimum tap target. */
+export const TAP = 44
+/** Phone transition — tabs / toggles / open-close (~280ms on the house curve). */
+export const DUR_PHONE = '280ms'
+export const phoneTransition = (props: string[]) => props.map(p => `${p} ${DUR_PHONE} ${EASE}`).join(', ')
+/** Shell top bar height (px, excluding the safe-area inset) — StickyFold pins directly beneath it. */
+export const SHELL_BAR_H = 56
+/** Shadow under the WHOLE pinned block (shell bar + StickyFold read as one). */
+export const SHADOW_PIN = '0 4px 12px rgba(15,42,30,0.10)'
+/** Phone card: white on the ground, hairline, 8px, CARD_PAD inside. */
+export const phoneCardSx = { ...cardSx, p: `${CARD_PAD}px` } as const
+/** Equal-width side-by-side buttons / controls: wrap a row in this. */
+export const equalRowSx = { display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '1fr', gap: '8px' } as const
