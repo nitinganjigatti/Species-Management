@@ -8,7 +8,8 @@
 // Four sections (Behaviour · Physical · Reproductive · Habitat) carry the Figma 51:639
 // timeline rail — a hairline connector from the section icon with a two-ring dot per
 // row — and collapse as accordions: Behaviour open by default, the rest closed.
-// Landscape = two columns; portrait stacks to one (the mobile reading order).
+// Mobile V1 (2026-12-09): ONE column at every width — the phone reading order; white 8px
+// section cards with CARD_PAD inside, type on the 16/14/12 phone scale.
 //
 // SYNTHESIZED FIELDS (no source in the sidecar, flagged 2026-08-31): group/baby names
 // (class/order lookup), ID Method (chippedPct-informed), Sexuality (constant). Replace
@@ -84,7 +85,13 @@ const useTints = (): Record<string, Tint> => {
 
 /* ── atoms ───────────────────────────────────────────────────────────────── */
 
-const LABEL_SX = { fontSize: '14px', color: skin.FAINT, mb: '3px' } as const
+const LABEL_SX = { ...skin.subSx, mb: '2px' } as const
+/** Row value — body size, bold, in the section ink (passed per row). */
+const VALUE_SX = { fontSize: `${skin.FS_BODY}px`, fontWeight: 600, lineHeight: 1.35 } as const
+/** Gloss "(…)" beside a value — subtext size. */
+const GLOSS_SX = { fontSize: `${skin.FS_SUB}px`, color: skin.MUTED, ml: 1 } as const
+/** Inner tile radius — the phone 8px cap. */
+const TILE_R = `${skin.RADIUS}px`
 
 /** One label/value tile row — value in the section ink, gloss inline in muted. */
 const Row: React.FC<{ label: string; value?: string; tint: Tint }> = ({ label, value, tint }) => {
@@ -92,13 +99,13 @@ const Row: React.FC<{ label: string; value?: string; tint: Tint }> = ({ label, v
   const [head, g] = gloss(value)
 
   return (
-    <Box sx={{ bgcolor: tint.tile, borderRadius: '12px', px: 4, py: 3.25, '& + &': { mt: 2.5 } }}>
+    <Box sx={{ bgcolor: tint.tile, borderRadius: TILE_R, p: `${skin.CARD_PAD}px`, minWidth: 0, '& + &': { mt: 2 } }}>
       <Typography sx={LABEL_SX}>{label}</Typography>
-      <Typography component='span' sx={{ fontSize: '16px', fontWeight: 700, color: tint.ink }}>
+      <Typography component='span' sx={{ ...VALUE_SX, color: tint.ink, overflowWrap: 'anywhere' }}>
         {head}
       </Typography>
       {g && (
-        <Typography component='span' sx={{ fontSize: '14px', color: skin.MUTED, ml: 1.25 }}>
+        <Typography component='span' sx={GLOSS_SX}>
           ({g})
         </Typography>
       )}
@@ -111,12 +118,12 @@ const Steps: React.FC<{ tint: Tint; children: React.ReactNode }> = ({ tint, chil
   <Box
     sx={{
       position: 'relative',
-      pl: '36px',
+      pl: '32px',
       // the connector: drops from under the section icon, stops at the last dot
       '&::before': {
         content: '""',
         position: 'absolute',
-        left: '17px',
+        left: '15px',
         top: '-14px',
         bottom: '26px',
         width: '2px',
@@ -124,11 +131,11 @@ const Steps: React.FC<{ tint: Tint; children: React.ReactNode }> = ({ tint, chil
         bgcolor: skin.ROW_LINE
       },
       '& > div': { position: 'relative' },
-      '& > div + div': { mt: 2.5 },
+      '& > div + div': { mt: 2 },
       '& > div::before': {
         content: '""',
         position: 'absolute',
-        left: '-27.5px',
+        left: '-25.5px',
         top: '50%',
         transform: 'translateY(-50%)',
         width: '19px',
@@ -139,7 +146,7 @@ const Steps: React.FC<{ tint: Tint; children: React.ReactNode }> = ({ tint, chil
       '& > div::after': {
         content: '""',
         position: 'absolute',
-        left: '-22.5px',
+        left: '-20.5px',
         top: '50%',
         transform: 'translateY(-50%)',
         width: '9px',
@@ -165,13 +172,14 @@ const Section: React.FC<{
   const [open, setOpen] = useState(defaultOpen)
 
   return (
-    <Box sx={{ ...skin.cardSx, p: 5 }}>
+    <Box sx={{ ...skin.phoneCardSx, minWidth: 0 }}>
       <Box
         onClick={collapsible ? () => setOpen(o => !o) : undefined}
         sx={{
           display: 'flex',
           alignItems: 'center',
-          gap: 3,
+          gap: 2,
+          minHeight: skin.TAP,
           ...(collapsible && {
             cursor: 'pointer',
             userSelect: 'none',
@@ -193,16 +201,17 @@ const Section: React.FC<{
         >
           <Icon icon={icon} fontSize='1.2rem' color={tint.ink} />
         </Box>
-        <Typography component='h2' sx={{ fontSize: '18px', fontWeight: 600, color: skin.INK2 }}>
+        <Typography component='h2' sx={{ ...skin.cardHeadingSx, color: skin.INK2, flex: 1, ...skin.ellipsisSx }}>
           {title}
         </Typography>
         {collapsible && (
           <Box
             sx={{
               ml: 'auto',
+              flexShrink: 0,
               display: 'flex',
               color: skin.FAINT,
-              transition: `transform ${skin.DUR_STD} ${skin.EASE}`,
+              transition: skin.phoneTransition(['transform']),
               transform: open ? 'rotate(180deg)' : 'none'
             }}
           >
@@ -211,11 +220,11 @@ const Section: React.FC<{
         )}
       </Box>
       {collapsible ? (
-        <Collapse in={open} timeout={320}>
-          <Box sx={{ pt: 4 }}>{children}</Box>
+        <Collapse in={open} timeout={280}>
+          <Box sx={{ pt: `${skin.CARD_PAD}px` }}>{children}</Box>
         </Collapse>
       ) : (
-        <Box sx={{ pt: 4 }}>{children}</Box>
+        <Box sx={{ pt: `${skin.CARD_PAD}px` }}>{children}</Box>
       )}
     </Box>
   )
@@ -234,23 +243,23 @@ const AttrTile: React.FC<{
   const [head, g] = gloss(value)
 
   return (
-    <Box sx={{ bgcolor: tint.tile, borderRadius: '12px', p: 3.5 }}>
+    <Box sx={{ bgcolor: tint.tile, borderRadius: TILE_R, p: `${skin.CARD_PAD}px`, minWidth: 0 }}>
       <Box
         sx={{
-          width: 40,
-          height: 40,
-          borderRadius: '12px',
+          width: 36,
+          height: 36,
+          borderRadius: TILE_R,
           bgcolor: chipBg,
           display: 'grid',
           placeItems: 'center',
-          mb: 3
+          mb: 2
         }}
       >
-        <Icon icon={icon} fontSize='1.3rem' color={chipInk} />
+        <Icon icon={icon} fontSize='1.2rem' color={chipInk} />
       </Box>
       <Typography sx={LABEL_SX}>{label}</Typography>
-      <Typography sx={{ fontSize: '16px', fontWeight: 700, color: skin.INK2, lineHeight: 1.3 }}>{head}</Typography>
-      {g && <Typography sx={{ fontSize: '14px', color: skin.MUTED, mt: '1px' }}>({g})</Typography>}
+      <Typography sx={{ ...VALUE_SX, color: skin.INK2, overflowWrap: 'anywhere' }}>{head}</Typography>
+      {g && <Typography sx={{ ...skin.subSx, color: skin.MUTED, mt: '1px' }}>({g})</Typography>}
     </Box>
   )
 }
@@ -280,7 +289,8 @@ const IucnScale: React.FC<{ status?: string }> = ({ status }) => {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2.5, mb: 3.5 }}>
+      {/* Phone: the full scale in ONE row — 11 equal columns, circles size to the card. */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${SCALE.length}, minmax(0, 1fr))`, gap: '4px', mb: 3, pt: '4px', px: '2px' }}>
         {SCALE.map(c => {
           const cur = c.code === current?.code
 
@@ -288,27 +298,27 @@ const IucnScale: React.FC<{ status?: string }> = ({ status }) => {
             <Box
               key={c.code}
               sx={{
-                width: 42,
-                height: 42,
+                width: '100%',
+                aspectRatio: '1 / 1',
                 borderRadius: '50%',
                 display: 'grid',
                 placeItems: 'center',
                 position: 'relative',
-                fontSize: '14px',
+                fontSize: `${skin.FS_SUB}px`,
                 fontWeight: 700,
                 bgcolor: c.fill,
                 color: c.darkText ? skin.MUTED : '#ffffff',
                 border: c.outline ? `1.5px solid ${c.outline}` : 'none',
                 opacity: cur ? 1 : 0.42,
                 ...(cur && {
-                  boxShadow: `0 0 0 2px #fff, 0 0 0 4px ${skin.ACCENT_INK}`,
+                  boxShadow: `0 0 0 1.5px #fff, 0 0 0 3px ${skin.ACCENT_INK}`,
                   '&::after': {
                     content: '""',
                     position: 'absolute',
-                    top: '-2px',
-                    right: '-2px',
-                    width: '10px',
-                    height: '10px',
+                    top: '-3px',
+                    right: '-3px',
+                    width: '8px',
+                    height: '8px',
                     borderRadius: '50%',
                     bgcolor: skin.TONE_TYPE.bad,
                     border: '2px solid #fff'
@@ -321,7 +331,7 @@ const IucnScale: React.FC<{ status?: string }> = ({ status }) => {
           )
         })}
       </Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, fontSize: '16px', color: skin.INK2 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, ...skin.bodySx }}>
         IUCN&nbsp;:&nbsp;
         <Box component='b' sx={{ color: skin.ACCENT_INK, fontWeight: 700 }}>
           {head || 'Not Evaluated'}
@@ -340,8 +350,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({ profile, header }) => {
 
   if (!profile) {
     return (
-      <Box sx={{ ...skin.cardSx, p: 5 }}>
-        <Typography sx={{ fontSize: '15px', color: skin.MUTED }}>
+      <Box sx={{ ...skin.phoneCardSx }}>
+        <Typography sx={{ ...skin.bodySx, color: skin.MUTED }}>
           No reference biology is recorded for this species.
         </Typography>
       </Box>
@@ -382,38 +392,30 @@ const ProfileTab: React.FC<ProfileTabProps> = ({ profile, header }) => {
   const danger = dangerVal ? gloss(dangerVal) : undefined
 
   return (
-    <Box
-      sx={{
-        display: 'grid',
-        gridTemplateColumns: '1fr',
-        gap: 4,
-        alignItems: 'start',
-        '@media (orientation: landscape)': { gridTemplateColumns: '1fr 1fr' }
-      }}
-    >
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: `${skin.STACK_GAP}px`, alignItems: 'start' }}>
       {/* ════ LEFT COLUMN ════ */}
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px`, minWidth: 0 }}>
         {/* Conservation leads the column (user call 2026-09-10) */}
         <Section tint={T.mint} icon='mdi:shield-outline' title='Conservation Risk Level'>
           <IucnScale status={header?.iucnStatus} />
         </Section>
 
         <Section tint={T.teal} icon='mdi:clipboard-text-outline' title='About Species'>
-          <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 3 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 2 }}>
             {[
               { l: 'A Group is Called', v: names.group },
               { l: 'A Baby is Called', v: names.baby }
             ].map(n => (
-              <Box key={n.l} sx={{ bgcolor: T.teal.tile, borderRadius: '12px', px: 3, py: 4, textAlign: 'center' }}>
-                <Typography sx={{ fontSize: '14px', color: skin.FAINT, mb: 1 }}>{n.l}</Typography>
-                <Typography sx={{ fontSize: '18px', fontWeight: 700, color: T.teal.ink }}>{n.v}</Typography>
+              <Box key={n.l} sx={{ bgcolor: T.teal.tile, borderRadius: TILE_R, p: `${skin.CARD_PAD}px`, textAlign: 'center', minWidth: 0 }}>
+                <Typography sx={{ ...skin.subSx, mb: '2px' }}>{n.l}</Typography>
+                <Typography sx={{ fontSize: `${skin.FS_TITLE}px`, fontWeight: 700, color: T.teal.ink, overflowWrap: 'anywhere' }}>{n.v}</Typography>
               </Box>
             ))}
           </Box>
         </Section>
 
         <Section tint={T.teal} icon='mdi:paw' title='Key Attributes'>
-          <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 3 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 2 }}>
             <AttrTile icon='mdi:home-map-marker' chipBg={chip.blue.bg} chipInk={chip.blue.ink} label='Where It Lives' value={str(p.habitatZone)} tint={T.teal} />
             <AttrTile icon='mdi:food-drumstick' chipBg={chip.amber.bg} chipInk={chip.amber.ink} label='Diet Type' value={str(p.dietCategory)} tint={T.teal} />
             <AttrTile icon='mdi:weather-sunset' chipBg={chip.green.bg} chipInk={chip.green.ink} label='Activity Pattern' value={str(p.activityPattern)} tint={T.teal} />
@@ -425,23 +427,24 @@ const ProfileTab: React.FC<ProfileTabProps> = ({ profile, header }) => {
                 sx={{
                   gridColumn: '1 / -1',
                   bgcolor: skin.TONE_SOFT.bad,
-                  borderRadius: '12px',
-                  p: 3.5,
+                  borderRadius: TILE_R,
+                  p: `${skin.CARD_PAD}px`,
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 3.5
+                  gap: 3,
+                  minWidth: 0
                 }}
               >
-                <Box sx={{ width: 40, height: 40, flexShrink: 0, borderRadius: '12px', bgcolor: '#ffffff', display: 'grid', placeItems: 'center' }}>
-                  <Icon icon='mdi:skull' fontSize='1.3rem' color={skin.TONE_TYPE.bad} />
+                <Box sx={{ width: 36, height: 36, flexShrink: 0, borderRadius: TILE_R, bgcolor: '#ffffff', display: 'grid', placeItems: 'center' }}>
+                  <Icon icon='mdi:skull' fontSize='1.2rem' color={skin.TONE_TYPE.bad} />
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
                   <Typography sx={LABEL_SX}>Danger to Handlers</Typography>
-                  <Typography component='span' sx={{ fontSize: '16px', fontWeight: 700, color: skin.TONE_TYPE.bad }}>
+                  <Typography component='span' sx={{ ...VALUE_SX, color: skin.TONE_TYPE.bad }}>
                     {danger[0]}
                   </Typography>
                   {danger[1] && (
-                    <Typography component='span' sx={{ fontSize: '14px', color: skin.MUTED, ml: 1.25 }}>
+                    <Typography component='span' sx={GLOSS_SX}>
                       ({danger[1]})
                     </Typography>
                   )}
@@ -454,7 +457,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({ profile, header }) => {
       </Box>
 
       {/* ════ RIGHT COLUMN ════ */}
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px`, minWidth: 0 }}>
         <Section tint={T.blue} icon='mdi:owl' title='Behaviour' collapsible defaultOpen>
           <Steps tint={T.blue}>
             <Row label='Communication' value={str(p.communicationType)} tint={T.blue} />
@@ -490,7 +493,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({ profile, header }) => {
         </Section>
 
         <Section tint={T.teal} icon='mdi:link-variant' title='Reference Links'>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
+          {/* equal-width link buttons, two per row */}
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 2 }}>
             {links.map(l => (
               <Box
                 key={l.label}
@@ -502,18 +506,22 @@ const ProfileTab: React.FC<ProfileTabProps> = ({ profile, header }) => {
                   bgcolor: T.teal.tile,
                   color: T.teal.ink,
                   borderRadius: '999px',
-                  px: 4.5,
-                  py: 2.25,
-                  fontSize: '15px',
+                  minWidth: 0,
+                  height: skin.TAP,
+                  px: 3,
+                  fontSize: `${skin.FS_BODY}px`,
                   fontWeight: 600,
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: 1.75,
+                  justifyContent: 'center',
+                  gap: 1.5,
                   textDecoration: 'none'
                 }}
               >
-                <Icon icon='mdi:open-in-new' fontSize='1rem' />
-                {l.label}
+                <Icon icon='mdi:open-in-new' fontSize='1rem' style={{ flexShrink: 0 }} />
+                <Box component='span' sx={skin.ellipsisSx}>
+                  {l.label}
+                </Box>
               </Box>
             ))}
           </Box>

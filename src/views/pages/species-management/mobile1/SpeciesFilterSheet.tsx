@@ -7,9 +7,12 @@
 // counts, Cancel All / Apply Filter footer); geometry comes from the kit SheetDrawer
 // (portrait = full-width 88dvh bottom sheet w/ grab handle, landscape = right side sheet).
 // Originals in src/components/drawers + src/components/species-management stay untouched.
+// Mobile V1 phone pass (2026-12-09): ≤ 90vh (kit bottom sheet is 88dvh), head/body/footer
+// on BAR_PAD 16, a narrower 128px menu so the option pane survives 390px, every row ≥ 44px,
+// labels ellipsize (never sideways), footer buttons equal-width and pinned visible.
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { Badge, Box, Button, Checkbox, Divider, IconButton, List, ListItemButton, ListItemText, Typography } from '@mui/material'
+import { Box, Button, Checkbox, Divider, IconButton, List, ListItemButton, ListItemText, Typography } from '@mui/material'
 import Icon from 'src/@core/components/icon'
 import Search from 'src/views/utility/Search'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
@@ -43,6 +46,9 @@ interface SpeciesFilterSheetProps {
   selected: Record<string, string[]>
   onApply: (selected: Record<string, string[]>) => void
 }
+
+/** Section menu width — narrow enough that the option pane keeps ~200px at 390px. */
+const MENU_W = 128
 
 const SpeciesFilterSheet: React.FC<SpeciesFilterSheetProps> = ({ open, onClose, title = 'Filter', sections, resolveSections, selected, onApply }) => {
   const [selectedMenu, setSelectedMenu] = useState<string>(sections[0]?.key || '')
@@ -113,6 +119,7 @@ const SpeciesFilterSheet: React.FC<SpeciesFilterSheetProps> = ({ open, onClose, 
         paper: {
           sx: {
             width: { xs: '100%', sm: 560 },
+            maxHeight: '90vh',
             backgroundColor: '#ffffff',
             display: 'flex',
             flexDirection: 'column'
@@ -121,19 +128,21 @@ const SpeciesFilterSheet: React.FC<SpeciesFilterSheetProps> = ({ open, onClose, 
       }}
     >
       {/* Header (copy of CustomFilterDrawer) */}
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 2, flexShrink: 0 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, ml: 3 }}>
-          <Icon icon='mage:filter' fontSize={26} color={skin.LIST_GREEN} />
-          <Typography sx={{ fontSize: '22px', fontWeight: 600, color: skin.INK }}>{heading}</Typography>
+      <Box
+        sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', pl: `${skin.BAR_PAD}px`, pr: '8px', py: '4px', flexShrink: 0 }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+          <Icon icon='mage:filter' fontSize={20} color={skin.LIST_GREEN} style={{ flexShrink: 0 }} />
+          <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx }}>{heading}</Typography>
         </Box>
-        <IconButton onClick={onClose}>
+        <IconButton onClick={onClose} aria-label='Close' sx={{ width: skin.TAP, height: skin.TAP, flexShrink: 0 }}>
           <Icon icon='mdi:close' />
         </IconButton>
       </Box>
 
       {/* Content — left menu rail + option panel */}
-      <Box sx={{ display: 'flex', flexDirection: 'row', flex: 1, overflow: 'hidden', px: 5, minHeight: 0 }}>
-        <Box sx={{ width: 200, flexShrink: 0, overflowY: 'auto' }}>
+      <Box sx={{ display: 'flex', flexDirection: 'row', flex: 1, overflow: 'hidden', px: `${skin.BAR_PAD}px`, minHeight: 0 }}>
+        <Box sx={{ width: MENU_W, flexShrink: 0, overflowY: 'auto', overscrollBehavior: 'contain', pr: '8px' }}>
           <List sx={{ p: 0 }}>
             {allSections.map(s => (
               <ListItemButton
@@ -143,10 +152,13 @@ const SpeciesFilterSheet: React.FC<SpeciesFilterSheetProps> = ({ open, onClose, 
                   setSearchQuery('')
                 }}
                 sx={{
-                  fontSize: '16px',
+                  minHeight: skin.TAP,
+                  px: '8px',
+                  py: '6px',
                   fontWeight: 400,
-                  borderRadius: '10px',
+                  borderRadius: `${skin.RADIUS}px`,
                   mb: 0.5,
+                  transition: skin.phoneTransition(['background-color']),
                   backgroundColor: selectedMenu === s.key ? skin.mixOverWhite(skin.LIST_GREEN, 0.1) : 'transparent',
                   '&:hover': {
                     backgroundColor: selectedMenu === s.key ? skin.mixOverWhite(skin.LIST_GREEN, 0.13) : skin.ROW_HOVER
@@ -155,21 +167,51 @@ const SpeciesFilterSheet: React.FC<SpeciesFilterSheetProps> = ({ open, onClose, 
               >
                 <ListItemText
                   primary={
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                      <Typography sx={{ fontSize: '16px', fontWeight: selectedMenu === s.key ? 600 : 400, color: selectedMenu === s.key ? skin.LIST_GREEN : skin.INK2 }}>{s.label}</Typography>
-                      <Badge badgeContent={draftFor(s.key).length} sx={{ ml: 2, '& .MuiBadge-badge': { bgcolor: skin.LIST_GREEN, color: '#ffffff', fontWeight: 600 } }} />
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                      <Typography
+                        sx={{
+                          fontSize: `${skin.FS_BODY}px`,
+                          lineHeight: 1.3,
+                          fontWeight: selectedMenu === s.key ? 600 : 400,
+                          color: selectedMenu === s.key ? skin.LIST_GREEN : skin.INK2,
+                          minWidth: 0,
+                          overflowWrap: 'anywhere'
+                        }}
+                      >
+                        {s.label}
+                      </Typography>
+                      {draftFor(s.key).length > 0 && (
+                        <Box
+                          sx={{
+                            ml: 'auto',
+                            flexShrink: 0,
+                            minWidth: 20,
+                            height: 20,
+                            px: '4px',
+                            borderRadius: '999px',
+                            display: 'grid',
+                            placeItems: 'center',
+                            fontSize: `${skin.FS_SUB}px`,
+                            fontWeight: 600,
+                            bgcolor: skin.LIST_GREEN,
+                            color: '#ffffff'
+                          }}
+                        >
+                          {draftFor(s.key).length}
+                        </Box>
+                      )}
                     </Box>
                   }
-                  sx={{ '& .MuiListItemText-primary': { fontSize: '16px' } }}
+                  sx={{ my: 0, '& .MuiListItemText-primary': { fontSize: `${skin.FS_BODY}px` } }}
                 />
               </ListItemButton>
             ))}
           </List>
         </Box>
 
-        <Box sx={{ width: '100%', borderLeft: `1px solid ${skin.HAIR}`, p: '24px', pt: 0, pb: 0, flex: 1, minWidth: 0 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-            <Box sx={{ mb: 4 }}>
+        <Box sx={{ width: '100%', borderLeft: `1px solid ${skin.HAIR}`, pl: `${skin.CARD_PAD}px`, flex: 1, minWidth: 0 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
+            <Box sx={{ mb: '8px' }}>
               <Search
                 value={searchQuery}
                 placeholder={`Search ${(section?.label || '').toLowerCase()}...`}
@@ -178,12 +220,13 @@ const SpeciesFilterSheet: React.FC<SpeciesFilterSheetProps> = ({ open, onClose, 
                 borderRadius='999px'
                 backgroundColor={skin.FIELD_BG}
                 textFielsSX={{
+                  '& .MuiInputBase-root': { height: skin.TAP, fontSize: `${skin.FS_BODY}px` },
                   '& .MuiOutlinedInput-notchedOutline': { border: 'none' },
                   '& .MuiInputBase-root.Mui-focused': { boxShadow: `0 0 0 2px ${skin.FOCUS_RING}` }
                 }}
               />
             </Box>
-            <Box sx={{ flex: 1, overflowY: 'auto' }}>
+            <Box sx={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', minWidth: 0 }}>
               {currentOptions.length > 0 ? (
                 <>
                   {/* The WHOLE row is the tap target (checkbox alone is a fiddly
@@ -197,9 +240,10 @@ const SpeciesFilterSheet: React.FC<SpeciesFilterSheetProps> = ({ open, onClose, 
                         sx={{
                           display: 'flex',
                           alignItems: 'center',
-                          mb: 2,
+                          minHeight: skin.TAP,
+                          mb: '4px',
                           cursor: 'pointer',
-                          borderRadius: '10px',
+                          borderRadius: `${skin.RADIUS}px`,
                           ...skin.cardPressSx,
                           '&:hover': { bgcolor: skin.ROW_HOVER }
                         }}
@@ -211,11 +255,11 @@ const SpeciesFilterSheet: React.FC<SpeciesFilterSheetProps> = ({ open, onClose, 
                           onClick={e => e.stopPropagation()}
                           sx={{ color: skin.DASH_INK, '&.Mui-checked, &.MuiCheckbox-indeterminate': { color: skin.LIST_GREEN } }}
                         />
-                        <Typography variant='body1' sx={{ color: skin.MUTED }}>
+                        <Typography sx={{ ...skin.bodySx, color: skin.MUTED }}>
                           Select all
                         </Typography>
                       </Box>
-                      <Divider sx={{ mb: 2, borderColor: skin.HAIR }} />
+                      <Divider sx={{ mb: '4px', borderColor: skin.HAIR }} />
                     </>
                   )}
                   <Box sx={{ display: 'flex', flexDirection: 'column' }}>
@@ -227,9 +271,11 @@ const SpeciesFilterSheet: React.FC<SpeciesFilterSheetProps> = ({ open, onClose, 
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
+                          minHeight: skin.TAP,
+                          minWidth: 0,
                           cursor: 'pointer',
-                          borderRadius: '10px',
-                          pr: 2,
+                          borderRadius: `${skin.RADIUS}px`,
+                          pr: '4px',
                           ...skin.cardPressSx,
                           '&:hover': { bgcolor: skin.ROW_HOVER }
                         }}
@@ -241,11 +287,9 @@ const SpeciesFilterSheet: React.FC<SpeciesFilterSheetProps> = ({ open, onClose, 
                             onClick={e => e.stopPropagation()}
                             sx={{ color: skin.DASH_INK, '&.Mui-checked': { color: skin.LIST_GREEN } }}
                           />
-                          <Typography variant='body1' sx={{ color: skin.INK2 }} noWrap>
-                            {opt.label}
-                          </Typography>
+                          <Typography sx={{ ...skin.bodySx, ...skin.ellipsisSx }}>{opt.label}</Typography>
                         </Box>
-                        <Typography variant='caption' sx={{ color: skin.FAINT, flexShrink: 0, ml: 2, fontVariantNumeric: 'tabular-nums' }}>
+                        <Typography sx={{ ...skin.subSx, flexShrink: 0, ml: '8px', fontVariantNumeric: 'tabular-nums' }}>
                           {opt.count.toLocaleString()}
                         </Typography>
                       </Box>
@@ -253,7 +297,7 @@ const SpeciesFilterSheet: React.FC<SpeciesFilterSheetProps> = ({ open, onClose, 
                   </Box>
                 </>
               ) : (
-                <Typography variant='body2' sx={{ color: skin.FAINT, textAlign: 'center', py: 4 }}>
+                <Typography sx={{ ...skin.bodySx, color: skin.FAINT, textAlign: 'center', py: 4 }}>
                   No options found
                 </Typography>
               )}
@@ -265,13 +309,12 @@ const SpeciesFilterSheet: React.FC<SpeciesFilterSheetProps> = ({ open, onClose, 
       {/* Footer (copy of CustomFilterDrawer) */}
       <Box
         sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
+          ...skin.equalRowSx,
           bgcolor: '#ffffff',
           borderTop: `1px solid ${skin.HAIR}`,
-          px: 4,
-          py: 4,
-          gap: 2,
+          px: `${skin.BAR_PAD}px`,
+          pt: `${skin.CARD_PAD}px`,
+          pb: `calc(env(safe-area-inset-bottom) + ${skin.CARD_PAD}px)`,
           flexShrink: 0
         }}
       >
@@ -279,13 +322,14 @@ const SpeciesFilterSheet: React.FC<SpeciesFilterSheetProps> = ({ open, onClose, 
             text-primary hover rule (primary @ 8% — a pale wash that outranks
             a plain sx '&:hover' and washed the CTA out). */}
         <Button
-          size='large'
           fullWidth
           color='inherit'
           onClick={handleCancelAll}
           sx={{
             textTransform: 'none',
+            fontSize: `${skin.FS_BODY}px`,
             fontWeight: 600,
+            height: skin.TAP,
             borderRadius: '999px',
             color: skin.INK2,
             border: `1px solid ${skin.TRACK}`,
@@ -296,14 +340,15 @@ const SpeciesFilterSheet: React.FC<SpeciesFilterSheetProps> = ({ open, onClose, 
           Cancel All
         </Button>
         <Button
-          size='large'
           fullWidth
           variant='contained'
           disableElevation
           onClick={handleApply}
           sx={{
             textTransform: 'none',
+            fontSize: `${skin.FS_BODY}px`,
             fontWeight: 600,
+            height: skin.TAP,
             borderRadius: '999px',
             color: '#ffffff',
             bgcolor: skin.LIST_GREEN,

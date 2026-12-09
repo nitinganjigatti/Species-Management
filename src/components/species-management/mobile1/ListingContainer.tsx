@@ -26,6 +26,8 @@ import {
   availableYears,
   getReadiness,
   mapReportRow,
+  sortSpeciesRows,
+  type SpeciesSortKey,
   type AnalysisFilter,
   type SpeciesFilters,
   type SpeciesRow
@@ -155,6 +157,8 @@ const IpadListingContainer = () => {
   const [query, setQuery] = useState('')
   const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 10 })
   const [isDownloading, setIsDownloading] = useState(false)
+  // Phone "Sort by" (Mobile V1) — 'default' keeps the incoming order (search / Analysis rank).
+  const [sortKey, setSortKey] = useState<SpeciesSortKey>('default')
 
   const { data: speciesResponse, isLoading } = useQuery({
     queryKey: ['species-management-report'],
@@ -368,8 +372,13 @@ const IpadListingContainer = () => {
     // When an Analysis mode is active it filters membership AND ranks highest-first (overrides search order).
     rows = applyAnalysis(rows, analysis)
 
-    return rows
-  }, [allRows, appliedFilters, query, alertIds, analysis])
+    return sortSpeciesRows(rows, sortKey)
+  }, [allRows, appliedFilters, query, alertIds, analysis, sortKey])
+
+  const handleSortChange = useCallback((key: SpeciesSortKey) => {
+    setSortKey(key)
+    setPaginationModel(prev => ({ ...prev, page: 0 }))
+  }, [])
 
   const handleAnalysisChange = useCallback((next: AnalysisFilter) => {
     setAnalysis(next)
@@ -600,6 +609,8 @@ const IpadListingContainer = () => {
         analysis={analysis}
         analysisYears={analysisYears}
         onAnalysisChange={handleAnalysisChange}
+        sortKey={sortKey}
+        onSortChange={handleSortChange}
       />
     </V2TypeScale>
   )

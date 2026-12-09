@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { Box, MenuItem, Select, TextField, Typography } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 import type { GridColDef } from '@mui/x-data-grid'
 import Icon from 'src/@core/components/icon'
@@ -12,21 +12,21 @@ import {
   SearchPill,
   SiteFilterSelect,
   AnimalIdCard,
-  CategoryFilter,
+  CardTable,
   CellText,
   ColumnSettingsSheet,
   type ColumnPref,
-  DetailTable,
   DrillSheet,
   EmptyState,
   EntityListDrawer,
   HeaderSubTabs,
   HeroPhotoContext,
   IntelligenceCard,
+  PillSelect,
   RangeBar,
   SectionCard,
-  SelectChevron,
   SheetRow,
+  SignalsGrid,
   Sparkline,
   StatTile,
   synthAnimalIdentity,
@@ -34,7 +34,6 @@ import {
   VBarChart
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
-import SignalsBand from 'src/views/pages/species-management/mobile1/detail/tabs/medical/SignalsBand'
 import { resolveRange, type RangePreset } from 'src/views/pages/species-management/mobile1/dashboard/DashboardDateRange'
 
 /* ------------------------------------------------------------------ helpers */
@@ -188,7 +187,7 @@ const useCell = () => {
     return (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
         <Icon icon={up ? 'mdi:arrow-up' : 'mdi:arrow-down'} fontSize={16} color={color} />
-        <Typography sx={{ fontSize: '1rem', fontWeight: 600, color }}>
+        <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 600, color }}>
           {up ? '+' : ''}
           {pct}%
         </Typography>
@@ -209,20 +208,22 @@ const useCell = () => {
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, width: '100%', minWidth: 0 }}>
       <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 0.5, flexShrink: 0 }}>
         <Box sx={{ px: 1.5, py: 0.5, borderRadius: '8px', backgroundColor: skin.ROW_LINE }}>
-          <Typography sx={{ fontSize: '1.0625rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: valueColor || skin.VALUE }}>{valueLabel}</Typography>
+          <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: valueColor || skin.VALUE }}>{valueLabel}</Typography>
         </Box>
         {sub && (
-          <Typography sx={{ fontSize: '14px', color: skin.FAINT, whiteSpace: 'nowrap' }} noWrap>
+          <Typography sx={{ ...skin.subSx, whiteSpace: 'nowrap' }} noWrap>
             {sub}
           </Typography>
         )}
       </Box>
       {unit && (
-        <Typography sx={{ fontSize: '0.9375rem', fontWeight: 500, color: skin.FAINT, flexShrink: 0 }}>
+        <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 500, color: skin.FAINT, flexShrink: 0 }}>
           {unit}
         </Typography>
       )}
-      <Sparkline values={spark} tone={tone} />
+      <Box sx={{ ml: 'auto', minWidth: 0, display: 'flex', overflow: 'hidden' }}>
+        <Sparkline values={spark} tone={tone} width={120} />
+      </Box>
     </Box>
   )
 
@@ -254,8 +255,9 @@ const TableControls: React.FC<{
 }> = ({ ctl, placeholder = 'Search animals…' }) => (
   // Lives in the table card's header row (user call 2026-09-01) — search wears the
   // in-white-section grey per the contextual search standard.
-  <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap', width: '100%', minWidth: 0 }}>
-    <SearchPill value={ctl.q} onChange={ctl.setQ} placeholder={placeholder} sx={{ flex: 1, minWidth: 200 }} />
+  // Phone (Mobile V1): ONE row — the search flexes into whatever the site pill leaves.
+  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%', minWidth: 0 }}>
+    <SearchPill value={ctl.q} onChange={ctl.setQ} placeholder={placeholder} sx={{ flex: 1, minWidth: 0 }} />
     {ctl.sites.length > 1 && (
       // THE standard site dropdown (2026-09-02): bottom-sheet picker
       <SiteFilterSelect sites={ctl.sites.map(name => ({ site: name }))} value={ctl.site} onChange={v => ctl.setSite(v)} />
@@ -317,7 +319,7 @@ const PopulationTable: React.FC<{ animals: AssessmentAnimal[]; onAnimal: (id: st
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
           {txt(p.row.weight != null ? p.row.weight.toLocaleString() : '—', undefined, 600)}
           {p.row.weight != null && p.row.weightDate && (
-            <Typography sx={{ fontSize: '14px', color: skin.FAINT, whiteSpace: 'nowrap' }} noWrap>
+            <Typography sx={{ ...skin.subSx, whiteSpace: 'nowrap' }} noWrap>
               {fmtDate(p.row.weightDate)}
             </Typography>
           )}
@@ -333,7 +335,7 @@ const PopulationTable: React.FC<{ animals: AssessmentAnimal[]; onAnimal: (id: st
       {/* Controls live inside the table card (user call 2026-09-01). */}
       <SectionCard titleMb={4} title={<TableControls ctl={ctl} />}>
         {tbl.total ? (
-          <DetailTable
+          <CardTable
             columns={columns}
             rows={tbl.rows}
             total={tbl.total}
@@ -428,14 +430,14 @@ const NumericTypePanel: React.FC<{
   const uom = item.uom ? ` ${abbrevUnit(item.uom)}` : ''
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       <TileGrid>
         <StatTile label='Average' value={`${item.avg}${uom}`} tone='info' />
         <StatTile label='Median' value={item.median} tone='neutral' />
         <StatTile label='Min' value={item.min} tone='neutral' />
         <StatTile label='Max' value={item.max} tone='neutral' />
       </TileGrid>
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 4 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: `${skin.STACK_GAP}px` }}>
         {buckets.length > 1 ? (
           <SectionCard title='Distribution'>
             <VBarChart bars={buckets.map(b => ({ label: b.label, count: b.count, tone: 'info' }))} />
@@ -464,7 +466,7 @@ const NumericTypePanel: React.FC<{
       {/* Controls live inside the table card (user call 2026-09-01). */}
       <SectionCard titleMb={4} title={<TableControls ctl={ctl} />}>
         {tbl.total ? (
-          <DetailTable
+          <CardTable
             columns={columns}
             rows={tbl.rows}
             total={tbl.total}
@@ -475,6 +477,7 @@ const NumericTypePanel: React.FC<{
             rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
             stickyFields={['name']} // HARD RULE: identity column pinned when the table scrolls
             onRowClick={(p: { row: { antzId: string } }) => onAnimal(p.row.antzId)}
+            fullFields={['value']}
           />
         ) : (
           <EmptyState message='No animals match your filters' />
@@ -552,8 +555,8 @@ const WeightPanel: React.FC<{ a: SpeciesAssessments; onAnimal: (id: string) => v
   const pctGain = trended ? Math.round((gaining.length / trended) * 100) : 0
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <SignalsBand
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
+      <SignalsGrid
         cells={[
           { key: 'assessed', label: 'Assessed', count: data.length, tone: 'neutral' },
           { key: 'gaining', label: 'Gaining', count: gaining.length, tone: 'good' },
@@ -561,7 +564,7 @@ const WeightPanel: React.FC<{ a: SpeciesAssessments; onAnimal: (id: string) => v
           { key: 'stable', label: 'Stable', count: stable.length, tone: 'neutral' }
         ]}
       />
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 4 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: `${skin.STACK_GAP}px` }}>
         {a.weightDistribution?.length ? (
           <SectionCard title='Weight Distribution'>
             <VBarChart bars={a.weightDistribution.map(b => ({ label: b.label, count: b.count, tone: 'info' }))} />
@@ -587,7 +590,7 @@ const WeightPanel: React.FC<{ a: SpeciesAssessments; onAnimal: (id: string) => v
       {/* Controls live inside the table card (user call 2026-09-01). */}
       <SectionCard titleMb={4} title={<TableControls ctl={ctl} />}>
         {tbl.total ? (
-          <DetailTable
+          <CardTable
             columns={columns}
             rows={tbl.rows}
             total={tbl.total}
@@ -598,6 +601,7 @@ const WeightPanel: React.FC<{ a: SpeciesAssessments; onAnimal: (id: string) => v
             rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
             stickyFields={['name']} // HARD RULE: identity column pinned when the table scrolls
             onRowClick={(p: { row: { antzId: string } }) => onAnimal(p.row.antzId)}
+            fullFields={['weight']}
           />
         ) : (
           <EmptyState message='No animals match your filters' />
@@ -669,17 +673,19 @@ const BcsPanel: React.FC<{ a: SpeciesAssessments; onAnimal: (id: string) => void
   const pctIdeal = withBcs.length ? Math.round((ideal.length / withBcs.length) * 100) : 0
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <SignalsBand
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
+      {/* Phone: 2-column stat grid; the BCS thresholds ride in the labels instead of a
+          hint line under the figure (no explainer subtexts). */}
+      <SignalsGrid
         cells={[
           ...(noBcs > 0 ? [{ key: 'nobcs', label: 'No BCS Records', count: noBcs }] : []),
-          ...(over.length > 0 ? [{ key: 'over', label: 'Overweight', count: over.length, tone: 'neutral' as const, hint: 'BCS > 3.5' }] : []),
-          ...(under.length > 0 ? [{ key: 'under', label: 'Underweight', count: under.length, hint: 'BCS < 2.5' }] : []),
-          { key: 'improved', label: 'Improved', count: improved.length, tone: 'good' as const, hint: 'toward ideal' },
-          { key: 'declined', label: 'Declined', count: declined.length, hint: 'from ideal' }
+          ...(over.length > 0 ? [{ key: 'over', label: 'Overweight >3.5', count: over.length, tone: 'neutral' as const }] : []),
+          ...(under.length > 0 ? [{ key: 'under', label: 'Underweight <2.5', count: under.length }] : []),
+          { key: 'improved', label: 'Improved', count: improved.length, tone: 'good' as const },
+          { key: 'declined', label: 'Declined', count: declined.length }
         ]}
       />
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 4 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: `${skin.STACK_GAP}px` }}>
         {a.bcsDistribution?.length ? (
           <SectionCard title='BCS Distribution'>
             <VBarChart
@@ -717,7 +723,7 @@ const BcsPanel: React.FC<{ a: SpeciesAssessments; onAnimal: (id: string) => void
       {/* Controls live inside the table card (user call 2026-09-01). */}
       <SectionCard titleMb={4} title={<TableControls ctl={ctl} />}>
         {tbl.total ? (
-          <DetailTable
+          <CardTable
             columns={columns}
             rows={tbl.rows}
             total={tbl.total}
@@ -728,6 +734,7 @@ const BcsPanel: React.FC<{ a: SpeciesAssessments; onAnimal: (id: string) => void
             rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
             stickyFields={['name']} // HARD RULE: identity column pinned when the table scrolls
             onRowClick={(p: { row: { antzId: string } }) => onAnimal(p.row.antzId)}
+            fullFields={['bcs']}
           />
         ) : (
           <EmptyState message='No animals match your filters' />
@@ -748,7 +755,20 @@ const Pills: React.FC<{ options: { key: string; label: string }[]; value: string
   const c = cc(theme)
 
   return (
-    <Box sx={{ display: 'flex', gap: 1, overflowX: 'auto', pb: 1 }}>
+    // Phone: ONE row that scrolls (never wraps) — the sub-type rail, bled to the screen
+    // edge so the clipped pill at the edge reads as "more"; 44px tap height.
+    <Box
+      sx={{
+        display: 'flex',
+        gap: 2,
+        overflowX: 'auto',
+        mx: `-${skin.GUTTER}px`,
+        px: `${skin.GUTTER}px`,
+        scrollbarWidth: 'none',
+        '&::-webkit-scrollbar': { display: 'none' },
+        WebkitOverflowScrolling: 'touch'
+      }}
+    >
       {options.map(o => {
         const on = o.key === value
 
@@ -758,18 +778,20 @@ const Pills: React.FC<{ options: { key: string; label: string }[]; value: string
             onClick={() => onChange(o.key)}
             sx={{
               flexShrink: 0,
-              px: '18px',
-              py: 1.25,
+              height: skin.TAP,
+              display: 'flex',
+              alignItems: 'center',
+              px: '16px',
               borderRadius: '999px',
               cursor: 'pointer',
               border: `1px solid ${on ? skin.TAB_PILL : skin.HAIR}`,
               backgroundColor: on ? skin.TAB_PILL : '#ffffff',
               ...skin.cardPressSx,
-              transition: `transform ${skin.DUR_STD} ${skin.EASE}, background-color ${skin.DUR_FAST} ${skin.EASE}`,
+              transition: skin.phoneTransition(['transform', 'background-color', 'border-color']),
               ...(!on && { '&:hover': { backgroundColor: skin.ROW_HOVER } })
             }}
           >
-            <Typography sx={{ fontSize: '14px', fontWeight: 500, color: on ? '#ffffff' : skin.INK2, whiteSpace: 'nowrap' }}>
+            <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 500, color: on ? '#ffffff' : skin.INK2, whiteSpace: 'nowrap', transition: skin.phoneTransition(['color']) }}>
               {o.label}
             </Typography>
           </Box>
@@ -954,16 +976,18 @@ const StripTypeTable: React.FC<{
     const fg = sentiment === 'good' ? skin.TONE_TYPE.good : sentiment === 'bad' ? skin.TONE_TYPE.bad : skin.TONE_TYPE.neutral
 
     return (
-      <Box sx={{ px: '11px', py: '3px', borderRadius: '999px', bgcolor: bg, maxWidth: text ? 180 : 'none' }}>
-        <Typography sx={{ fontSize: '14px', fontWeight: text ? 500 : 600, color: fg, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+      <Box sx={{ px: '10px', py: '3px', borderRadius: '999px', bgcolor: bg, maxWidth: '100%', minWidth: 0 }}>
+        <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: text ? 500 : 600, color: fg, ...skin.ellipsisSx }}>
           {label}
         </Typography>
       </Box>
     )
   }
 
+  // Phone (Mobile V1): the timeline WRAPS inside the card (newest first, left→right,
+  // top→bottom) — no sideways-scrolling strip under a pinned column any more.
   const stripCell = (readings: StripReading[]) => (
-    <Box sx={{ display: 'flex', alignItems: 'flex-start' }}>
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '8px 12px', width: '100%', minWidth: 0 }}>
       {readings.slice(0, MAX_STRIP_READINGS).map((r, i) => (
         <Box
           key={i}
@@ -971,8 +995,8 @@ const StripTypeTable: React.FC<{
             display: 'flex',
             flexDirection: 'column',
             alignItems: isText ? 'flex-start' : 'center',
-            px: '14px',
-            borderLeft: i ? `1px solid ${skin.HAIR}` : 'none'
+            maxWidth: '100%',
+            minWidth: 0
           }}
         >
           {chip(
@@ -980,26 +1004,18 @@ const StripTypeTable: React.FC<{
             isText || isNumeric ? 'neutral' : valSentiment(r.v),
             isText
           )}
-          <Typography variant='caption' sx={{ color: skin.FAINT, mt: '4px', whiteSpace: 'nowrap' }}>
+          <Typography sx={{ ...skin.subSx, mt: '4px', whiteSpace: 'nowrap' }}>
             {fmtDate(r.d)}
           </Typography>
         </Box>
       ))}
       {readings.length > MAX_STRIP_READINGS && (
-        <Typography variant='caption' sx={{ color: skin.FAINT, alignSelf: 'center', pl: '10px' }}>
+        <Typography sx={{ ...skin.subSx, alignSelf: 'center' }}>
           +{readings.length - MAX_STRIP_READINGS}
         </Typography>
       )}
     </Box>
   )
-
-  // Widen the strip column to fit the longest visible timeline — the flex column's minWidth
-  // pushes past the container so the table scrolls horizontally under the pinned Animal column.
-  const maxShown = useMemo(
-    () => allRows.reduce((m, r) => Math.max(m, Math.min(r.readings.length, MAX_STRIP_READINGS)), 1),
-    [allRows]
-  )
-  const perReadingW = isText ? 230 : 170
 
   // Site rides the card only when the visible list spans more than one site.
   const showCardSite = !siteSel && stripSites.length > 1
@@ -1009,7 +1025,6 @@ const StripTypeTable: React.FC<{
       field: 'latest',
       headerName: `${item.type} assessment`,
       flex: 1,
-      minWidth: Math.max(440, maxShown * perReadingW),
       renderCell: p => stripCell(p.row.readings)
     }
   ]
@@ -1017,54 +1032,36 @@ const StripTypeTable: React.FC<{
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
       {changed > 0 && (
-        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.5, alignSelf: 'flex-start', px: 3, py: 1.25, borderRadius: '999px', bgcolor: skin.TONE_SOFT.warn }}>
-          <Typography sx={{ fontSize: '1.05rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: skin.TONE_TYPE.warn }}>{changed}</Typography>
-          <Typography variant='body2' sx={{ color: skin.INK2 }}>
+        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.5, alignSelf: 'flex-start', maxWidth: '100%', px: 3, py: 1.25, borderRadius: '999px', bgcolor: skin.TONE_SOFT.warn }}>
+          <Typography sx={{ fontSize: `${skin.FS_TITLE}px`, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: skin.TONE_TYPE.warn }}>{changed}</Typography>
+          <Typography sx={{ ...skin.bodySx, ...skin.ellipsisSx }}>
             animal{changed === 1 ? '' : 's'} changed since previous assessment
           </Typography>
         </Box>
       )}
 
+      {/* Phone (Mobile V1): count heading, then the controls STACK — search on its own
+          row, entries + site pickers side by side at equal width (never a wrapped row). */}
       <SectionCard
         title={
-          <Typography variant='subtitle1' sx={{ fontWeight: 600, color: skin.INK, fontVariantNumeric: 'tabular-nums' }}>
+          <Typography sx={{ ...skin.cardHeadingSx, fontVariantNumeric: 'tabular-nums' }}>
             {tbl.total.toLocaleString()} animal{tbl.total === 1 ? '' : 's'}
           </Typography>
         }
-        action={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+        titleMb={2}
+      >
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 1 }}>
+          <SearchPill value={q} onChange={setQ} placeholder='Search animal…' sx={{ width: '100%' }} />
+          <Box sx={{ ...skin.equalRowSx, '& > *': { minWidth: 0 }, '& .MuiInputBase-root': { width: '100%' } }}>
+            <PillSelect value={entries} items={ENTRIES_FILTERS.map(f => ({ value: f.key, label: f.label }))} onChange={v => setEntries(v as EntriesFilter)} minWidth={0} />
             {stripSites.length > 1 && (
               // THE standard site dropdown (2026-09-02): bottom-sheet picker
               <SiteFilterSelect sites={stripSites.map(name => ({ site: name }))} value={siteSel} onChange={v => setSiteSel(v)} />
             )}
-            <Select
-              size='small'
-              value={entries}
-              onChange={e => setEntries(e.target.value as EntriesFilter)}
-              IconComponent={SelectChevron}
-              sx={{
-                height: skin.CONTROL_H,
-                minWidth: 160,
-                bgcolor: '#ffffff',
-                borderRadius: '999px',
-                '& .MuiSelect-select': { color: skin.INK2, fontSize: '15px', fontWeight: 500 },
-                '& .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER },
-                '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER_HOVER }
-              }}
-            >
-              {ENTRIES_FILTERS.map(f => (
-                <MenuItem key={f.key} value={f.key}>
-                  {f.label}
-                </MenuItem>
-              ))}
-            </Select>
-            <SearchPill value={q} onChange={setQ} placeholder='Search animal…' sx={{ width: 240, maxWidth: '100%' }} />
           </Box>
-        }
-        titleMb={2}
-      >
+        </Box>
         {tbl.total ? (
-          <DetailTable
+          <CardTable
             columns={columns}
             rows={tbl.rows}
             total={tbl.total}
@@ -1073,6 +1070,7 @@ const StripTypeTable: React.FC<{
             rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
             onRowClick={p => onAnimal(p.row.id)}
             stickyFields={['name']} // HARD RULE: identity column pinned when the table scrolls
+            fullFields={['latest']}
           />
         ) : (
           <EmptyState message='No matching animals' />
@@ -1247,7 +1245,7 @@ const AlertsPanel: React.FC<{ a: SpeciesAssessments; onOpenGroup: (g: AlertGroup
       minWidth: 170,
       renderCell: p => (
         <Box sx={{ minWidth: 0 }}>
-          <Typography sx={{ fontSize: '0.9rem', fontWeight: 600, color: skin.INK }} noWrap>
+          <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 600, color: skin.INK }} noWrap>
             {p.row.metric}
           </Typography>
           <Typography variant='caption' sx={{ color: skin.FAINT }} noWrap>
@@ -1269,9 +1267,9 @@ const AlertsPanel: React.FC<{ a: SpeciesAssessments; onOpenGroup: (g: AlertGroup
         const col = up ? skin.TONE_TYPE.good : skin.CORAL
 
         return (
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.25 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
             <Icon icon={up ? 'mdi:arrow-up' : 'mdi:arrow-down'} fontSize={16} color={col} />
-            <Typography sx={{ fontSize: '0.95rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: col }}>
+            <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: col }}>
               {up ? '+' : ''}
               {p.row.dev}%
             </Typography>
@@ -1302,12 +1300,12 @@ const AlertsPanel: React.FC<{ a: SpeciesAssessments; onOpenGroup: (g: AlertGroup
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP * 2}px` }}>
       {/* Section 1 — Physical Health alert cards */}
       {groups.length > 0 && (
         <Box>
           <SectionLabel>Physical Health</SectionLabel>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 2 }}>
             {groups.map(g => {
               const t = toneOf(g.tone)
 
@@ -1316,12 +1314,10 @@ const AlertsPanel: React.FC<{ a: SpeciesAssessments; onOpenGroup: (g: AlertGroup
                   key={g.id}
                   onClick={() => onOpenGroup(g)}
                   sx={{
-                    flex: '1 1 180px',
-                    maxWidth: 260,
+                    minWidth: 0,
                     cursor: 'pointer',
                     ...skin.cardSx,
-                    borderRadius: '12px',
-                    p: 3,
+                    p: `${skin.CARD_PAD}px`,
                     ...skin.cardPressSx,
                     '&:hover': { backgroundColor: '#fcfcfb' }
                   }}
@@ -1332,7 +1328,7 @@ const AlertsPanel: React.FC<{ a: SpeciesAssessments; onOpenGroup: (g: AlertGroup
                       {g.items.length}
                     </Typography>
                   </Box>
-                  <Typography variant='caption' sx={{ color: skin.FAINT, display: 'block', mt: 0.5 }}>
+                  <Typography sx={{ ...skin.subSx, display: 'block', mt: 0.5 }}>
                     {g.label}
                   </Typography>
                 </Box>
@@ -1346,9 +1342,9 @@ const AlertsPanel: React.FC<{ a: SpeciesAssessments; onOpenGroup: (g: AlertGroup
       {changesByCat.length > 0 && (
         <Box>
           <SectionLabel sub='Animals whose latest reading moved from the previous one'>Recent Changes</SectionLabel>
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 3 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: `${skin.STACK_GAP}px` }}>
             {changesByCat.map(grp => (
-              <Box key={grp.cat} sx={{ ...skin.cardSx, p: 3 }}>
+              <Box key={grp.cat} sx={{ ...skin.cardSx, p: `${skin.CARD_PAD}px`, minWidth: 0 }}>
                 <Box
                   sx={{
                     display: 'flex',
@@ -1359,7 +1355,7 @@ const AlertsPanel: React.FC<{ a: SpeciesAssessments; onOpenGroup: (g: AlertGroup
                     borderBottom: `1px solid ${skin.HAIR}`
                   }}
                 >
-                  <Typography variant='subtitle1' sx={{ fontWeight: 600, color: skin.INK }}>
+                  <Typography sx={{ ...skin.cardHeadingSx, ...skin.ellipsisSx }}>
                     {grp.cat}
                   </Typography>
                   <Typography variant='caption' sx={{ color: skin.FAINT, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
@@ -1376,6 +1372,7 @@ const AlertsPanel: React.FC<{ a: SpeciesAssessments; onOpenGroup: (g: AlertGroup
                         justifyContent: 'space-between',
                         alignItems: 'center',
                         gap: 2,
+                        minHeight: skin.TAP,
                         py: 1.25,
                         borderTop: i ? `1px solid ${skin.HAIR}` : 'none',
                         cursor: 'pointer',
@@ -1384,7 +1381,7 @@ const AlertsPanel: React.FC<{ a: SpeciesAssessments; onOpenGroup: (g: AlertGroup
                       }}
                     >
                       <Box sx={{ minWidth: 0 }}>
-                        <Typography sx={{ fontSize: '0.9rem', fontWeight: 600, color: skin.INK }} noWrap>
+                        <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 600, color: skin.INK }} noWrap>
                           {it.name || it.id}
                         </Typography>
                         <Typography variant='caption' sx={{ color: skin.FAINT }} noWrap>
@@ -1406,8 +1403,7 @@ const AlertsPanel: React.FC<{ a: SpeciesAssessments; onOpenGroup: (g: AlertGroup
                         items: grp.items.map(it => ({ id: it.id, name: it.name, sub: `${it.metric}: ${it.from} → ${it.to}`, value: it.pct }))
                       })
                     }
-                    variant='caption'
-                    sx={{ color: skin.ACCENT_INK, fontWeight: 600, cursor: 'pointer', display: 'inline-block', mt: 1.5 }}
+                    sx={{ ...skin.bodySx, color: skin.ACCENT_INK, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', minHeight: skin.TAP }}
                   >
                     View all {grp.items.length} changes →
                   </Typography>
@@ -1425,7 +1421,7 @@ const AlertsPanel: React.FC<{ a: SpeciesAssessments; onOpenGroup: (g: AlertGroup
           {/* Controls live inside the table card (user call 2026-09-01). */}
           <SectionCard titleMb={4} title={<TableControls ctl={outlierCtl} />}>
             {outlierTbl.total ? (
-              <DetailTable
+              <CardTable
                 columns={outlierCols}
                 rows={outlierTbl.rows}
                 total={outlierTbl.total}
@@ -1515,25 +1511,36 @@ const AnimalDrawer: React.FC<{ animal: AssessmentAnimal | null; speciesAvgWeight
                 sx={{
                   ...skin.cardSx,
                   overflow: 'hidden',
+                  // Phone: 2-column grid; 1px gaps show the hairline through as dividers.
                   display: 'grid',
-                  gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))`
+                  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                  gap: '1px',
+                  backgroundColor: skin.HAIR
                 }}
               >
                 {cells.map((cl, i) => (
                   <Box
                     key={cl.label}
-                    sx={{ px: '18px', py: '14px', display: 'flex', flexDirection: 'column', gap: '9px', borderLeft: i === 0 ? 'none' : `1px solid ${skin.HAIR}` }}
+                    sx={{
+                      gridColumn: cells.length % 2 === 1 && i === cells.length - 1 ? '1 / -1' : undefined,
+                      bgcolor: '#ffffff',
+                      p: `${skin.CARD_PAD}px`,
+                      minWidth: 0,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px'
+                    }}
                   >
                     <Typography
-                      sx={{ fontSize: '14px', fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: skin.FAINT }}
+                      sx={{ ...skin.subSx, fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase' }}
                       noWrap
                     >
                       {cl.label}
                     </Typography>
                     <Typography
                       sx={{
-                        fontSize: '24px',
-                        fontWeight: 800,
+                        fontSize: '22px',
+                        fontWeight: 700,
                         lineHeight: 1.05,
                         fontVariantNumeric: 'tabular-nums',
                         color: skin.VALUE
@@ -1542,7 +1549,7 @@ const AnimalDrawer: React.FC<{ animal: AssessmentAnimal | null; speciesAvgWeight
                       {cl.value}
                     </Typography>
                     {cl.hint && (
-                      <Typography sx={{ fontSize: '14px', color: skin.FAINT, whiteSpace: 'nowrap' }} noWrap>
+                      <Typography sx={{ ...skin.subSx, whiteSpace: 'nowrap' }} noWrap>
                         {cl.hint}
                       </Typography>
                     )}
@@ -1553,7 +1560,7 @@ const AnimalDrawer: React.FC<{ animal: AssessmentAnimal | null; speciesAvgWeight
           })()}
 
           {animal.weightHistory && animal.weightHistory.length > 1 && (
-            <SectionCard title='Weight Trend' sx={{ mt: 3 }}>
+            <SectionCard title='Weight Trend' sx={{ mt: `${skin.STACK_GAP}px` }}>
               <BarColumns
                 bars={series2(animal.weightHistory).slice(-12).map(h => [axisDate(h.d), h.v] as [string, number])}
                 fill='#00abab'
@@ -1562,7 +1569,7 @@ const AnimalDrawer: React.FC<{ animal: AssessmentAnimal | null; speciesAvgWeight
                 minSlot={64}
               />
               {speciesMinWeight != null && (
-                <Typography variant='caption' sx={{ color: skin.FAINT }}>
+                <Typography sx={{ ...skin.subSx }}>
                   Baseline = species minimum ({speciesMinWeight})
                 </Typography>
               )}
@@ -1570,7 +1577,7 @@ const AnimalDrawer: React.FC<{ animal: AssessmentAnimal | null; speciesAvgWeight
           )}
 
           {animal.bcsHistory && animal.bcsHistory.length > 1 && (
-            <SectionCard title='BCS Trend' sx={{ mt: 3 }}>
+            <SectionCard title='BCS Trend' sx={{ mt: `${skin.STACK_GAP}px` }}>
               <BarColumns
                 bars={series2(animal.bcsHistory).slice(-12).map(h => [axisDate(h.d), h.v] as [string, number])}
                 noun='BCS'
@@ -1581,17 +1588,17 @@ const AnimalDrawer: React.FC<{ animal: AssessmentAnimal | null; speciesAvgWeight
           )}
 
           {grouped.size > 0 && (
-            <SectionCard title='Recent Readings' sx={{ mt: 3 }}>
+            <SectionCard title='Recent Readings' sx={{ mt: `${skin.STACK_GAP}px` }}>
               {/* Kit SheetRow cards per category (2026-09-01) — the hand-rolled
                   label/value rows were the old grammar. */}
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
                 {Array.from(grouped.entries()).map(([cat, typesMap], i) => {
                   const rows = Array.from(typesMap.entries())
 
                   return (
                     <Box key={i}>
                       <Typography
-                        sx={{ fontSize: '14px', fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: skin.FAINT, mb: 1 }}
+                        sx={{ ...skin.subSx, fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', mb: 1 }}
                       >
                         {cat}
                       </Typography>
@@ -1753,7 +1760,7 @@ const AssessmentsTab: React.FC<{ assessments?: SpeciesAssessments }> = ({ assess
   const catCounts = a.summary?.categories || {}
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       <CategoryTabs options={options} value={sub} onChange={setSub} onSettings={() => setCatsOpen(true)} />
 
       <ColumnSettingsSheet

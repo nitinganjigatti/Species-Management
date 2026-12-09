@@ -387,3 +387,34 @@ export function distinctValues(rows: SpeciesRow[], field: keyof SpeciesRow): str
 export function countAppliedFilters(filters: SpeciesFilters): number {
   return (Object.keys(filters) as (keyof SpeciesFilters)[]).reduce((n, k) => n + filters[k].length, 0)
 }
+
+/* ── Phone "Sort by" (Mobile V1, 2026-12-09) ─────────────────────────────────
+   The iPad table carried no working column sort (every column sortable:false), so the
+   phone's Sort sheet offers the figures the species CARD shows. "Default" keeps the
+   incoming order untouched (search relevance / Analysis ranking). */
+
+export type SpeciesSortKey = 'default' | 'name' | 'population' | 'births' | 'deaths' | 'sites' | 'enclosures'
+
+export const SPECIES_SORTS: { key: SpeciesSortKey; label: string }[] = [
+  { key: 'default', label: 'Default' },
+  { key: 'name', label: 'Name (A–Z)' },
+  { key: 'population', label: 'Most animals' },
+  { key: 'births', label: 'Most births' },
+  { key: 'deaths', label: 'Most deaths' },
+  { key: 'sites', label: 'Most sites' },
+  { key: 'enclosures', label: 'Most enclosures' }
+]
+
+export function sortSpeciesRows(rows: SpeciesRow[], key: SpeciesSortKey): SpeciesRow[] {
+  if (key === 'default') return rows
+  if (key === 'name')
+    return [...rows].sort((a, b) => (a.species_name || '').localeCompare(b.species_name || '', undefined, { sensitivity: 'base' }))
+  const val = (r: SpeciesRow) =>
+    key === 'sites' ? (r.sites || []).length : Number((r as unknown as Record<string, number>)[key] || 0)
+
+  // Stable: ties keep the incoming order.
+  return rows
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => val(b.r) - val(a.r) || a.i - b.i)
+    .map(x => x.r)
+}

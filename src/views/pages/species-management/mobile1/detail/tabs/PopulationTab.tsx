@@ -1,5 +1,10 @@
 'use client'
 
+// Mobile V1 phone pass (2026-12-09): the DetailTable is retired here — rows render as the
+// minimal AnimalIdCard + a 2-col grid of the settings-picked fields (ColumnSettingsSheet
+// now reads "Card Settings"), header sorting moved to a Sort sheet, one-row chips, and the
+// CardPager keeps the same 20-per-page paging. History of the iPad build below.
+//
 // iPad 3 Population tab (3rd tab, 2026-08-31, rebuilt on the HOUSING section anatomy
 // after the first cut drifted off-standard) — the species' full animal list as ONE
 // SectionCard: title + count left, controls in the card header (Housing's exact
@@ -17,9 +22,8 @@
 // caption states the cap instead of pretending the table is complete.
 
 import React, { useMemo, useState } from 'react'
-import { Box, TextField, Typography, useMediaQuery } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
-import type { GridColDef } from '@mui/x-data-grid'
 import Icon from 'src/@core/components/icon'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import type { AnimalRecord } from 'src/types/species-management/detail'
@@ -29,13 +33,9 @@ import {
   SiteFilterSelect,
   AnimalCardRow,
   AnimalIdCard,
-  CategoryFilter,
-  CellText,
   ColumnSettingsSheet,
-  DetailTable,
   DrillSheet,
   EmptyState,
-  FilterChip,
   genderTagOf,
   HeroPhotoContext,
   RowMetaText,
@@ -46,6 +46,9 @@ import {
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import type { AnimalCardId, CardIdentityValue, ColumnPref } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
+import AppliedChipsRow from 'src/views/pages/species-management/mobile1/list/AppliedChipsRow'
+import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
+import { SortButton } from 'src/views/pages/species-management/mobile1/list/SortSheet'
 
 interface PopulationTabProps {
   animals?: AnimalRecord[]
@@ -277,12 +280,21 @@ const dateText = (s?: string) => {
   return d && !isNaN(d.getTime()) ? `${String(d.getDate()).padStart(2, '0')} ${MONTHS_3[d.getMonth()]} ${d.getFullYear()}` : ''
 }
 
+/* ── phone Sort sheet (Mobile V1) — the keys the table headers sorted by ─────
+   Key = "<row field>:<dir>", fed straight into useSortableTable's sort model. */
+const POP_SORTS = [
+  { key: 'animal:asc', label: 'Animal (A–Z)' },
+  { key: 'ageNum:desc', label: 'Oldest first' },
+  { key: 'ageNum:asc', label: 'Youngest first' },
+  { key: 'weightNum:desc', label: 'Heaviest first' },
+  { key: 'enclosure:asc', label: 'Enclosure (A–Z)' }
+]
+
 /* ── the tab ─────────────────────────────────────────────────────────────── */
 
 const PopulationTab: React.FC<PopulationTabProps> = ({ animals, totalAnimals }) => {
   const theme = useTheme() as any
   const cc = theme.palette.customColors as Record<string, string>
-  const portrait = useMediaQuery('(orientation: portrait)')
   const heroPhoto = React.useContext(HeroPhotoContext)
 
   const all = useMemo(() => animals || [], [animals])
@@ -374,7 +386,8 @@ const PopulationTab: React.FC<PopulationTabProps> = ({ animals, totalAnimals }) 
       filtered.map(a => ({
         ...a,
         animal: a.name || a.antzId,
-        ageNum: a.age && Number.isFinite(Number(a.age)) ? Number(a.age) : undefined
+        ageNum: a.age && Number.isFinite(Number(a.age)) ? Number(a.age) : undefined,
+        weightNum: Number.isFinite(parseFloat(String(a.weight ?? ''))) ? parseFloat(String(a.weight)) : undefined
       })),
     [filtered]
   )
@@ -396,194 +409,170 @@ const PopulationTab: React.FC<PopulationTabProps> = ({ animals, totalAnimals }) 
 
   const capped = (totalAnimals ?? all.length) > all.length
 
-  /* ── columns — the standard AnimalIdCard identity column + Age ─────────────── */
+  /* ── animal cards (Mobile V1 phone pass, 2026-12-09) — the table rows become cards ──
+     Each row = the standard minimal AnimalIdCard (settings-chosen primary + secondary
+     identity + ONE location line) over a 2-column label/value grid of the fields the
+     user picked in settings — the column picker still decides WHAT shows and in what
+     ORDER, it just lands under the card instead of in columns. */
 
   // The card's 3rd row (user rule 2026-09-05): all sites / multi = SITE; exactly one
   // site selected = ENCLOSURE. Always one location line, never two.
   const locLine = (a: AnimalRecord) => (site ? { enclosure: a.enclosure } : { site: a.site })
 
-  const txt = (v: React.ReactNode, color?: string, weight = 500) => (
-    <CellText color={color} weight={weight}>
-      {v}
-    </CellText>
-  )
+  const dash = <Typography sx={{ ...skin.bodySx, color: skin.DASH_INK }}>—</Typography>
+  const val = (v?: string) => (v ? <Typography sx={{ ...skin.bodySx, ...skin.ellipsisSx }}>{v}</Typography> : dash)
+  const dated = (v?: { date: Date; vaccine: string }, strong?: boolean) =>
+    v ? (
+      <Box sx={{ minWidth: 0 }}>
+        <Typography sx={{ ...skin.bodySx, ...skin.ellipsisSx, fontWeight: strong ? 600 : 400 }}>{fmtDay(v.date)}</Typography>
+        <Typography sx={{ ...skin.subSx, ...skin.ellipsisSx }}>{v.vaccine}</Typography>
+      </Box>
+    ) : (
+      dash
+    )
 
-  const columns: GridColDef[] = useMemo(() => {
-    const dash = <CellText color={skin.DASH_INK}>—</CellText>
-    const txtCol = (field: string, label: string, minWidth: number, get: (a: AnimalRecord) => string): GridColDef => ({
-      minWidth,
-      field,
-      headerName: label,
-      renderCell: (p: any) => {
-        const v = get(p.row as AnimalRecord)
+  // The settings registry — every pickable field, keyed like COL_LABELS.
+  const fieldValue = (key: string, a: AnimalRecord): React.ReactNode => {
+    switch (key) {
+      case 'sex':
+        return val(genderLabel(a.gender))
+      case 'site':
+        return val(a.site)
+      case 'section':
+        return val(a.section)
+      case 'enclosure':
+        return val(a.enclosure)
+      case 'age':
+        return val(ageText(a.age))
+      case 'weight':
+        return val(weightText(a.weight))
+      case 'chip':
+        return val(a.chip)
+      case 'ring':
+        return val(a.ring)
+      case 'accessionType':
+        return val(a.accessionType)
+      case 'accessionDate':
+        return val(dateText(a.accessionDate))
+      case 'breed':
+        return val(a.breed)
+      case 'lastVaccinated':
+        return dated(vaxOf(a, NOW).last)
+      case 'upcoming60':
+        return dated(vaxOf(a, NOW).due, true)
+      case 'tags': {
+        // one pill + "+N more" — opens the tag sheet (the card itself stays non-navigational)
+        const t = tagsOf(a, NOW)
+        if (!t.length) return dash
 
-        return v ? <CellText>{v}</CellText> : dash
-      }
-    })
-
-    // The settings registry — every pickable column, keyed like COL_LABELS.
-    const dataCols: Record<string, GridColDef> = {
-      sex: txtCol('sex', 'Sex', 110, a => genderLabel(a.gender)),
-      site: txtCol('site', 'Site', 190, a => a.site || ''),
-      section: txtCol('section', 'Section', 170, a => a.section || ''),
-      enclosure: txtCol('enclosure', 'Enclosure', 190, a => a.enclosure || ''),
-      age: txtCol('ageNum', 'Age', 100, a => ageText(a.age)),
-      weight: txtCol('weight', 'Weight', 120, a => weightText(a.weight)),
-      chip: txtCol('chip', 'Microchip', 180, a => a.chip || ''),
-      ring: txtCol('ring', 'Ring', 140, a => a.ring || ''),
-      accessionType: txtCol('accessionType', 'Accession Type', 160, a => a.accessionType || ''),
-      accessionDate: txtCol('accessionDate', 'Accession Date', 170, a => dateText(a.accessionDate)),
-      breed: txtCol('breed', 'Breed', 150, a => a.breed || ''),
-      // derived columns — date on top, the vaccine as the quiet second line
-      lastVaccinated: {
-        minWidth: 190,
-        field: 'lastVaccinated',
-        headerName: 'Last Vaccinated',
-        sortable: false,
-        renderCell: (p: any) => {
-          const v = vaxOf(p.row as AnimalRecord, NOW).last
-          if (!v) return dash
-
-          return (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
-              <CellText>{fmtDay(v.date)}</CellText>
-              <Typography sx={{ fontSize: '14px', color: skin.FAINT }} noWrap>
-                {v.vaccine}
-              </Typography>
-            </Box>
-          )
-        }
-      },
-      upcoming60: {
-        minWidth: 200,
-        field: 'upcoming60',
-        headerName: 'Upcoming in 60 Days',
-        sortable: false,
-        renderCell: (p: any) => {
-          const v = vaxOf(p.row as AnimalRecord, NOW).due
-          if (!v) return dash
-
-          return (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
-              <CellText weight={600}>{fmtDay(v.date)}</CellText>
-              <Typography sx={{ fontSize: '14px', color: skin.FAINT }} noWrap>
-                {v.vaccine}
-              </Typography>
-            </Box>
-          )
-        }
-      },
-      // one pill + "+N more" — the CELL opens the tag sheet (the sheet carries the
-      // clickable animal card; the table row itself stays non-navigational)
-      tags: {
-        minWidth: 210,
-        field: 'tags',
-        headerName: 'Tags',
-        sortable: false,
-        renderCell: (p: any) => {
-          const a = p.row as AnimalRecord
-          const t = tagsOf(a, NOW)
-          if (!t.length) return dash
-
-          return (
-            <Box
-              onClick={e => {
-                e.stopPropagation()
-                setTagSheet(a)
-              }}
-              sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0, cursor: 'pointer' }}
-            >
+        return (
+          <Box
+            role='button'
+            onClick={() => setTagSheet(a)}
+            sx={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, minHeight: 32, cursor: 'pointer' }}
+          >
+            <Box sx={{ minWidth: 0, display: 'flex', '& > span': { ...skin.ellipsisSx, display: 'inline-block', lineHeight: '26px' } }}>
               <TagPill label={t[0].label} />
-              {t.length > 1 && (
-                <Typography component='span' sx={{ fontSize: '14px', fontWeight: 600, color: skin.INK2, whiteSpace: 'nowrap' }}>
-                  +{t.length - 1} more
-                </Typography>
-              )}
             </Box>
-          )
-        }
+            {t.length > 1 && (
+              <Typography component='span' sx={{ ...skin.subSx, fontWeight: 600, color: skin.INK2, whiteSpace: 'nowrap' }}>
+                +{t.length - 1}
+              </Typography>
+            )}
+          </Box>
+        )
       }
+      default:
+        return null
     }
+  }
 
-    return [
-      {
-        flex: 1,
-        minWidth: 380,
-        field: 'animal',
-        headerName: 'Animal Name & ID',
-        renderCell: (p: any) => {
-          const a = p.row as AnimalRecord
+  const shownFields = colPrefs.filter(p => p.on && COL_LABELS[p.key])
 
-          return (
-            // TABLE-VIEW minimal card (user calls 2026-09-05): EXACTLY 3 text rows —
-            // primary + secondary identity (settings-chosen) + ONE location line
-            // (site at all/multi-site scope, enclosure under a single site); photo −20%
-            // (94 → 75). Other surfaces keep the full-size AnimalIdCard untouched.
-            <AnimalIdCard
-              identifiers={cardIdentifiers(a, cardId)}
-              {...locLine(a)}
-              tag={tagOf(a.gender)}
-              name={a.name && a.name !== a.antzId ? a.name : undefined}
-              size={75}
-              photo={synthAnimalIdentity(a.antzId).hasPhoto ? heroPhoto?.src : undefined}
-              photoPos={heroPhoto?.bgPos}
-            />
-          )
-        }
-      },
-      // Data columns follow the user's settings — selection AND order (colPrefs).
-      ...colPrefs.filter(p => p.on).map(p => dataCols[p.key]).filter(Boolean)
-    ]
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cc, site, heroPhoto, colPrefs, cardId])
-
-  /* ── controls — Housing's exact header arrangement ───────────────────────── */
-
-  const search = (
-    <SearchPill value={q} onChange={setQ} placeholder='Search animals…' sx={portrait ? { flex: '1 1 auto', minWidth: 0 } : { width: 260 }} />
+  const animalCard = (a: AnimalRecord, last: boolean) => (
+    <Box
+      key={a.antzId}
+      sx={{
+        py: `${skin.CARD_PAD}px`,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '8px',
+        minWidth: 0,
+        borderBottom: last ? 'none' : `1px solid ${skin.HAIR}`
+      }}
+    >
+      {/* TABLE-VIEW minimal card (user calls 2026-09-05): EXACTLY 3 text rows. */}
+      <AnimalIdCard
+        identifiers={cardIdentifiers(a, cardId)}
+        {...locLine(a)}
+        tag={tagOf(a.gender)}
+        name={a.name && a.name !== a.antzId ? a.name : undefined}
+        size={75}
+        photo={synthAnimalIdentity(a.antzId).hasPhoto ? heroPhoto?.src : undefined}
+        photoPos={heroPhoto?.bgPos}
+      />
+      {shownFields.length > 0 && (
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: `${skin.CARD_PAD}px`, rowGap: '8px' }}>
+          {shownFields.map(f => (
+            <Box key={f.key} sx={{ minWidth: 0 }}>
+              <Typography sx={{ ...skin.subSx, ...skin.ellipsisSx }}>{COL_LABELS[f.key]}</Typography>
+              {fieldValue(f.key, a)}
+            </Box>
+          ))}
+        </Box>
+      )}
+    </Box>
   )
+
+  /* ── controls ───────────────────────────────────────────────────────────── */
 
   const siteFilterCtl = multiSite && (
-    // THE standard site dropdown (2026-09-02): bottom-sheet picker with per-site counts
-    <SiteFilterSelect
-      sites={sites.map(name => ({ site: name, caption: `${all.filter(a => a.site === name).length.toLocaleString()} animals` }))}
-      value={site}
-      onChange={v => setSite(v)}
-      allCaption={`${all.length.toLocaleString()} animals`}
-    />
+    // THE standard site dropdown (2026-09-02): bottom-sheet picker with per-site counts.
+    // Stretched to its equal-width cell on the phone.
+    <Box sx={{ minWidth: 0, '& > .MuiBox-root': { width: '100%', justifyContent: 'space-between' } }}>
+      <SiteFilterSelect
+        sites={sites.map(name => ({ site: name, caption: `${all.filter(a => a.site === name).length.toLocaleString()} animals` }))}
+        value={site}
+        onChange={v => setSite(v)}
+        allCaption={`${all.length.toLocaleString()} animals`}
+      />
+    </Box>
   )
 
   const filtersBtn = (
     <Box
+      role='button'
       onClick={() => setSheetOpen(true)}
       sx={{
-        display: 'inline-flex',
+        display: 'flex',
         alignItems: 'center',
-        gap: 1.5,
-        px: 3.5,
-        height: 44,
-        flexShrink: 0,
+        justifyContent: 'center',
+        gap: '6px',
+        px: '12px',
+        height: skin.TAP,
+        minWidth: 0,
         borderRadius: '999px',
         bgcolor: '#ffffff',
-        border: `1px solid ${skin.HAIR}`,
+        border: `1px solid ${skin.DROPDOWN_BORDER}`,
         cursor: 'pointer',
         userSelect: 'none',
         ...skin.cardPressSx,
         '&:hover': { bgcolor: skin.ROW_HOVER }
       }}
     >
-      <Icon icon='mage:filter' fontSize='1.25rem' color={skin.INK2} />
-      <Typography sx={{ fontSize: '15px', fontWeight: 500, color: skin.INK2, whiteSpace: 'nowrap' }}>Filters</Typography>
+      <Icon icon='mage:filter' fontSize='1.15rem' color={skin.INK2} style={{ flexShrink: 0 }} />
+      <Typography sx={{ ...skin.bodySx, fontWeight: 500, whiteSpace: 'nowrap' }}>Filters</Typography>
       {filterCount > 0 && (
         <Box
           sx={{
             minWidth: 20,
             height: 20,
-            px: 1,
+            px: '4px',
+            flexShrink: 0,
             borderRadius: '999px',
             display: 'grid',
             placeItems: 'center',
-            fontSize: '14px',
+            fontSize: `${skin.FS_SUB}px`,
             fontWeight: 700,
             bgcolor: skin.ACCENT_FILL,
             color: '#ffffff'
@@ -595,101 +584,95 @@ const PopulationTab: React.FC<PopulationTabProps> = ({ animals, totalAnimals }) 
     </Box>
   )
 
-  // Settings — the table column picker trigger, always BESIDE Filters (demo call rule).
+  // Settings — the card-field picker (+ card identity), beside Sort in the title row.
   const settingsBtn = (
     <Box
+      role='button'
       onClick={() => setColsOpen(true)}
-      aria-label='Table columns'
+      aria-label='Card settings'
       sx={{
-        width: 44,
-        height: 44,
+        width: skin.TAP,
+        height: skin.TAP,
         flexShrink: 0,
         display: 'grid',
         placeItems: 'center',
         borderRadius: '50%',
         bgcolor: '#ffffff',
-        border: `1px solid ${skin.HAIR}`,
+        border: `1px solid ${skin.DROPDOWN_BORDER}`,
         cursor: 'pointer',
         ...skin.cardPressSx,
         '&:hover': { bgcolor: skin.ROW_HOVER }
       }}
     >
-      <Icon icon='mdi:cog-outline' fontSize='1.25rem' color={skin.INK2} />
+      <Icon icon='mdi:cog-outline' fontSize='1.2rem' color={skin.INK2} />
     </Box>
+  )
+
+  const sortValue = `${table.sortModel[0]?.field}:${table.sortModel[0]?.sort}`
+  const sortCtl = (
+    <SortButton
+      iconOnly
+      options={POP_SORTS.map(o => ({ key: o.key, label: o.label }))}
+      value={POP_SORTS.some(o => o.key === sortValue) ? sortValue : POP_SORTS[0].key}
+      onChange={k => {
+        const [field, sort] = k.split(':')
+        table.handleSortModel([{ field, sort: sort as 'asc' | 'desc' }])
+      }}
+    />
   )
 
   const titleText = `Animals · ${table.total.toLocaleString()}`
 
-  // Portrait card header: title + Filters on line one, search + site dropdown next.
-  const stackedHeader = (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%', minWidth: 0 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
-        <Typography variant='subtitle1' sx={{ fontSize: '20px', fontWeight: 600, whiteSpace: 'nowrap', color: skin.INK }}>
-          {titleText}
-        </Typography>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          {filtersBtn}
-          {settingsBtn}
-        </Box>
-      </Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%' }}>
-        {search}
-        {siteFilterCtl}
-      </Box>
-    </Box>
-  )
-
   if (!all.length) {
     return (
-      <SectionCard title='Animals'>
+      <SectionCard title='Animals' sx={{ p: `${skin.CARD_PAD}px` }}>
         <EmptyState message='No animals recorded for this species' />
       </SectionCard>
     )
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <SectionCard
-        title={portrait ? stackedHeader : titleText}
-        action={
-          portrait ? undefined : (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              {siteFilterCtl}
-              {filtersBtn}
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
+      <SectionCard sx={{ p: `${skin.CARD_PAD}px` }}>
+        {/* Header: title + Sort + Settings → search (own row) → Site | Filters (equal) → one-row chips */}
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: '8px', mb: `${skin.CARD_PAD}px` }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minWidth: 0 }}>
+            <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx }}>{titleText}</Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+              {sortCtl}
               {settingsBtn}
-              {search}
             </Box>
-          )
-        }
-      >
-        {chips.length > 0 && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: 3 }}>
-            {chips.map(c => (
-              <FilterChip key={c.key} label={c.label} onClear={c.onClear} />
-            ))}
           </Box>
-        )}
+          <SearchPill value={q} onChange={setQ} placeholder='Search animals…' sx={{ width: '100%' }} />
+          <Box sx={skin.equalRowSx}>
+            {siteFilterCtl}
+            {filtersBtn}
+          </Box>
+          {chips.length > 0 && (
+            <AppliedChipsRow
+              chips={chips.map(c => ({ id: c.key, label: c.label, onRemove: c.onClear }))}
+              onClearAll={() => {
+                setSite(null)
+                setExtra({})
+              }}
+            />
+          )}
+        </Box>
 
         {table.total ? (
-          <DetailTable
-            columns={columns}
-            rows={table.rows}
-            total={table.total}
-            paginationModel={table.paginationModel}
-            setPaginationModel={table.setPaginationModel}
-            sortModel={table.sortModel}
-            handleSortModel={table.handleSortModel}
-            stickyFields={['animal']}
-            // 128 seats the 75px table-view card (the 136–146 standard is for the
-            // full-size 94px card — this table runs the minimal card, user call 2026-09-05)
-            rowHeight={128}
-          />
+          <Box sx={{ borderTop: `1px solid ${skin.HAIR}` }}>{table.rows.map((a, i) => animalCard(a, i === table.rows.length - 1))}</Box>
         ) : (
           <EmptyState message='No animals match your filters' />
         )}
 
+        {table.total > table.paginationModel.pageSize && (
+          <Box sx={{ pt: `${skin.CARD_PAD}px`, borderTop: `1px solid ${skin.HAIR}` }}>
+            <CardPager total={table.total} paginationModel={table.paginationModel} onChange={table.setPaginationModel} />
+          </Box>
+        )}
+
         {capped && (
-          <Typography sx={{ mt: 3, fontSize: '14px', color: skin.FAINT }}>
+          <Typography sx={{ ...skin.subSx, mt: `${skin.CARD_PAD}px` }}>
             Showing the first {all.length.toLocaleString()} of {(totalAnimals ?? 0).toLocaleString()} animals.
           </Typography>
         )}
@@ -715,6 +698,8 @@ const PopulationTab: React.FC<PopulationTabProps> = ({ animals, totalAnimals }) 
         identityOptions={CARD_IDENTITY_OPTIONS}
         identity={cardId}
         identityDefaults={DEFAULT_CARD_IDENTITY}
+        title='Card Settings'
+        noun='Fields'
         onApply={applyPrefs}
       />
 

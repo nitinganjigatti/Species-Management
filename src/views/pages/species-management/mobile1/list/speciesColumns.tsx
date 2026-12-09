@@ -35,6 +35,62 @@ const SEX_HEAD_TYPE = {
   lineHeight: 1.2
 } as const
 
+// ── Conservation status — the published Red List fills, dot + code ─────────
+const IUCN_ABBR: Record<string, string> = {
+  'Critically Endangered': 'CR',
+  Endangered: 'EN',
+  Vulnerable: 'VU',
+  'Near Threatened': 'NT',
+  'Least Concern': 'LC',
+  'Data Deficient': 'DD',
+  'Not Evaluated': 'NE',
+  'Extinct in the Wild': 'EW',
+  Extinct: 'EX',
+  'Not Listed': 'NL'
+}
+
+const iucnKey = (s?: string) => (s || '').split('(')[0].trim()
+const iucnShort = (s?: string) => IUCN_ABBR[iucnKey(s)] || iucnKey(s)
+
+// The dot + two letters, never a filled badge: the standard's own yellow is 1.9:1 on
+// white, so the FILL carries the encoding and the type beside it is readable ink.
+/** Red List dot + two-letter code (exported for the phone species card). */
+export const iucnMark = (s?: string, fontSize = '14px') => {
+  const code = iucnShort(s)
+  if (!code) return null
+  const rl = skin.RED_LIST.find(r => r.code === code)
+
+  return (
+    <Box component='span' sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, flexShrink: 0 }} title={rl?.name || code}>
+      {rl && (
+        <Box
+          component='span'
+          sx={{
+            width: 8,
+            height: 8,
+            borderRadius: '50%',
+            flexShrink: 0,
+            bgcolor: rl.fill,
+            // Not Evaluated's published fill is WHITE — the outline is what keeps it a mark.
+            boxShadow: rl.outline ? `inset 0 0 0 1px ${rl.outline}` : undefined
+          }}
+        />
+      )}
+      <Typography component='span' sx={{ fontSize, fontWeight: 600, color: skin.MUTED }}>
+        {code}
+      </Typography>
+    </Box>
+  )
+}
+
+/** Species photo with the module-wide fallback: the dataset stamps the Housing stock icon
+ *  as default_icon on every row — treat that as "no photo" too. */
+export const speciesPhotoOf = (image?: string): { src: string; real: boolean } => {
+  const photo = image && image !== '/images/housing/species-icon-colored.svg' ? image : ''
+
+  return { src: photo || '/images/branding/Antz_logomark_h_color.svg', real: !!photo }
+}
+
 export const buildSpeciesColumns = (theme: Theme, analysis?: AnalysisFilter, showClass?: boolean): GridColDef[] => {
   const cc = theme.palette.customColors as Record<string, string>
 
@@ -51,53 +107,6 @@ export const buildSpeciesColumns = (theme: Theme, analysis?: AnalysisFilter, sho
   // A count that is genuinely zero prints as the dash in the pale ink.
   const figureCell = (n: number, color: string) =>
     n > 0 ? textCell(n.toLocaleString(), color, 600) : textCell('—', skin.DASH_INK)
-
-  // ── Conservation status — the published Red List fills, dot + code ─────────
-  const IUCN_ABBR: Record<string, string> = {
-    'Critically Endangered': 'CR',
-    Endangered: 'EN',
-    Vulnerable: 'VU',
-    'Near Threatened': 'NT',
-    'Least Concern': 'LC',
-    'Data Deficient': 'DD',
-    'Not Evaluated': 'NE',
-    'Extinct in the Wild': 'EW',
-    Extinct: 'EX',
-    'Not Listed': 'NL'
-  }
-
-  const iucnKey = (s?: string) => (s || '').split('(')[0].trim()
-  const iucnShort = (s?: string) => IUCN_ABBR[iucnKey(s)] || iucnKey(s)
-
-  // The dot + two letters, never a filled badge: the standard's own yellow is 1.9:1 on
-  // white, so the FILL carries the encoding and the type beside it is readable ink.
-  const iucnMark = (s?: string) => {
-    const code = iucnShort(s)
-    if (!code) return null
-    const rl = skin.RED_LIST.find(r => r.code === code)
-
-    return (
-      <Box component='span' sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, flexShrink: 0 }} title={rl?.name || code}>
-        {rl && (
-          <Box
-            component='span'
-            sx={{
-              width: 8,
-              height: 8,
-              borderRadius: '50%',
-              flexShrink: 0,
-              bgcolor: rl.fill,
-              // Not Evaluated's published fill is WHITE — the outline is what keeps it a mark.
-              boxShadow: rl.outline ? `inset 0 0 0 1px ${rl.outline}` : undefined
-            }}
-          />
-        )}
-        <Typography component='span' sx={{ fontSize: '14px', fontWeight: 600, color: skin.MUTED }}>
-          {code}
-        </Typography>
-      </Box>
-    )
-  }
 
   // The appendix's own name — "Appendix I", "Appendix II", "Appendix I/II" — with the
   // trailing descriptor ("Regulated Trade" etc.) dropped; nothing for "No Data" / "Not Listed".

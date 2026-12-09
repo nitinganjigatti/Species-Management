@@ -30,13 +30,14 @@ export const V2TypeScale: React.FC<{ children: React.ReactNode }> = ({ children 
     () =>
       createTheme(outer, {
         typography: {
-          caption: { fontSize: '14px' },
-          body2: { fontSize: '16px' },
-          subtitle2: { fontSize: '16px' }
+          // Mobile V1 phone scale (HARD 2026-12-09): 16 titles / 14 body / 12 subtext.
+          caption: { fontSize: `${skin.FS_SUB}px` },
+          body2: { fontSize: `${skin.FS_BODY}px` },
+          subtitle2: { fontSize: `${skin.FS_BODY}px` }
         },
         components: {
-          // Every MUI hover tooltip in v2 — chips, bars, truncated text — reads at 14px.
-          MuiTooltip: { styleOverrides: { tooltip: { fontSize: '16px' } } }
+          // Every MUI hover tooltip in mobile1 — chips, bars, truncated text — reads at body size.
+          MuiTooltip: { styleOverrides: { tooltip: { fontSize: `${skin.FS_BODY}px` } } }
         }
       }),
     [outer]
@@ -52,7 +53,7 @@ export const SHEET_WIDTH = { sm: 460, md: 580, lg: 700, xl: 820, xxl: 940 } as c
 
 /** Side-sheet horizontal gutter — ONE knob for the left/right padding of every sheet
  *  (header, search, tabs, body, list drawers). 6 units = 24px (raised from 3/12px on 2026-07-29). */
-export const SHEET_PX = 6
+export const SHEET_PX = skin.BAR_PAD / 4 // Mobile V1: sheet head/body gutter = BAR_PAD (16px)
 
 /** Paper sx for a standard side sheet: `PaperProps={{ sx: sheetPaperSx('md') }}` (or slotProps.paper).
  *  `pad` adds padding for sheets that lay out their own content (SHEET_PX gutter, py:4). */
@@ -75,7 +76,8 @@ export const SheetDrawer: React.FC<DrawerProps> = ({ PaperProps, slotProps, chil
   // '&&' doubles specificity so these beat the call site's responsive
   // sheetPaperSx width rules (media queries would otherwise win over plain props).
   const portraitSx = {
-    '&&': { width: '100%', maxWidth: '100%', height: '88dvh', borderRadius: '22px 22px 0 0' }
+    // Mobile V1: ≤90dvh, 8px corners (phone radius cap), body scrolls inside.
+    '&&': { width: '100%', maxWidth: '100%', height: '88dvh', maxHeight: '90dvh', borderRadius: `${skin.RADIUS}px ${skin.RADIUS}px 0 0` }
   }
   const paperConf: any = (slotProps as any)?.paper ?? PaperProps ?? {}
   const paperSx = paperConf.sx
@@ -120,8 +122,8 @@ export const DrillSheet: React.FC<{
   children: React.ReactNode
 }> = ({ open, onClose, onBack, eyebrow, title, action, size = 'md', zIndex, ground = true, bodySx, children }) => {
   const roundBtnSx = {
-    width: 40,
-    height: 40,
+    width: skin.TAP,
+    height: skin.TAP,
     flexShrink: 0,
     display: 'grid',
     placeItems: 'center',
@@ -150,7 +152,7 @@ export const DrillSheet: React.FC<{
       }}
     >
       {/* Header — white, hairline seam to the scroller. */}
-      <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 3, px: 5, pt: 3, pb: 3, borderBottom: `1px solid ${skin.HAIR}` }}>
+      <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 2, px: `${skin.BAR_PAD}px`, py: `${skin.CARD_PAD}px`, borderBottom: `1px solid ${skin.HAIR}` }}>
         {onBack && (
           <Box onClick={onBack} aria-label='Back' sx={{ ...roundBtnSx, ml: -2 }}>
             <Icon icon='mdi:chevron-left' fontSize='1.3rem' color='#55524a' />
@@ -159,14 +161,14 @@ export const DrillSheet: React.FC<{
         <Box sx={{ minWidth: 0, flex: 1 }}>
           {eyebrow != null && (
             <Typography
-              sx={{ fontSize: '14px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: skin.TRACK_CAPS, color: skin.FAINT }}
+              sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 500, textTransform: 'uppercase', letterSpacing: skin.TRACK_CAPS, color: skin.FAINT }}
               noWrap
             >
               {eyebrow}
             </Typography>
           )}
           {title != null && (
-            <Typography sx={{ mt: eyebrow != null ? '3px' : 0, fontSize: '20px', fontWeight: 600, color: skin.INK }} noWrap>
+            <Typography sx={{ mt: eyebrow != null ? '3px' : 0, ...skin.titleSx }} noWrap>
               {title}
             </Typography>
           )}
@@ -185,8 +187,8 @@ export const DrillSheet: React.FC<{
           overflowY: 'auto',
           overscrollBehavior: 'contain',
           backgroundColor: ground ? skin.GROUND : '#ffffff',
-          p: 4,
-          pb: 'calc(env(safe-area-inset-bottom) + 32px)',
+          p: `${skin.GUTTER}px`,
+          pb: `calc(env(safe-area-inset-bottom) + ${skin.GUTTER * 2}px)`,
           ...bodySx
         }}
       >
@@ -511,7 +513,7 @@ export const ViewToggle: React.FC<{
           }}
         >
           {v.icon && <Icon icon={v.icon} fontSize='1rem' color={on ? skin.TOGGLE_ON : skin.MUTED} />}
-          <Typography sx={{ fontSize: '15px', fontWeight: 500, color: on ? skin.TOGGLE_ON : skin.MUTED, whiteSpace: 'nowrap' }}>
+          <Typography sx={{ fontSize: '14px', fontWeight: 500, color: on ? skin.TOGGLE_ON : skin.MUTED, whiteSpace: 'nowrap' }}>
             {v.label}
           </Typography>
           {v.count != null && (
@@ -779,7 +781,7 @@ export const SearchPill: React.FC<{
       height,
       bgcolor: ground ? skin.SEARCH_BG : skin.FIELD_BG,
       borderRadius: '999px',
-      fontSize: '15px'
+      fontSize: '14px'
     },
     '& .MuiOutlinedInput-notchedOutline': ground ? { border: `1px solid ${skin.HAIR}` } : { border: 'none' },
     '& .MuiInputBase-root.Mui-focused': { boxShadow: `0 0 0 2px ${skin.FOCUS_RING}` }
@@ -856,7 +858,7 @@ export const SearchPill: React.FC<{
           }}
         >
           <Icon icon='mdi:magnify' fontSize='1.15rem' style={{ color: skin.FAINT, flexShrink: 0 }} />
-          <Typography sx={{ fontSize: '15px', color: skin.INK2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <Typography sx={{ fontSize: '14px', color: skin.INK2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {value}
           </Typography>
         </Box>
@@ -944,7 +946,7 @@ export const PillSelect: React.FC<{
       renderValue={() => (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
           {active?.icon && <Icon icon={active.icon} fontSize='1.1rem' color={skin.INK2} />}
-          <Typography sx={{ fontSize: '15px', fontWeight: 500, color: skin.INK2 }} noWrap>
+          <Typography sx={{ fontSize: '14px', fontWeight: 500, color: skin.INK2 }} noWrap>
             {active?.label ?? value}
           </Typography>
         </Box>
@@ -1339,7 +1341,7 @@ export const AnimalIdCard: React.FC<{
               backgroundColor: skin.ANIMAL_TAG[tag]
             }}
           >
-            <Typography sx={{ fontSize: 10, fontWeight: 600, lineHeight: 1, color: '#ffffff', whiteSpace: 'nowrap' }}>
+            <Typography sx={{ fontSize: skin.FS_SUB, fontWeight: 600, lineHeight: 1, color: '#ffffff', whiteSpace: 'nowrap' }}>
               {tag === 'group' && groupCount != null ? `G ${groupCount}` : TAG_LETTER[tag]}
             </Typography>
           </Box>
@@ -1634,7 +1636,7 @@ const withBullets = (caption: React.ReactNode): React.ReactNode => {
   return parts.map((part, i) => (
     <React.Fragment key={i}>
       {i > 0 && (
-        <Box component='span' sx={{ fontSize: '15px', lineHeight: 1, mx: 1, verticalAlign: '-1px' }}>
+        <Box component='span' sx={{ fontSize: '14px', lineHeight: 1, mx: 1, verticalAlign: '-1px' }}>
           •
         </Box>
       )}
@@ -1727,7 +1729,7 @@ export const SheetRow: React.FC<{
         // plain single-line rows stay centred
         alignItems: multiLine || hasTrailing ? 'flex-start' : 'center',
         gap: 2,
-        py: 5,
+        py: 3, // Mobile V1: 12px rows
         borderBottom: last ? 'none' : `0.5px solid ${c.OutlineVariant}`,
         ...(onClick ? { cursor: 'pointer', '&:hover': { backgroundColor: c.Surface } } : {})
       }}
@@ -1796,13 +1798,13 @@ export const SheetRow: React.FC<{
         </Typography>
         {hasCaption &&
           (emphasizeCaption ? (
-            <Typography sx={{ fontSize: '16px', fontWeight: 500, color: c.OnSurfaceVariant, mt: 1 }}>
+            <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 500, color: c.OnSurfaceVariant, mt: 1 }}>
               {withBullets(caption)}
             </Typography>
           ) : (
             // wraps freely across full width (flows under the corner chip); extra top-gap so a
             // long caption never crowds the title
-            <Typography sx={{ fontSize: '16px', color: c.neutralSecondary, mt: 1 }}>{withBullets(caption)}</Typography>
+            <Typography sx={{ fontSize: `${skin.FS_BODY}px`, color: c.neutralSecondary, mt: 1 }}>{withBullets(caption)}</Typography>
           ))}
         {hasSubline && (
           <Typography
@@ -1863,7 +1865,7 @@ export const SheetStats: React.FC<{ items: { label: string; value: number | stri
       {items.map((it, i) => (
         <React.Fragment key={it.label}>
           {i > 0 && (
-            <Box component='span' sx={{ fontSize: '15px', lineHeight: 1, mx: 2, verticalAlign: '-1px' }}>
+            <Box component='span' sx={{ fontSize: '14px', lineHeight: 1, mx: 2, verticalAlign: '-1px' }}>
               •
             </Box>
           )}
@@ -1930,7 +1932,7 @@ export const SheetHeader: React.FC<{
       ) : null}
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <Typography sx={{ fontSize: '20px', fontWeight: 600, lineHeight: 1.4, color: c.OnSurfaceVariant }} noWrap>
+          <Typography sx={{ ...skin.titleSx, color: c.OnSurfaceVariant, lineHeight: 1.4 }} noWrap>
             {title}
           </Typography>
           {chip}
@@ -1943,7 +1945,7 @@ export const SheetHeader: React.FC<{
           </Typography>
         ) : null}
       </Box>
-      <IconButton onClick={onClose} size='small' sx={{ flexShrink: 0, mt: hasLeading ? 0 : -0.5 }}>
+      <IconButton onClick={onClose} size='small' sx={{ flexShrink: 0, width: skin.TAP, height: skin.TAP, mr: -2, mt: hasLeading ? -0.5 : -2 }}>
         <Icon icon='mdi:close' />
       </IconButton>
     </Box>
@@ -1988,7 +1990,7 @@ export const SheetSearch: React.FC<{ value: string; onChange: (v: string) => voi
             outline: 'none',
             flex: 1,
             fontFamily: 'inherit',
-            fontSize: '15px',
+            fontSize: '14px',
             color: c.OnSurfaceVariant,
             backgroundColor: 'transparent',
             '&::placeholder': { color: c.neutralSecondary }
@@ -2040,7 +2042,7 @@ export const CategoryFilter: React.FC<{
             borderRadius: radius,
             // The Gender-pill clone: ink text (placeholder too — it's a label, not a hint),
             // ink chevron, hairline, hover matches the Button pills. No leading icon.
-            '& .MuiInputBase-root': { height, borderRadius: radius, fontSize: '15px', fontWeight: 500, color: skin.INK2 },
+            '& .MuiInputBase-root': { height, borderRadius: radius, fontSize: '14px', fontWeight: 500, color: skin.INK2 },
             '& .MuiInputBase-input::placeholder': { color: skin.INK2, opacity: 1 },
             '& .MuiAutocomplete-popupIndicator': { color: skin.INK2 },
             '& .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER },
@@ -2243,7 +2245,7 @@ export const SiteFilterSelect: React.FC<{
           }
         }}
       >
-        <Typography sx={{ fontSize: '15px', fontWeight: 500, maxWidth: 180, color: applied ? skin.LIST_GREEN : skin.INK2 }} noWrap>
+        <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 500, maxWidth: 140, color: applied ? skin.LIST_GREEN : skin.INK2 }} noWrap>
           {triggerLabel}
         </Typography>
         <Icon icon='mdi:chevron-down' fontSize='1.25rem' color={applied ? skin.LIST_GREEN : skin.INK2} />
@@ -2604,12 +2606,12 @@ export const ColumnSettingsSheet: React.FC<{
       }}
     >
       {/* Header — the filter sheet's anatomy (icon + title + close) */}
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 2, flexShrink: 0 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, ml: 3 }}>
-          <Icon icon='mdi:cog-outline' fontSize={26} color={skin.LIST_GREEN} />
-          <Typography sx={{ fontSize: '22px', fontWeight: 600, color: skin.INK }}>{title}</Typography>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, pl: `${skin.BAR_PAD}px`, pr: 1, py: 1, flexShrink: 0 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
+          <Icon icon='mdi:cog-outline' fontSize={20} color={skin.LIST_GREEN} />
+          <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx }}>{title}</Typography>
         </Box>
-        <IconButton onClick={onClose}>
+        <IconButton onClick={onClose} sx={{ width: skin.TAP, height: skin.TAP, flexShrink: 0 }}>
           <Icon icon='mdi:close' />
         </IconButton>
       </Box>
@@ -2617,7 +2619,7 @@ export const ColumnSettingsSheet: React.FC<{
       {/* Body — left menu rail + panel. The rail renders ONLY when there is more than
           one tab (user call 2026-09-07): Columns-only consumers (Eggs, Assessments) go
           rail-less; a future tab — or Population's Card Identity — brings it back. */}
-      <Box sx={{ display: 'flex', flexDirection: 'row', flex: 1, overflow: 'hidden', px: 5, minHeight: 0 }}>
+      <Box sx={{ display: 'flex', flexDirection: 'row', flex: 1, overflow: 'hidden', px: `${skin.BAR_PAD}px`, minHeight: 0 }}>
         {railItems.length > 1 && (
         <Box sx={{ width: 200, flexShrink: 0, overflowY: 'auto' }}>
           {railItems.map(r => {
@@ -2683,9 +2685,11 @@ export const ColumnSettingsSheet: React.FC<{
           {section === 'cols' ? (
             /* ── the two panes side by side (user call 2026-09-07): Selected (ordered,
                drag = reorder, uncheck = move right) | Add (check = move left, at END) ── */
-            <Box sx={{ flex: 1, minHeight: 0, display: 'flex', gap: 5 }}>
+            // Mobile V1: the panes STACK (Selected over Add) — two ~150px panes side by
+            // side at 390 would truncate every label.
+            <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
               {/* Selected — ordered */}
-              <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+              <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
                 <Typography
                   sx={{ pb: 2, flexShrink: 0, fontSize: '14px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: skin.TRACK_CAPS, color: c.neutralSecondary }}
                 >
@@ -2762,7 +2766,7 @@ export const ColumnSettingsSheet: React.FC<{
                   something left to add (user call 2026-09-07 — an empty pane wastes
                   half the sheet; Selected stretches full width instead) */}
               {addablePool.length > 0 && (
-              <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', borderLeft: `1px solid ${skin.HAIR}`, pl: 5 }}>
+              <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', borderTop: `1px solid ${skin.HAIR}`, pt: 3 }}>
                 <Typography
                   sx={{ pb: 2, flexShrink: 0, fontSize: '14px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: skin.TRACK_CAPS, color: c.neutralSecondary }}
                 >
@@ -2782,7 +2786,7 @@ export const ColumnSettingsSheet: React.FC<{
                         flex: 1,
                         minWidth: 0,
                         fontFamily: 'inherit',
-                        fontSize: '15px',
+                        fontSize: '14px',
                         color: c.OnSurfaceVariant,
                         backgroundColor: 'transparent',
                         '&::placeholder': { color: c.neutralSecondary }
@@ -2935,7 +2939,7 @@ export const CollapsibleSearch: React.FC<{
         }}
       >
         <Icon icon='mdi:magnify' fontSize={20} color={skin.FAINT} style={{ flexShrink: 0 }} />
-        <Typography sx={{ fontSize: '15px', color: value ? c.OnSurfaceVariant : c.neutralSecondary, minWidth: 0 }} noWrap>
+        <Typography sx={{ fontSize: '14px', color: value ? c.OnSurfaceVariant : c.neutralSecondary, minWidth: 0 }} noWrap>
           {value || placeholder}
         </Typography>
         {value && (
@@ -2982,7 +2986,7 @@ export const CollapsibleSearch: React.FC<{
               flex: 1,
               minWidth: 0,
               fontFamily: 'inherit',
-              fontSize: '15px',
+              fontSize: '14px',
               color: c.OnSurfaceVariant,
               backgroundColor: 'transparent',
               '&::placeholder': { color: c.neutralSecondary }
@@ -3079,7 +3083,7 @@ export const SheetSection: React.FC<{
     <Box sx={{ mt: first ? 3 : 4 }}>
       {(label || chip) && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1 }}>
-          <Typography sx={{ fontSize: '15px', fontWeight: 600, color: c.OnSurfaceVariant }} noWrap>
+          <Typography sx={{ fontSize: '14px', fontWeight: 600, color: c.OnSurfaceVariant }} noWrap>
             {label}
           </Typography>
           {chip}
@@ -3299,7 +3303,7 @@ export const SectionCard: React.FC<{
       onClick={onClick}
       sx={{
         ...skin.cardSx,
-        p: 4,
+        p: `${skin.CARD_PAD}px`,
         // Grid/flex items default to min-width:auto — a wide chart body (BarColumns
         // minSlot) would grow the card past its track instead of scrolling inside it.
         minWidth: 0,
@@ -3308,9 +3312,9 @@ export const SectionCard: React.FC<{
       }}
     >
       {(title || action) && (
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: titleMb }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, minWidth: 0, mb: titleMb }}>
           {typeof title === 'string' ? (
-            <Typography variant='subtitle1' sx={{ fontSize: '18px', fontWeight: 600, color: skin.INK }}>
+            <Typography variant='subtitle1' sx={{ ...skin.cardHeadingSx, minWidth: 0 }}>
               {title}
             </Typography>
           ) : (
@@ -3433,11 +3437,11 @@ export const StatTile: React.FC<{
     <Box
       onClick={onClick}
       sx={{
-        borderRadius: '10px',
+        borderRadius: `${skin.RADIUS}px`,
         border: `1px solid ${cc(theme).SurfaceVariant}`,
         backgroundColor: theme.palette.background.paper,
-        p: 3,
-        minWidth: 130,
+        p: `${skin.CARD_PAD}px`,
+        minWidth: 0,
         cursor: onClick ? 'pointer' : 'default',
         transition: 'box-shadow .15s ease',
         '&:hover': onClick ? { boxShadow: 2 } : undefined
@@ -3445,18 +3449,19 @@ export const StatTile: React.FC<{
     >
       <Typography
         sx={{
-          fontSize: '14px',
+          fontSize: `${skin.FS_SUB}px`,
           fontWeight: 700,
           letterSpacing: skin.TRACK_CAPS,
           textTransform: 'uppercase',
-          color: cc(theme).neutralSecondary
+          color: cc(theme).neutralSecondary,
+          ...skin.ellipsisSx
         }}
       >
         {label}
       </Typography>
       <Typography
         sx={{
-          fontSize: '30px',
+          fontSize: '24px',
           fontWeight: 800,
           lineHeight: 1.2,
           fontVariantNumeric: 'tabular-nums',
@@ -3921,6 +3926,253 @@ export const DetailTable: React.FC<{
   )
 }
 
+/* ── CardTable — Mobile V1 (HARD 2026-12-09: tables become CARDS on phone, nothing
+   scrolls sideways). A DROP-IN for DetailTable: same columns / rows / pagination /
+   sort props, so a tab swaps one word. Each row = ONE card block: the identity column's
+   own renderCell on top (the AnimalIdCard minimal card), then every other column as a
+   caps label over its renderCell value in a 2-column grid. `fullFields` span both
+   columns (sparklines, reading timelines). Sorting = a Sort pill (the sortable columns)
+   + a direction button; paging = equal-width Prev / Next with the range between.
+   rowHeight / stickyFields / framed are accepted for drop-in parity (stickyFields[0]
+   names the identity column when identityField is not given). ── */
+export const CardTable: React.FC<{
+  columns: GridColDef[]
+  rows: any[]
+  total: number
+  paginationModel?: { page: number; pageSize: number }
+  setPaginationModel?: (m: any) => void
+  hideFooter?: boolean
+  onRowClick?: (params: any) => void
+  sortModel?: { field: string; sort: 'asc' | 'desc' | null | undefined }[]
+  handleSortModel?: (model: any) => void
+  /** The column rendered as the card head (default: stickyFields[0], else the first column). */
+  identityField?: string
+  /** Columns whose value spans the full card width. */
+  fullFields?: string[]
+  rowHeight?: number
+  stickyFields?: string[]
+  framed?: boolean
+}> = ({
+  columns,
+  rows,
+  total,
+  paginationModel = { page: 0, pageSize: 100 },
+  setPaginationModel = () => {},
+  hideFooter = false,
+  onRowClick,
+  sortModel,
+  handleSortModel,
+  identityField,
+  fullFields = [],
+  stickyFields,
+  framed = false
+}) => {
+  const cols = columns.filter(c => c.field !== 'sl_no')
+  const idField = identityField ?? stickyFields?.[0] ?? cols[0]?.field
+  const idCol = cols.find(c => c.field === idField)
+  const rest = cols.filter(c => c.field !== idField)
+
+  const cellOf = (col: GridColDef, row: any): React.ReactNode => {
+    const value = row[col.field]
+    if (col.renderCell) return col.renderCell({ row, value, field: col.field, id: row.id, colDef: col } as any)
+
+    return <CellText>{value == null || value === '' ? '—' : String(value)}</CellText>
+  }
+
+  // Sort control — only the columns the table actually lets you sort on.
+  const sortable = handleSortModel ? cols.filter(c => c.sortable !== false && c.headerName) : []
+  const active = sortModel?.[0]
+  const sortItems = sortable.map(c => ({ value: c.field, label: c.headerName as string }))
+  const flipDir = () =>
+    active && handleSortModel?.([{ field: active.field, sort: active.sort === 'asc' ? 'desc' : 'asc' }])
+
+  const { page, pageSize } = paginationModel
+  const start = total ? page * pageSize + 1 : 0
+  const end = Math.min(total, (page + 1) * pageSize)
+  const pages = Math.max(1, Math.ceil(total / pageSize))
+  const showFooter = !hideFooter && total > pageSize
+
+  const pagerBtn = (label: string, icon: string, disabled: boolean, onClick: () => void, iconRight?: boolean) => (
+    <Box
+      role='button'
+      aria-disabled={disabled}
+      onClick={disabled ? undefined : onClick}
+      sx={{
+        height: skin.TAP,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 1,
+        borderRadius: `${skin.RADIUS}px`,
+        border: `1px solid ${skin.HAIR}`,
+        bgcolor: '#ffffff',
+        cursor: disabled ? 'default' : 'pointer',
+        opacity: disabled ? 0.45 : 1,
+        transition: skin.phoneTransition(['background-color', 'opacity']),
+        ...(!disabled && { '&:active': { bgcolor: skin.ROW_HOVER } })
+      }}
+    >
+      {!iconRight && <Icon icon={icon} fontSize='1.1rem' color={skin.INK2} />}
+      <Typography sx={{ ...skin.bodySx, fontWeight: 500 }}>{label}</Typography>
+      {iconRight && <Icon icon={icon} fontSize='1.1rem' color={skin.INK2} />}
+    </Box>
+  )
+
+  const body = (
+    <Box sx={{ minWidth: 0 }}>
+      {sortItems.length > 1 && active && (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2, minWidth: 0 }}>
+          <Typography sx={{ ...skin.subSx, flexShrink: 0 }}>Sort</Typography>
+          <Box sx={{ flex: 1, minWidth: 0, '& .MuiInputBase-root': { width: '100%' } }}>
+            <PillSelect
+              value={active.field}
+              items={sortItems}
+              onChange={f => handleSortModel?.([{ field: f, sort: active.sort || 'desc' }])}
+              minWidth={0}
+            />
+          </Box>
+          <Box
+            role='button'
+            aria-label={active.sort === 'asc' ? 'Ascending' : 'Descending'}
+            onClick={flipDir}
+            sx={{
+              width: skin.TAP,
+              height: skin.TAP,
+              flexShrink: 0,
+              display: 'grid',
+              placeItems: 'center',
+              borderRadius: '50%',
+              border: `1px solid ${skin.DROPDOWN_BORDER}`,
+              bgcolor: '#ffffff',
+              cursor: 'pointer',
+              '&:active': { bgcolor: skin.ROW_HOVER }
+            }}
+          >
+            <Icon icon={active.sort === 'asc' ? 'mdi:sort-ascending' : 'mdi:sort-descending'} fontSize='1.2rem' color={skin.INK2} />
+          </Box>
+        </Box>
+      )}
+
+      {rows.map((row, i) => (
+        <Box
+          key={row.id ?? i}
+          onClick={onRowClick ? () => onRowClick({ row, id: row.id }) : undefined}
+          sx={{
+            py: `${skin.CARD_PAD}px`,
+            borderTop: i ? `1px solid ${skin.ROW_LINE}` : 'none',
+            minWidth: 0,
+            ...(onRowClick && { cursor: 'pointer', ...skin.cardPressSx })
+          }}
+        >
+          {idCol && <Box sx={{ minWidth: 0 }}>{cellOf(idCol, row)}</Box>}
+          {rest.length > 0 && (
+            <Box sx={{ mt: idCol ? 2 : 0, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px 12px' }}>
+              {rest.map(col => (
+                <Box key={col.field} sx={{ minWidth: 0, gridColumn: fullFields.includes(col.field) ? '1 / -1' : undefined }}>
+                  {col.headerName ? (
+                    <Typography
+                      sx={{
+                        ...skin.subSx,
+                        fontWeight: 600,
+                        textTransform: 'uppercase',
+                        letterSpacing: skin.TRACK_CAPS,
+                        mb: '2px',
+                        ...skin.ellipsisSx,
+                        display: 'block'
+                      }}
+                    >
+                      {col.headerName}
+                    </Typography>
+                  ) : null}
+                  <Box sx={{ minWidth: 0, overflow: 'hidden', display: 'flex', '& > *': { minWidth: 0 } }}>{cellOf(col, row)}</Box>
+                </Box>
+              ))}
+            </Box>
+          )}
+        </Box>
+      ))}
+
+      {showFooter && (
+        <Box sx={{ mt: 1, pt: `${skin.CARD_PAD}px`, borderTop: `1px solid ${skin.ROW_LINE}`, display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 2 }}>
+          {pagerBtn('Prev', 'mdi:chevron-left', page <= 0, () => setPaginationModel({ ...paginationModel, page: page - 1 }))}
+          <Typography sx={{ ...skin.subSx, fontVariantNumeric: 'tabular-nums', textAlign: 'center' }}>
+            {start}–{end} of {total.toLocaleString()}
+          </Typography>
+          {pagerBtn('Next', 'mdi:chevron-right', page >= pages - 1, () => setPaginationModel({ ...paginationModel, page: page + 1 }), true)}
+        </Box>
+      )}
+    </Box>
+  )
+
+  return framed ? <Box sx={{ ...skin.phoneCardSx, py: 0 }}>{body}</Box> : body
+}
+
+/* ── SignalsGrid — Mobile V1's stat strip: the SignalsBand anatomy (ONE white card,
+   hairline dividers, caps label over the toned figure) folded into a 2-column grid so
+   4–5 cells never squeeze at 390. An odd last cell spans the row. Label + figure only
+   (no explainer lines — the no-subtexts rule). Same cell shape as SignalsBand, so a
+   tab swaps the component name and keeps its data. ── */
+export const SignalsGrid: React.FC<{
+  cells: { key: string; label: string; count: number; display?: string; tone?: 'critical' | 'neutral' | 'good' | 'warn'; onOpen?: () => void }[]
+}> = ({ cells }) => (
+  <Box
+    sx={{
+      ...skin.cardSx,
+      overflow: 'hidden',
+      display: 'grid',
+      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+      gap: '1px',
+      // the 1px gaps show the hairline through — dividers without per-cell borders
+      backgroundColor: skin.HAIR
+    }}
+  >
+    {cells.map((cell, i) => {
+      const live = cell.count > 0
+      const spanLast = cells.length % 2 === 1 && i === cells.length - 1
+
+      return (
+        <Box
+          key={cell.key}
+          onClick={live ? cell.onOpen : undefined}
+          sx={{
+            gridColumn: spanLast ? '1 / -1' : undefined,
+            bgcolor: '#ffffff',
+            p: `${skin.CARD_PAD}px`,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+            minWidth: 0,
+            ...(live && cell.onOpen && { cursor: 'pointer', ...skin.cardPressSx, '&:active': { backgroundColor: skin.ROW_HOVER } })
+          }}
+        >
+          <Typography sx={{ ...skin.subSx, fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', ...skin.ellipsisSx }}>
+            {cell.label}
+          </Typography>
+          <Typography
+            sx={{
+              fontSize: '22px',
+              fontWeight: 700,
+              lineHeight: 1.1,
+              fontVariantNumeric: 'tabular-nums',
+              color: !live
+                ? skin.DASH_INK
+                : cell.tone === 'neutral'
+                  ? skin.VALUE
+                  : cell.tone === 'good'
+                    ? skin.LIST_GREEN
+                    : cell.tone === 'warn'
+                      ? skin.strokeOf(skin.TONE_FILL.warn)
+                      : skin.CORAL
+            }}
+          >
+            {cell.display ?? cell.count.toLocaleString()}
+          </Typography>
+        </Box>
+      )
+    })}
+  </Box>
+)
+
 /** Pill used for taxonomy / link badges. */
 export const Pill: React.FC<{ label: React.ReactNode; onClick?: () => void; icon?: string }> = ({
   label,
@@ -3972,14 +4224,23 @@ export const FilterChip: React.FC<{ label: React.ReactNode; onClear: () => void 
       }}
     >
       <Typography variant='body2'>{label}</Typography>
-      <Icon
-        icon='mdi:close'
-        fontSize={18}
-        style={{ cursor: 'pointer', color: cc(theme).Outline, flexShrink: 0 }}
+      {/* 18px glyph, 44px invisible hit area (phone tap floor) — the ::before overhangs the chip edge. */}
+      <Box
+        component='span'
         onClick={onClear}
         role='button'
         aria-label='Clear filter'
-      />
+        sx={{
+          position: 'relative',
+          display: 'inline-flex',
+          cursor: 'pointer',
+          color: cc(theme).Outline,
+          flexShrink: 0,
+          '&::before': { content: '""', position: 'absolute', width: skin.TAP, height: skin.TAP, top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }
+        }}
+      >
+        <Icon icon='mdi:close' fontSize={18} />
+      </Box>
     </Box>
   )
 }
@@ -4062,7 +4323,7 @@ export const EntityListDrawer: React.FC<{
   return (
     <DrillSheet open={open} onClose={onClose} title={title} eyebrow={subtitle} size='md'>
       {/* One white card holding the rows — the sheet's sage ground frames it. */}
-      <Box sx={{ ...skin.cardSx, px: 4, py: 1 }}>
+      <Box sx={{ ...skin.cardSx, px: `${skin.CARD_PAD}px`, py: 1 }}>
         {items.map((it, i) => {
           const clickable = !!onItemClick && (!isClickable || isClickable(it.id))
           const s = synthAnimalIdentity(it.id)
@@ -4079,7 +4340,7 @@ export const EntityListDrawer: React.FC<{
                 borderBottom: `1px solid ${skin.HAIR}`,
                 '&:last-of-type': { borderBottom: 'none' },
                 cursor: clickable ? 'pointer' : 'default',
-                ...(clickable && { ...skin.cardPressSx, mx: -2, px: 2, borderRadius: '10px', '&:hover': { backgroundColor: skin.ROW_HOVER } })
+                ...(clickable && { ...skin.cardPressSx, mx: -2, px: 2, borderRadius: `${skin.RADIUS}px`, '&:hover': { backgroundColor: skin.ROW_HOVER } })
               }}
             >
               <Box sx={{ minWidth: 0, flex: 1 }}>
@@ -4724,7 +4985,8 @@ export const EmptyState: React.FC<{ message?: string }> = ({ message = 'No data 
 
 /** Grid wrapper for stat tiles / cards. */
 export const TileGrid: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 2 }}>
+  // Mobile V1: numeric tiles sit in a 2-column grid — never a third squeezed column at 390.
+  <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 2 }}>
     {children}
   </Box>
 )
