@@ -239,7 +239,6 @@ const SpeciesListingView: React.FC<SpeciesListingViewProps> = ({
               <SpeciesCard
                 key={r.species_id ?? r.id}
                 row={r}
-                showArrow
                 details={<SpeciesCardStats row={r} />}
                 onClick={() => onCellClick({ field: 'species_name', row: r as unknown as Record<string, unknown> })}
               />

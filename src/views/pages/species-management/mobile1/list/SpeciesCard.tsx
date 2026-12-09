@@ -80,8 +80,11 @@ const SpeciesCard: React.FC<SpeciesCardProps> = ({ row, onClick, showArrow = fal
       <Box sx={{ display: 'flex', alignItems: 'center', gap: '4px', minWidth: 0 }}>
         <Box
           sx={{
+            // Fixed 88 square (user 2026-12-09) — never stretches with the card's content
+            // (= the app's `cardHeightWidth` fixed mode).
             width: PHOTO_W,
-            alignSelf: 'stretch',
+            height: PHOTO_W,
+            alignSelf: 'flex-start',
             // Inset from the card edge (user 2026-12-09: "give padding from container") — CARD_PAD on
             // top / bottom / start; the body's own 12 padding keeps the gap to the names.
             m: `${skin.CARD_PAD}px 0 ${skin.CARD_PAD}px ${skin.CARD_PAD}px`,
