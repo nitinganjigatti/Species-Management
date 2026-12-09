@@ -1,5 +1,10 @@
 'use client'
 
+// Mobile V1 phone pass (2026-12-09): the DetailTable is retired here — rows render as the
+// minimal AnimalIdCard + a 2-col grid of the old columns (shared deathCards.tsx, same as
+// Necropsy), header sorting moved to a Sort sheet, one-row chips, CardPager keeps the
+// 20-per-page paging. History of the iPad build below.
+//
 // iPad 3 Mortality tab (2026-08-31, animal-card standard 2026-09-02) — every death on
 // record as ONE SectionCard table on the Housing section anatomy. Identity column is the
 // standard AnimalIdCard (sticky, tag='mortality', real idn/idv > synth; Site/Enclosure
@@ -14,29 +19,24 @@
 // non-clickable until MORTALITY_DETAILS_ROUTE is set, so nothing links to a dead end.
 
 import React, { useMemo, useState } from 'react'
-import { Box, TextField, Typography, useMediaQuery } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
-import type { GridColDef } from '@mui/x-data-grid'
-import Icon from 'src/@core/components/icon'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import type { LifecycleDeath, SpeciesLifecycle } from 'src/types/species-management/detail'
 import SpeciesFilterSheet from 'src/views/pages/species-management/mobile1/SpeciesFilterSheet'
-import {
-  SearchPill,
-  SiteFilterSelect,
-  idTypeLabel,
-  AnimalCell,
-  AnimalIdCard,
-  CategoryFilter,
-  CellText,
-  DetailTable,
-  EmptyState,
-  FilterChip,
-  HeroPhotoContext,
-  SectionCard,
-  synthAnimalIdentity
-, DeathDateCell, isApproxDeathDate } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import { SearchPill, SiteFilterSelect, EmptyState, SectionCard } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
+import AppliedChipsRow from 'src/views/pages/species-management/mobile1/list/AppliedChipsRow'
+import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
+import { SortButton } from 'src/views/pages/species-management/mobile1/list/SortSheet'
+import {
+  DeathCard,
+  DeathDateValue,
+  DeathValue,
+  FiltersButton,
+  stretchSiteSx
+} from 'src/views/pages/species-management/mobile1/detail/tabs/deathCards'
+import type { DeathField } from 'src/views/pages/species-management/mobile1/detail/tabs/deathCards'
 
 // TODO(route): set to the app's mortality-details path pattern (e.g. id => `/animals/mortality/${id}`)
 // to make rows clickable. Left null so rows don't navigate to a non-existent page.
@@ -74,6 +74,19 @@ const ageBandOf = (a?: number): (typeof AGE_BANDS)[number] => {
 
 const animalName = (e: LifecycleDeath) => e.idv || e.idn || (e.aid ? `Animal ${e.aid}` : 'Unknown')
 
+/* ── phone Sort sheet (Mobile V1) — the keys the table headers sorted by ─────
+   Key = "<row field>:<dir>", fed straight into useSortableTable's sort model. */
+const MORT_SORTS = [
+  { key: 'd:desc', label: 'Date of Death (newest)' },
+  { key: 'd:asc', label: 'Date of Death (oldest)' },
+  { key: 'animal:asc', label: 'Animal (A–Z)' },
+  { key: 'a:desc', label: 'Age at Death (oldest)' },
+  { key: 'a:asc', label: 'Age at Death (youngest)' },
+  { key: 'sex:asc', label: 'Gender (A–Z)' },
+  { key: 'm:asc', label: 'Cause of Death (A–Z)' },
+  { key: 'necropsy:asc', label: 'Necropsy (A–Z)' }
+]
+
 /* ── the tab ─────────────────────────────────────────────────────────────── */
 
 const MortalityTab: React.FC<MortalityTabProps> = ({ lifecycle }) => {
@@ -81,8 +94,6 @@ const MortalityTab: React.FC<MortalityTabProps> = ({ lifecycle }) => {
   const cc = theme.palette.customColors as Record<string, string>
   // Widened at use so TS keeps the union (the const's literal null otherwise narrows to never).
   const detailsRoute = MORTALITY_DETAILS_ROUTE as ((aid: string) => string) | null
-  const portrait = useMediaQuery('(orientation: portrait)')
-  const heroPhoto = React.useContext(HeroPhotoContext)
 
   const all = useMemo(() => lifecycle?.deaths || [], [lifecycle])
 
@@ -168,209 +179,131 @@ const MortalityTab: React.FC<MortalityTabProps> = ({ lifecycle }) => {
     )
   ]
 
-  /* ── columns — the CoL deaths-table grammar ──────────────────────────────── */
+  /* ── cards (Mobile V1 phone pass) — the CoL deaths-table columns become the card's
+     2-col field grid, same colours / weights per field as the old cells ────────── */
 
-  const txt = (v: React.ReactNode, color?: string, weight = 500) => (
-    <CellText color={color} weight={weight}>
-      {v}
-    </CellText>
-  )
-
-  // Card shows site only when the visible list spans >1 site (hard site rule) — the Site
-  // column is dropped either way (single-site lists don't repeat their scope per row).
+  // Card shows site only when the visible list spans >1 site (hard site rule).
   const cardShowsSite = multiSite && !site
 
-  const columns: GridColDef[] = useMemo(
-    () => [
-      {
-        flex: 1,
-        minWidth: 380,
-        field: 'animal',
-        headerName: 'Animal Name & ID',
-        renderCell: (p: any) => {
-          // No-aid rows keep the classic cell — the card's identity synthesis needs an aid.
-          if (!p.row.aid) return <AnimalCell name={p.row.animal} size={40} />
-          const s = synthAnimalIdentity(p.row.aid)
-          // Real identifiers beat synthesis: the sidecar's idn/idv pair (e.g. "Micro chip")
-          // leads with AID second; records without one fall back to the synth set.
-          const identifiers =
-            p.row.idn && p.row.idv
-              ? [
-                  { label: idTypeLabel(p.row.idn), value: p.row.idv },
-                  { label: 'AID', value: p.row.aid }
-                ]
-              : s.identifiers
+  const necColor = (s: string) =>
+    s === 'Completed' ? theme.palette.primary.dark : s === 'Pending' ? theme.palette.warning.main : cc.neutralSecondary
 
-          return (
-            // TABLE-VIEW minimal card = the Population grammar (user call 2026-09-05):
-            // EXACTLY 3 text rows — max two identifiers + ONE location line (site while
-            // the visible list spans sites, enclosure once a single site is picked /
-            // all rows are one site — never both); photo 94 → 75.
-            <AnimalIdCard
-              identifiers={identifiers}
-              enclosure={cardShowsSite ? undefined : p.row.e || s.enclosure}
-              site={cardShowsSite ? p.row.s : undefined}
-              tag='mortality' // death list: the maroon badge, never gender
-              size={75}
-              photo={s.hasPhoto ? heroPhoto?.src : undefined}
-              photoPos={heroPhoto?.bgPos}
-            />
-          )
-        }
-      },
-      {
-        width: 130,
-        field: 'a',
-        headerName: 'Age at Death',
-        renderCell: (p: any) => txt(p.row.a != null ? `${p.row.a}y` : '—', theme.palette.secondary.main, 700)
-      },
-      {
-        width: 165,
-        field: 'd',
-        headerName: 'Date of Death',
-        renderCell: (p: any) => <DeathDateCell date={p.row.date} approx={isApproxDeathDate(p.row.aid, p.row.d)} />
-      },
-      { width: 110, field: 'sex', headerName: 'Gender', renderCell: (p: any) => txt(p.row.sex) },
-      { width: 170, field: 'm', headerName: 'Cause of Death', renderCell: (p: any) => txt(p.row.m || '—', cc.Tertiary, 600) },
-      {
-        width: 150,
-        field: 'necropsy',
-        headerName: 'Necropsy',
-        renderCell: (p: any) => {
-          const s = p.row.necropsy
-          const color = s === 'Completed' ? theme.palette.primary.dark : s === 'Pending' ? theme.palette.warning.main : cc.neutralSecondary
+  const fieldsOf = (r: (typeof data)[number]): DeathField[] => [
+    {
+      key: 'a',
+      label: 'Age at Death',
+      value: (
+        <DeathValue color={theme.palette.secondary.main} weight={700}>
+          {r.a != null ? `${r.a}y` : ''}
+        </DeathValue>
+      )
+    },
+    { key: 'd', label: 'Date of Death', value: <DeathDateValue date={r.date} aid={r.aid} d={r.d} /> },
+    { key: 'sex', label: 'Gender', value: <DeathValue>{r.sex}</DeathValue> },
+    {
+      key: 'm',
+      label: 'Cause of Death',
+      value: (
+        <DeathValue color={cc.Tertiary} weight={600}>
+          {r.m}
+        </DeathValue>
+      )
+    },
+    {
+      key: 'necropsy',
+      label: 'Necropsy',
+      value: (
+        <DeathValue color={necColor(r.necropsy)} weight={600}>
+          {r.necropsy}
+        </DeathValue>
+      )
+    }
+  ]
 
-          return txt(s, color, 600)
-        }
-      }
-    ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cc, theme, cardShowsSite, heroPhoto]
-  )
-
-  /* ── controls — Housing's exact header arrangement ───────────────────────── */
-
-  const search = (
-    <SearchPill value={q} onChange={setQ} placeholder='Search animals…' sx={portrait ? { flex: '1 1 auto', minWidth: 0 } : { width: 260 }} />
-  )
+  /* ── controls — Population's phone header ─────────────────────────────────── */
 
   const siteFilterCtl = multiSite && (
     // THE standard site dropdown (2026-09-02): bottom-sheet picker with per-site counts
-    <SiteFilterSelect
-      sites={sites.map(name => ({ site: name, caption: `${all.filter(e => e.s === name).length.toLocaleString()} deaths` }))}
-      value={site}
-      onChange={v => setSite(v)}
-      allCaption={`${all.length.toLocaleString()} deaths`}
-    />
+    <Box sx={stretchSiteSx}>
+      <SiteFilterSelect
+        sites={sites.map(name => ({ site: name, caption: `${all.filter(e => e.s === name).length.toLocaleString()} deaths` }))}
+        value={site}
+        onChange={v => setSite(v)}
+        allCaption={`${all.length.toLocaleString()} deaths`}
+      />
+    </Box>
   )
 
-  const filtersBtn = (
-    <Box
-      onClick={() => setSheetOpen(true)}
-      sx={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 1.5,
-        px: 3.5,
-        height: 44,
-        flexShrink: 0,
-        borderRadius: '999px',
-        bgcolor: '#ffffff',
-        border: `1px solid ${skin.HAIR}`,
-        cursor: 'pointer',
-        userSelect: 'none',
-        ...skin.cardPressSx,
-        '&:hover': { bgcolor: skin.ROW_HOVER }
+  // Sort sheet = the keys the table headers sorted by (field:dir into useSortableTable).
+  const sortValue = `${table.sortModel[0]?.field}:${table.sortModel[0]?.sort}`
+  const sortCtl = (
+    <SortButton
+      iconOnly
+      options={MORT_SORTS}
+      value={MORT_SORTS.some(o => o.key === sortValue) ? sortValue : MORT_SORTS[0].key}
+      onChange={k => {
+        const [field, sort] = k.split(':')
+        table.handleSortModel([{ field, sort: sort as 'asc' | 'desc' }])
       }}
-    >
-      <Icon icon='mage:filter' fontSize='1.25rem' color={skin.INK2} />
-      <Typography sx={{ fontSize: '15px', fontWeight: 500, color: skin.INK2, whiteSpace: 'nowrap' }}>Filters</Typography>
-      {filterCount > 0 && (
-        <Box
-          sx={{
-            minWidth: 20,
-            height: 20,
-            px: 1,
-            borderRadius: '999px',
-            display: 'grid',
-            placeItems: 'center',
-            fontSize: '14px',
-            fontWeight: 700,
-            bgcolor: skin.ACCENT_FILL,
-            color: '#ffffff'
-          }}
-        >
-          {filterCount}
-        </Box>
-      )}
-    </Box>
+    />
   )
 
   const titleText = `Deaths · ${table.total.toLocaleString()}`
 
-  const stackedHeader = (
-    // Filters rides the controls row BESIDE the site dropdown (user call 2026-09-06),
-    // never the title row — title stands alone.
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%', minWidth: 0 }}>
-      <Typography variant='subtitle1' sx={{ fontSize: '20px', fontWeight: 600, whiteSpace: 'nowrap', color: skin.INK }}>
-        {titleText}
-      </Typography>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%' }}>
-        {search}
-        {siteFilterCtl}
-        {filtersBtn}
-      </Box>
-    </Box>
-  )
-
   if (!all.length) {
     return (
-      <SectionCard title='Deaths'>
+      <SectionCard title='Deaths' sx={{ p: `${skin.CARD_PAD}px` }}>
         <EmptyState message='No deaths recorded for this species' />
       </SectionCard>
     )
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <SectionCard
-        title={portrait ? stackedHeader : titleText}
-        action={
-          portrait ? undefined : (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              {siteFilterCtl}
-              {filtersBtn}
-              {search}
-            </Box>
-          )
-        }
-      >
-        {chips.length > 0 && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: 3 }}>
-            {chips.map(c => (
-              <FilterChip key={c.key} label={c.label} onClear={c.onClear} />
-            ))}
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
+      <SectionCard sx={{ p: `${skin.CARD_PAD}px` }}>
+        {/* Header: title + Sort → search (own row) → Site | Filters (equal) → one-row chips */}
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: '8px', mb: `${skin.CARD_PAD}px` }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minWidth: 0 }}>
+            <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx }}>{titleText}</Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>{sortCtl}</Box>
           </Box>
-        )}
+          <SearchPill value={q} onChange={setQ} placeholder='Search animals…' sx={{ width: '100%' }} />
+          <Box sx={skin.equalRowSx}>
+            {siteFilterCtl}
+            <FiltersButton count={filterCount} onClick={() => setSheetOpen(true)} />
+          </Box>
+          {chips.length > 0 && (
+            <AppliedChipsRow
+              chips={chips.map(c => ({ id: c.key, label: c.label, onRemove: c.onClear }))}
+              onClearAll={() => {
+                setSite(null)
+                setExtra({})
+              }}
+            />
+          )}
+        </Box>
 
         {table.total ? (
-          <DetailTable
-            columns={columns}
-            rows={table.rows}
-            total={table.total}
-            paginationModel={table.paginationModel}
-            setPaginationModel={table.setPaginationModel}
-            sortModel={table.sortModel}
-            handleSortModel={table.handleSortModel}
-            stickyFields={['animal']}
-            // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
-            rowHeight={128}
-            onRowClick={
-              detailsRoute ? (p: any) => p.row.aid && window.location.assign(detailsRoute(p.row.aid)) : undefined
-            }
-          />
+          <Box sx={{ borderTop: `1px solid ${skin.HAIR}` }}>
+            {table.rows.map((r, i) => (
+              <DeathCard
+                key={r.id}
+                row={r}
+                cardShowsSite={cardShowsSite}
+                fields={fieldsOf(r)}
+                last={i === table.rows.length - 1}
+                onOpen={detailsRoute && r.aid ? () => window.location.assign(detailsRoute(r.aid as string)) : undefined}
+              />
+            ))}
+          </Box>
         ) : (
           <EmptyState message='No deaths match your filters' />
+        )}
+
+        {table.total > table.paginationModel.pageSize && (
+          <Box sx={{ pt: `${skin.CARD_PAD}px`, borderTop: `1px solid ${skin.HAIR}` }}>
+            <CardPager total={table.total} paginationModel={table.paginationModel} onChange={table.setPaginationModel} />
+          </Box>
         )}
       </SectionCard>
 

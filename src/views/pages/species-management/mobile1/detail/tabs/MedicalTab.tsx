@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { Autocomplete, Box, IconButton, TextField, Typography, useMediaQuery } from '@mui/material'
+import { Box, IconButton, Typography } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 import type { GridColDef, GridRenderCellParams } from '@mui/x-data-grid'
 import Icon from 'src/@core/components/icon'
@@ -24,8 +24,8 @@ import {
   HeroPhotoContext,
   synthAnimalIdentity,
   HERO_PHOTOS,
+  CardTable,
   CellText,
-  DetailTable,
   sheetPaperSx,
   SHEET_PX,
   EmptyState,
@@ -40,13 +40,19 @@ import {
   SheetSection,
   SheetTabs,
   SheetStats,
+  SignalsGrid,
   StatusChip,
   thinScrollbarSx,
-  TrendAreaChart
-, HeaderSubTabs, SearchPill, SheetDrawer, UnderlineTabs, ViewToggle, YearLinesChart} from 'src/views/pages/species-management/mobile1/detail/detailUi'
+  TrendAreaChart,
+  HeaderSubTabs,
+  SearchPill,
+  SheetDrawer,
+  UnderlineTabs,
+  YearLinesChart
+} from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import type { YearSeries } from 'src/views/pages/species-management/mobile1/detail/detailUi'
-// THE standard period control's pieces (SickTrendCard grammar — CoL owns them)
-import { CTRL_H, RangeSelect, yearItemsFor } from 'src/views/pages/species-management/mobile1/detail/tabs/CircleOfLifeTab'
+// THE standard period control, phone layout (pill row + Custom From|To row)
+import PeriodControl from 'src/views/pages/species-management/mobile1/detail/PeriodControl'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
 // App-standard filter drawer (the hospital Add-Patient animal-picker filter) — reused as-is.
@@ -67,7 +73,6 @@ import {
   type RxMissedDose,
   type RxProgram
 } from './medical/prescription'
-import SignalsBand from './medical/SignalsBand'
 import SickTrendCard from './medical/SickTrendCard'
 import SignalDrawer, { type SignalDrawerPayload } from './medical/SignalDrawer'
 
@@ -158,15 +163,15 @@ const MedTagPill: React.FC<{ label?: string }> = ({ label }) => {
       sx={{
         display: 'inline-flex',
         alignItems: 'center',
-        px: '12px',
-        py: '7px',
-        borderRadius: '8px',
+        px: '10px',
+        py: '4px',
+        borderRadius: `${skin.RADIUS}px`,
         backgroundColor: spec.bg,
         border: `0.5px solid ${spec.hue}`,
         whiteSpace: 'nowrap'
       }}
     >
-      <Typography sx={{ fontSize: '14px', fontWeight: 500, color: spec.fg ?? spec.hue }}>
+      <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 500, color: spec.fg ?? spec.hue }}>
         {shown}
       </Typography>
     </Box>
@@ -249,7 +254,7 @@ const ChronicTag: React.FC = () => {
         verticalAlign: 'middle'
       }}
     >
-      <Typography component='span' sx={{ fontSize: '14px', fontWeight: 500, color: c.medTagMaroonBorder }}>
+      <Typography component='span' sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 500, color: c.medTagMaroonBorder }}>
         Chronic
       </Typography>
     </Box>
@@ -302,6 +307,60 @@ export const TableSearch: React.FC<{ value: string; onChange: (v: string) => voi
     sx={{ ...(grow ? { flex: '1 1 auto', minWidth: 0 } : { width }), maxWidth: '100%' }}
   />
 )
+
+/** Mobile V1: a screen/section headline (16/600) — replaces the 20px iPad headline. */
+const Headline: React.FC<{ children: React.ReactNode; count?: React.ReactNode }> = ({ children, count }) => (
+  <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx }}>
+    {children}
+    {count != null && (
+      <Box component='span' sx={{ ...skin.bodySx, fontWeight: 500, color: skin.FAINT }}>
+        {' '}• {count}
+      </Box>
+    )}
+  </Typography>
+)
+
+/** Mobile V1: an underline sub-tab rail inside a card — ONE row that scrolls sideways
+ *  (tab-rail exception), each tab a 44px tap target. Wraps the kit UnderlineTabs. */
+const TabRail: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <Box
+    sx={{
+      display: 'flex',
+      minWidth: 0,
+      width: '100%',
+      overflowX: 'auto',
+      scrollbarWidth: 'none',
+      '&::-webkit-scrollbar': { display: 'none' },
+      WebkitOverflowScrolling: 'touch',
+      '& > div': { flexWrap: 'nowrap', gap: 5 },
+      '& [role="tab"]': { minHeight: skin.TAP, display: 'flex', alignItems: 'flex-end', flexShrink: 0 },
+      '& [role="tab"] .MuiTypography-root': { fontSize: `${skin.FS_BODY}px` }
+    }}
+  >
+    {children}
+  </Box>
+)
+
+/** Mobile V1: back button + screen title for a drilled-in medicine/vaccine screen. */
+const BackHeader: React.FC<{ title: string; onBack: () => void; children?: React.ReactNode }> = ({ title, onBack, children }) => {
+  const c = cc(useTheme() as any)
+
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
+      <IconButton
+        onClick={onBack}
+        aria-label='Back'
+        sx={{ width: skin.TAP, height: skin.TAP, flexShrink: 0, borderRadius: `${skin.RADIUS}px`, border: `1px solid ${c.OutlineVariant}` }}
+      >
+        <Icon icon='mdi:arrow-left' fontSize='1.25rem' />
+      </IconButton>
+      <Box sx={{ minWidth: 0, flex: 1 }}>
+        <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx, display: 'block' }}>{title}</Typography>
+        {children}
+      </Box>
+    </Box>
+  )
+}
 
 /** Per-animal side sheet: that animal's full clinical timeline (symptoms + assessments). */
 const AnimalRecordsDrawer: React.FC<{
@@ -655,20 +714,18 @@ const OverviewPanel: React.FC<{
   ]
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       {/* 1 · one plain title (the verdict headline retired, 2026-09-01 review) —
           the period control rides this row (Hospital pattern), not the tab bar. */}
-      <Box sx={{ pt: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 3, flexWrap: 'wrap' }}>
-        <Typography variant='subtitle1' sx={{ fontSize: '20px', fontWeight: 600, whiteSpace: 'nowrap', color: skin.INK }}>
-          Medical Overview
-        </Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', minWidth: 0 }}>
+        <Headline>Medical Overview</Headline>
         <DashboardDateRange value={range} onChange={onRange} />
       </Box>
 
       {/* 2 · the stat strip — Sick Right Now · Repeat Sick · Under Medication (demo
           review 2026-09-04: Undiagnosed → Under Medication = animals on an active
           prescription — distinct animals dosed in the last 30 days; Severe RETIRED). */}
-      <SignalsBand
+      <SignalsGrid
         cells={[
           { key: 'sickNow', label: 'Sick Right Now', count: sickNow.length, onOpen: openSickNow },
           ...signals.map(sig => ({ key: sig.key, label: sig.label, count: sig.count, onOpen: () => openSignal(sig) })),
@@ -684,8 +741,10 @@ const OverviewPanel: React.FC<{
       {/* 3 · overdue preventive care — the standard table (Housing SectionCard anatomy +
           CoL column grammar): No serial, right-aligned numbers, em dash for zero, the
           overdue total + hot 90+ column in CORAL; each row opens its program tab. */}
-      <SectionCard title='Overdue Preventive Care'>
-        <DetailTable
+      {/* Phone: the table renders as cards — program heads each card, counts beneath. */}
+      <SectionCard title='Overdue Preventive Care' titleMb={1}>
+        <CardTable
+          identityField='program'
           columns={overdueColumns}
           rows={overdueRows.map((row, i) => ({
             id: row.key,
@@ -755,7 +814,7 @@ const PreventiveStatStrip: React.FC<{
   onPick: (t: StatusSheetTab) => void
 }> = ({ counts, w, onPick }) => (
   // CC StatBand strip (2026-09-01 reskin sweep); Never Given removed same day.
-  <SignalsBand
+  <SignalsGrid
     cells={[
       { key: 'overdue', label: w.overdueLabel, count: counts.overdue, onOpen: () => onPick('overdue') },
       { key: 'given', label: 'Given in Last 60 Days', count: counts.given60, tone: 'neutral', onOpen: () => onPick('given') },
@@ -904,7 +963,6 @@ const MostUsedSection: React.FC<{
 }> = ({ prog, w, months, icon, siteCaption, showLate = true }) => {
   const theme = useTheme() as any
   const c = cc(theme)
-  const portrait = useMediaQuery('(orientation: portrait)')
   const [selName, setSelName] = useState<string | null>(null)
   const [range, setRange] = useState<RangeSelection>({ preset: 'last_1y', start: null, end: null })
   const [site, setSite] = useState<string | null>(null)
@@ -944,58 +1002,50 @@ const MostUsedSection: React.FC<{
   const axisMonths = padMonthsToNow(months)
   const n = Math.min(presetMonths(range.preset, axisMonths.length), axisMonths.length)
 
-  // Two-row portrait header (shipped grammar): title row, then the site filter +
-  // date range spread across a full-width controls row. Landscape keeps one row.
-  const siteCtl = (
-    <SiteFilterControl
-      sites={(prog.sites ?? []) as unknown as PreventiveTypeSite[]}
-      sitesTotal={(prog.sites ?? []).length}
-      tracked={prog.summary.animalsTracked}
-      value={site}
-      onChange={setSite}
-      overdueWord={w.overdueWord}
-      caption={siteCaption}
-    />
-  )
-  const rangeCtl = <DashboardDateRange value={range} onChange={setRange} presets={MOST_USED_PRESETS} />
+  // Phone (Mobile V1): title row, then the site filter + date range side by side at
+  // EQUAL width beneath it (never beside the title, never overflowing).
   const stackedHeader = (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%', minWidth: 0 }}>
-      <Typography variant='subtitle1' sx={{ fontSize: '20px', fontWeight: 600 }}>
-        {`Most Used ${w.typeCol}s`}
-      </Typography>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, width: '100%' }}>
-        {siteCtl}
-        {rangeCtl}
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', minWidth: 0 }}>
+      <Typography sx={skin.cardHeadingSx}>{`Most Used ${w.typeCol}s`}</Typography>
+      <Box
+        sx={{
+          ...skin.equalRowSx,
+          alignItems: 'start',
+          '& > *': { minWidth: 0 },
+          '&& .MuiInputBase-root': { width: '100%', minWidth: 0 },
+          '&& .MuiSelect-select': { fontSize: `${skin.FS_BODY}px` }
+        }}
+      >
+        <SiteFilterControl
+          sites={(prog.sites ?? []) as unknown as PreventiveTypeSite[]}
+          sitesTotal={(prog.sites ?? []).length}
+          tracked={prog.summary.animalsTracked}
+          value={site}
+          onChange={setSite}
+          overdueWord={w.overdueWord}
+          caption={siteCaption}
+        />
+        <DashboardDateRange value={range} onChange={setRange} presets={MOST_USED_PRESETS} selectMinWidth={0} />
       </Box>
     </Box>
   )
 
   return (
-    <SectionCard
-      title={portrait ? stackedHeader : `Most Used ${w.typeCol}s`}
-      action={
-        portrait ? undefined : (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-            {siteCtl}
-            {rangeCtl}
-          </Box>
-        )
-      }
-      titleMb={3}
-    >
+    <SectionCard title={stackedHeader} titleMb={3}>
       {!sel ? (
         <EmptyState message={`No ${w.typeNoun} given at ${site}`} />
       ) : (
         <>
-      {/* one scrollable row of underline tabs — full names at full size, overflow scrolls */}
+      {/* one scrollable row of underline tabs — full names, overflow scrolls (tab-rail
+          exception); each tab a 44px tap target */}
       <Box
         sx={{
           display: 'flex',
-          alignItems: 'center',
-          gap: 6,
+          alignItems: 'flex-end',
+          gap: 5,
           flexWrap: 'nowrap',
           overflowX: 'auto',
-          mb: 4,
+          mb: 3,
           ...thinScrollbarSx(theme)
         }}
       >
@@ -1010,26 +1060,25 @@ const MostUsedSection: React.FC<{
               aria-selected={active}
               sx={{
                 display: 'flex',
-                alignItems: 'center',
+                alignItems: 'flex-end',
                 gap: 1.25,
+                minHeight: skin.TAP,
                 pb: 1.5,
                 flexShrink: 0,
                 borderBottom: '2.5px solid',
                 borderColor: active ? theme.palette.primary.main : 'transparent',
                 cursor: 'pointer',
-                transition: 'all 0.15s ease',
+                transition: skin.phoneTransition(['border-color']),
                 '&:hover': { borderColor: active ? theme.palette.primary.main : c.OutlineVariant }
               }}
             >
               <Typography
-                variant='body1'
-                sx={{ fontWeight: 600, color: active ? skin.ACCENT_INK : c.neutralSecondary, whiteSpace: 'nowrap' }}
+                sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 600, color: active ? skin.ACCENT_INK : c.neutralSecondary, whiteSpace: 'nowrap' }}
               >
                 {x.t.name}
               </Typography>
               <Typography
-                variant='body1'
-                sx={{ fontWeight: 700, color: active ? skin.ACCENT_INK : c.Outline, fontVariantNumeric: 'tabular-nums' }}
+                sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 700, color: active ? skin.ACCENT_INK : c.Outline, fontVariantNumeric: 'tabular-nums' }}
               >
                 {x.given.toLocaleString()}
               </Typography>
@@ -1042,7 +1091,7 @@ const MostUsedSection: React.FC<{
         labels={axisMonths.slice(-n)}
         color={theme.palette.primary.main}
         name={w.doseNoun}
-        height={260}
+        height={220}
         onPointClick={i => {
           const label = axisMonths.slice(-n)[i]
           if (label) setMonthDrill({ label, site })
@@ -1095,7 +1144,7 @@ const PreventiveIndex: React.FC<{
   const stripStats = useMemo(() => stripCounts(types), [types])
 
   const num = (v: number, color: string, weight = 600) => (
-    <Typography sx={{ fontSize: '1rem', fontWeight: weight, color, fontVariantNumeric: 'tabular-nums' }}>{v}</Typography>
+    <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: weight, color, fontVariantNumeric: 'tabular-nums' }}>{v}</Typography>
   )
 
   const columns: GridColDef[] = [
@@ -1131,7 +1180,7 @@ const PreventiveIndex: React.FC<{
   ]
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       <PreventiveStatStrip counts={stripStats} w={w} onPick={setStatusSheet} />
       <PreventiveStatusSheet
         openTab={statusSheet}
@@ -1141,20 +1190,20 @@ const PreventiveIndex: React.FC<{
         programLabel={programLabel}
         onClose={() => setStatusSheet(null)}
       />
+      {/* Phone: title, then full-width search; the table renders as cards (name heads the
+          card, the four overdue-age buckets in a 2×2 grid beneath). */}
       <SectionCard
         title={
-          <Typography sx={{ fontSize: '20px', fontWeight: 600 }}>
-            {w.typeCol}s{' '}
-            <Box component='span' sx={{ fontSize: '15px', fontWeight: 500, color: c.neutralSecondary }}>
-              • {types.length}
-            </Box>
-          </Typography>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', minWidth: 0 }}>
+            <Headline count={types.length}>{`${w.typeCol}s`}</Headline>
+            <TableSearch value={q} onChange={setQ} placeholder={`Search ${w.typeNoun}…`} grow />
+          </Box>
         }
-        action={<TableSearch value={q} onChange={setQ} placeholder={`Search ${w.typeNoun}…`} />}
-        titleMb={3}
+        titleMb={2}
       >
         {rows.length ? (
-          <DetailTable
+          <CardTable
+            identityField='name'
             columns={columns}
             rows={tbl.rows}
             total={tbl.total}
@@ -1224,9 +1273,9 @@ const DoseAmount: React.FC<{ value: number; unit: string }> = ({ value, unit }) 
   return (
     // lineHeight matches the SheetRow 16px title's line box (24px) so the amount sits exactly
     // on the same visual row as the date/medicine title beside it
-    <Typography sx={{ fontSize: '15px', fontWeight: 700, color: c.OnSurfaceVariant, whiteSpace: 'nowrap', lineHeight: '24px', fontVariantNumeric: 'tabular-nums' }}>
+    <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 700, color: c.OnSurfaceVariant, whiteSpace: 'nowrap', lineHeight: '24px', fontVariantNumeric: 'tabular-nums' }}>
       {value.toLocaleString()}{' '}
-      <Box component='span' sx={{ fontSize: '14px', fontWeight: 600, color: c.neutralSecondary }}>
+      <Box component='span' sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 600, color: c.neutralSecondary }}>
         {unit}
       </Box>
     </Typography>
@@ -1958,10 +2007,6 @@ const PreventiveDetail: React.FC<{
   onBack: () => void
 }> = ({ type, months, w, icon, speciesId, onBack }) => {
   const { txt, c, theme } = useCells()
-
-  // Portrait: the status tabs + site filter + search don't fit one header row —
-  // stack as two deliberate rows (tabs / full-width search + right-aligned filter).
-  const portrait = useMediaQuery('(orientation: portrait)')
   /* THE standard period control for the doses chart (user call 2026-09-06): pill
      1Y | 2Y | 3Y | Custom + capped year From/To — the CoL/SickTrendCard grammar;
      TrendRangeTabs' 'All' retired (demo review 2026-09-04). */
@@ -2119,9 +2164,9 @@ const PreventiveDetail: React.FC<{
 
     return (
       <Box sx={{ minWidth: 0 }}>
-        <Typography sx={{ fontSize: '1rem', color: c.OnSurfaceVariant, whiteSpace: 'nowrap' }}>{fmtDate(a.lastGiven)}</Typography>
+        <Typography sx={{ fontSize: `${skin.FS_BODY}px`, color: c.OnSurfaceVariant, whiteSpace: 'nowrap' }}>{fmtDate(a.lastGiven)}</Typography>
         {sub && (
-          <Typography sx={{ fontSize: '1rem', color: c.neutralSecondary, display: 'block', fontVariantNumeric: 'tabular-nums' }} noWrap>
+          <Typography sx={{ fontSize: `${skin.FS_SUB}px`, color: c.neutralSecondary, display: 'block', fontVariantNumeric: 'tabular-nums' }} noWrap>
             {sub}
           </Typography>
         )}
@@ -2136,9 +2181,9 @@ const PreventiveDetail: React.FC<{
 
     return (
       <Box sx={{ minWidth: 0 }}>
-        <Typography sx={{ fontSize: '1rem', color: c.OnSurfaceVariant, whiteSpace: 'nowrap' }}>{fmtDate(a.nextDue)}</Typography>
+        <Typography sx={{ fontSize: `${skin.FS_BODY}px`, color: c.OnSurfaceVariant, whiteSpace: 'nowrap' }}>{fmtDate(a.nextDue)}</Typography>
         {sub && (
-          <Typography sx={{ fontSize: '1rem', color: c.neutralSecondary, display: 'block', fontVariantNumeric: 'tabular-nums' }} noWrap>
+          <Typography sx={{ fontSize: `${skin.FS_SUB}px`, color: c.neutralSecondary, display: 'block', fontVariantNumeric: 'tabular-nums' }} noWrap>
             {sub}
           </Typography>
         )}
@@ -2192,8 +2237,8 @@ const PreventiveDetail: React.FC<{
   ]
 
   const statusTabs = (
-    // Never wraps: one row, overflow scrolls (the kit's underline-tab pattern).
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap', overflowX: 'auto', ...thinScrollbarSx(theme) }}>
+    // Never wraps: one row, overflow scrolls (the kit's underline-tab pattern); 44px taps.
+    <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 5, flexWrap: 'nowrap', overflowX: 'auto', ...thinScrollbarSx(theme) }}>
       {STATUS_TABS.map(m => {
         const active = statusTab === m.key
 
@@ -2206,12 +2251,12 @@ const PreventiveDetail: React.FC<{
             }}
             role='tab'
             aria-selected={active}
-            sx={{ display: 'flex', alignItems: 'center', gap: 1.25, py: 0.5, flexShrink: 0, borderBottom: '2.5px solid', borderColor: active ? skin.ACCENT_FILL : 'transparent', cursor: 'pointer', transition: 'all 0.15s ease', '&:hover': { borderColor: active ? skin.ACCENT_FILL : c.OutlineVariant } }}
+            sx={{ display: 'flex', alignItems: 'flex-end', gap: 1.25, minHeight: skin.TAP, pb: 1.5, flexShrink: 0, borderBottom: '2.5px solid', borderColor: active ? skin.ACCENT_FILL : 'transparent', cursor: 'pointer', transition: skin.phoneTransition(['border-color']), '&:hover': { borderColor: active ? skin.ACCENT_FILL : c.OutlineVariant } }}
           >
-            <Typography variant='body1' sx={{ fontWeight: 600, color: active ? skin.ACCENT_INK : c.neutralSecondary, whiteSpace: 'nowrap' }}>
+            <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 600, color: active ? skin.ACCENT_INK : c.neutralSecondary, whiteSpace: 'nowrap' }}>
               {m.label}
             </Typography>
-            <Typography variant='body1' sx={{ fontWeight: 700, color: active ? skin.ACCENT_INK : c.Outline, fontVariantNumeric: 'tabular-nums' }}>
+            <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 700, color: active ? skin.ACCENT_INK : c.Outline, fontVariantNumeric: 'tabular-nums' }}>
               {counts[m.key].toLocaleString()}
             </Typography>
           </Box>
@@ -2221,25 +2266,17 @@ const PreventiveDetail: React.FC<{
   )
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       {/* header */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-        <IconButton onClick={onBack} sx={{ width: 40, height: 40, borderRadius: '8px', border: `1px solid ${c.OutlineVariant}` }}>
-          <Icon icon='mdi:arrow-left' fontSize='1.25rem' />
-        </IconButton>
-        <Box sx={{ minWidth: 0 }}>
-          <Typography variant='h5' sx={{ fontWeight: 600 }} noWrap>
-            {type.name}
-          </Typography>
-          <Typography variant='body2' sx={{ color: c.neutralSecondary }}>
-            {type.coveragePct}% {w.coverageLabel.toLowerCase()} •{' '}
-            <Box component='span' sx={{ color: type.overdue ? c.Tertiary : c.neutralSecondary, fontWeight: type.overdue ? 700 : 400 }}>
-              {type.overdue} {w.overdueWord}
-            </Box>{' '}
-            • {type.due} {w.dueWord}
-          </Typography>
-        </Box>
-      </Box>
+      <BackHeader title={type.name} onBack={onBack}>
+        <Typography sx={{ ...skin.subSx, color: c.neutralSecondary }}>
+          {type.coveragePct}% {w.coverageLabel.toLowerCase()} •{' '}
+          <Box component='span' sx={{ color: type.overdue ? c.Tertiary : c.neutralSecondary, fontWeight: type.overdue ? 700 : 400 }}>
+            {type.overdue} {w.overdueWord}
+          </Box>{' '}
+          • {type.due} {w.dueWord}
+        </Typography>
+      </BackHeader>
 
       {/* Administered ONLY (2026-08-27 punch-list): the kit YearLinesChart (LINE, one line
           per year, Jan–Dec axis, standard tooltip — demo review 2026-09-04); overdue never
@@ -2247,27 +2284,19 @@ const PreventiveDetail: React.FC<{
           control is THE standard: pill 1Y|2Y|3Y|Custom + capped-5 year From/To. Dot tap →
           that year-month's schedule sheet (given + missed). */}
       <SectionCard
-        title='Doses Administered'
-        action={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, whiteSpace: 'nowrap', flexShrink: 0, '& > *': { flexShrink: 0 } }}>
-            <ViewToggle
-              height={CTRL_H}
-              items={[
-                { key: 'last_1y', label: '1Y' },
-                { key: 'last_2y', label: '2Y' },
-                { key: 'last_3y', label: '3Y' },
-                { key: 'custom', label: 'Custom' }
-              ]}
+        title={
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', minWidth: 0 }}>
+            <Typography sx={skin.cardHeadingSx}>Doses Administered</Typography>
+            <PeriodControl
               value={trendRange}
-              onChange={k => (k === 'custom' ? enterCustom() : setTrendRange(k as 'last_1y' | 'last_2y' | 'last_3y'))}
+              onChange={k => (k === 'custom' ? enterCustom() : setTrendRange(k))}
+              yearFrom={yearFrom}
+              yearTo={yearTo}
+              onFrom={setYearFrom}
+              onTo={setYearTo}
+              years={years}
+              cap={CAP}
             />
-            {trendRange === 'custom' && (
-              <>
-                <RangeSelect value={yearFrom} onPick={setYearFrom} items={yearItemsFor(years, yearTo, CAP, 'from')} anyLabel='From' />
-                <Typography sx={{ color: skin.FAINT }}>–</Typography>
-                <RangeSelect value={yearTo} onPick={setYearTo} items={yearItemsFor(years, yearFrom, CAP, 'to')} anyLabel='To' />
-              </>
-            )}
           </Box>
         }
         titleMb={3}
@@ -2277,7 +2306,7 @@ const PreventiveDetail: React.FC<{
             series={doseSeries}
             accent={skin.ACCENT_FILL}
             noun='doses'
-            height={280}
+            height={240}
             onPoint={(year, monthIdx) => onDoseMonth(`${MONTHS[monthIdx]} '${String(year).slice(-2)}`)}
           />
         ) : (
@@ -2292,7 +2321,8 @@ const PreventiveDetail: React.FC<{
           precomputed type.overdue can disagree (90 vs 30 seen in review) — total
           intentionally NOT shown here until that pipeline is reconciled. */}
       <SectionCard title='How Long Overdue' titleMb={3}>
-        <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${buckets.length}, minmax(0, 1fr))`, gap: 3 }}>
+        {/* Phone: 2×2 tiles (never 4 across at 390). */}
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 2 }}>
           {buckets.map((b, i) => {
             const live = b.animals.length > 0
 
@@ -2302,27 +2332,27 @@ const PreventiveDetail: React.FC<{
                 key={b.label}
                 onClick={live ? () => setBucketDrill({ label: b.label, animals: b.animals }) : undefined}
                 sx={{
-                  px: '18px',
-                  py: '14px',
+                  p: `${skin.CARD_PAD}px`,
+                  minWidth: 0,
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '9px',
-                  borderRadius: '12px',
+                  gap: '6px',
+                  borderRadius: `${skin.RADIUS}px`,
                   backgroundColor: skin.FIELD_BG,
                   border: `1px solid ${skin.HAIR}`,
                   ...(live && { cursor: 'pointer', ...skin.cardPressSx, '&:hover': { backgroundColor: skin.ROW_HOVER } })
                 }}
               >
-                <Typography sx={{ fontSize: '14px', fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: skin.FAINT }}>
+                <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: skin.FAINT, ...skin.ellipsisSx }}>
                   {b.label}
                 </Typography>
                 {/* chevron = the house "this opens something" affordance (Overview card grammar) */}
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
                   <Typography
                     sx={{
-                      fontSize: '24px',
-                      fontWeight: 800,
-                      lineHeight: 1.05,
+                      fontSize: '22px',
+                      fontWeight: 700,
+                      lineHeight: 1.1,
                       fontVariantNumeric: 'tabular-nums',
                       color: !live ? skin.DASH_INK : i === buckets.length - 1 ? skin.CORAL : skin.VALUE
                     }}
@@ -2354,32 +2384,25 @@ const PreventiveDetail: React.FC<{
             overdueWord={w.overdueWord}
           />
         )
-        const searchCtl = <TableSearch value={q} onChange={onQ} placeholder='Search animals…' grow={portrait} />
+        const searchCtl = <TableSearch value={q} onChange={onQ} placeholder='Search animals…' grow />
+        // Phone: status tabs row, then the full-width search running up to the site filter.
         const stackedHeader = (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%', minWidth: 0 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', minWidth: 0 }}>
             {statusTabs}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%', minWidth: 0 }}>
               {searchCtl}
-              {siteFilterCtl}
+              <Box sx={{ flexShrink: 0, maxWidth: '50%', minWidth: 0 }}>{siteFilterCtl}</Box>
             </Box>
           </Box>
         )
 
         return (
-      <SectionCard
-        title={portrait ? stackedHeader : statusTabs}
-        action={
-          portrait ? undefined : (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              {siteFilterCtl}
-              {searchCtl}
-            </Box>
-          )
-        }
-        titleMb={2}
-      >
+      <SectionCard title={stackedHeader} titleMb={1}>
         {rows.length ? (
-          <DetailTable
+          // Phone: animal cards — the AnimalIdCard heads each card, Delayed / Scheduled /
+          // Last Dose beneath (no sticky identity column — nothing scrolls sideways).
+          <CardTable
+            identityField='name'
             columns={columns}
             rows={tbl.rows}
             total={tbl.total}
@@ -2387,8 +2410,6 @@ const PreventiveDetail: React.FC<{
             setPaginationModel={tbl.setPaginationModel}
             sortModel={tbl.sortModel}
             handleSortModel={tbl.handleSortModel}
-            rowHeight={146} // 94px animal-card block + 26px top/bottom breathing room
-            stickyFields={['name']} // HARD RULE: identity columns pinned when the table scrolls
             onRowClick={(p: { row: PreventiveTypeAnimal }) => setDrill(p.row)}
           />
         ) : (
@@ -2606,9 +2627,9 @@ const RxStatusSheet: React.FC<{
     : siteItems
 
   const countText = (n: number, noun: string) => (
-    <Typography sx={{ fontSize: '15px', fontWeight: 700, color: c.OnSurfaceVariant, whiteSpace: 'nowrap', lineHeight: '24px', fontVariantNumeric: 'tabular-nums' }}>
+    <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 700, color: c.OnSurfaceVariant, whiteSpace: 'nowrap', lineHeight: '24px', fontVariantNumeric: 'tabular-nums' }}>
       {n.toLocaleString()}{' '}
-      <Box component='span' sx={{ fontSize: '14px', fontWeight: 600, color: c.neutralSecondary }}>
+      <Box component='span' sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 600, color: c.neutralSecondary }}>
         {noun}
       </Box>
     </Typography>
@@ -2919,7 +2940,6 @@ const RxMonthDrawer: React.FC<{
 const PrescriptionDetail: React.FC<{ med: RxMedicine; rx: RxProgram; onBack: () => void }> = ({ med, rx, onBack }) => {
   const { txt, c, theme } = useCells()
   const heroPhoto = React.useContext(HeroPhotoContext)
-  const portrait = useMediaQuery('(orientation: portrait)')
   /* THE standard period control (mirror of the vaccine detail, user call 2026-09-06):
      pill 1Y | 2Y | 3Y | Custom + capped year From/To; TrendRangeTabs' 'All' retired. */
   const [trendRange, setTrendRange] = useState<'last_1y' | 'last_2y' | 'last_3y' | 'custom'>('last_1y')
@@ -3043,19 +3063,12 @@ const PrescriptionDetail: React.FC<{ med: RxMedicine; rx: RxProgram; onBack: () 
   }, [med, trendRange, yearFrom, yearTo, NOW])
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       {/* header */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-        <IconButton onClick={onBack} sx={{ width: 40, height: 40, borderRadius: '8px', border: `1px solid ${c.OutlineVariant}` }}>
-          <Icon icon='mdi:arrow-left' fontSize='1.25rem' />
-        </IconButton>
-        <Typography variant='h5' sx={{ fontWeight: 600, minWidth: 0 }} noWrap>
-          {med.name}
-        </Typography>
-      </Box>
+      <BackHeader title={med.name} onBack={onBack} />
 
       {/* Prescriptions total dropped here too (demo review 2026-09-04 stat rule). */}
-      <SignalsBand
+      <SignalsGrid
         cells={[
           { key: 'animals', label: 'Animals Treated', count: med.tracked, tone: 'neutral' },
           { key: 'given', label: 'Doses Given', count: med.dosesGiven, tone: 'neutral' },
@@ -3067,27 +3080,19 @@ const PrescriptionDetail: React.FC<{ med: RxMedicine; rx: RxProgram; onBack: () 
           and the month drill, not in the plot. Kit YearLinesChart + THE standard period
           control (vaccine-detail mirror); dot tap → that year-month's dose sheet. */}
       <SectionCard
-        title='Doses Administered'
-        action={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, whiteSpace: 'nowrap', flexShrink: 0, '& > *': { flexShrink: 0 } }}>
-            <ViewToggle
-              height={CTRL_H}
-              items={[
-                { key: 'last_1y', label: '1Y' },
-                { key: 'last_2y', label: '2Y' },
-                { key: 'last_3y', label: '3Y' },
-                { key: 'custom', label: 'Custom' }
-              ]}
+        title={
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', minWidth: 0 }}>
+            <Typography sx={skin.cardHeadingSx}>Doses Administered</Typography>
+            <PeriodControl
               value={trendRange}
-              onChange={k => (k === 'custom' ? enterCustom() : setTrendRange(k as 'last_1y' | 'last_2y' | 'last_3y'))}
+              onChange={k => (k === 'custom' ? enterCustom() : setTrendRange(k))}
+              yearFrom={yearFrom}
+              yearTo={yearTo}
+              onFrom={setYearFrom}
+              onTo={setYearTo}
+              years={years}
+              cap={CAP}
             />
-            {trendRange === 'custom' && (
-              <>
-                <RangeSelect value={yearFrom} onPick={setYearFrom} items={yearItemsFor(years, yearTo, CAP, 'from')} anyLabel='From' />
-                <Typography sx={{ color: skin.FAINT }}>–</Typography>
-                <RangeSelect value={yearTo} onPick={setYearTo} items={yearItemsFor(years, yearFrom, CAP, 'to')} anyLabel='To' />
-              </>
-            )}
           </Box>
         }
         titleMb={3}
@@ -3097,7 +3102,7 @@ const PrescriptionDetail: React.FC<{ med: RxMedicine; rx: RxProgram; onBack: () 
             series={doseSeries}
             accent={skin.ACCENT_FILL}
             noun='doses'
-            height={280}
+            height={240}
             onPoint={(year, monthIdx) => setMonthDrill({ label: `${MONTHS[monthIdx]} '${String(year).slice(-2)}` })}
           />
         ) : (
@@ -3122,38 +3127,26 @@ const PrescriptionDetail: React.FC<{ med: RxMedicine; rx: RxProgram; onBack: () 
             caption={st => `${st.animals.toLocaleString()} animal${st.animals === 1 ? '' : 's'} treated`}
           />
         )
-        const searchCtl = <TableSearch value={q} onChange={onQ} placeholder='Search animals…' grow={portrait} />
+        const searchCtl = <TableSearch value={q} onChange={onQ} placeholder='Search animals…' grow />
 
         return (
+      // Phone: title, then the full-width search running up to the site filter; the
+      // animal table renders as cards (AnimalIdCard head, counts + date beneath).
       <SectionCard
         title={
-          <Box sx={{ display: 'flex', flexDirection: portrait ? 'column' : 'row', gap: 4, width: portrait ? '100%' : undefined, minWidth: 0 }}>
-            <Typography sx={{ fontSize: '20px', fontWeight: 600, whiteSpace: 'nowrap' }}>
-              Animals{' '}
-              <Box component='span' sx={{ fontSize: '15px', fontWeight: 500, color: c.neutralSecondary }}>
-                • {med.tracked.toLocaleString()}
-              </Box>
-            </Typography>
-            {portrait && (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%' }}>
-                {searchCtl}
-                {siteFilterCtl}
-              </Box>
-            )}
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', minWidth: 0 }}>
+            <Headline count={med.tracked.toLocaleString()}>Animals</Headline>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%', minWidth: 0 }}>
+              {searchCtl}
+              <Box sx={{ flexShrink: 0, maxWidth: '50%', minWidth: 0 }}>{siteFilterCtl}</Box>
+            </Box>
           </Box>
         }
-        action={
-          portrait ? undefined : (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              {siteFilterCtl}
-              {searchCtl}
-            </Box>
-          )
-        }
-        titleMb={3}
+        titleMb={1}
       >
         {rows.length ? (
-          <DetailTable
+          <CardTable
+            identityField='name'
             columns={columns}
             rows={tbl.rows}
             total={tbl.total}
@@ -3161,8 +3154,6 @@ const PrescriptionDetail: React.FC<{ med: RxMedicine; rx: RxProgram; onBack: () 
             setPaginationModel={tbl.setPaginationModel}
             sortModel={tbl.sortModel}
             handleSortModel={tbl.handleSortModel}
-            rowHeight={146} // 94px animal-card block + breathing room (table standard)
-            stickyFields={['name']} // HARD RULE: identity columns pinned when the table scrolls
             onRowClick={(p: { row: PreventiveTypeAnimal }) => setDrill(p.row)}
           />
         ) : (
@@ -3182,7 +3173,6 @@ const PrescriptionDetail: React.FC<{ med: RxMedicine; rx: RxProgram; onBack: () 
  *  first) + Most Used trend. Cure frame — usage and recency, no coverage/overdue columns. */
 const PrescriptionIndex: React.FC<{ rx: RxProgram; onPick: (name: string) => void }> = ({ rx, onPick }) => {
   const { txt, c } = useCells()
-  const portrait = useMediaQuery('(orientation: portrait)')
   const [q, setQ] = useState('')
   const [statusSheet, setStatusSheet] = useState<RxSheetTab | null>(null)
 
@@ -3203,7 +3193,7 @@ const PrescriptionIndex: React.FC<{ rx: RxProgram; onPick: (name: string) => voi
   }, [rx])
 
   const num = (v: number, color: string, weight = 600) => (
-    <Typography sx={{ fontSize: '1rem', fontWeight: weight, color, fontVariantNumeric: 'tabular-nums' }}>{v}</Typography>
+    <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: weight, color, fontVariantNumeric: 'tabular-nums' }}>{v}</Typography>
   )
 
   const columns: GridColDef[] = [
@@ -3247,10 +3237,10 @@ const PrescriptionIndex: React.FC<{ rx: RxProgram; onPick: (name: string) => voi
   const w = wordingFor('prescription', 'ongoing')
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       {/* Total-prescriptions stat retired (demo review 2026-09-04: "Animals treated yes,
           total prescriptions NO") — the prescription list stays reachable as a sheet tab. */}
-      <SignalsBand
+      <SignalsGrid
         cells={[
           { key: 'animals', label: 'Animals Treated', count: rx.summary.animalsTreated, tone: 'neutral', onOpen: () => setStatusSheet('animals') },
           { key: 'd30', label: 'Given in Last 30 Days', count: rx.summary.given30, tone: 'neutral', onOpen: () => setStatusSheet('d30') },
@@ -3259,24 +3249,19 @@ const PrescriptionIndex: React.FC<{ rx: RxProgram; onPick: (name: string) => voi
         ]}
       />
       <RxStatusSheet openTab={statusSheet} rx={rx} onClose={() => setStatusSheet(null)} />
-      {/* Portrait: title row, then full-width search (shipped two-row grammar). */}
+      {/* Phone: title row, then full-width search; the medicine table renders as cards. */}
       <SectionCard
         title={
-          <Box sx={{ display: 'flex', flexDirection: portrait ? 'column' : 'row', gap: 4, width: portrait ? '100%' : undefined, minWidth: 0 }}>
-            <Typography sx={{ fontSize: '20px', fontWeight: 600, whiteSpace: 'nowrap' }}>
-              Medicines{' '}
-              <Box component='span' sx={{ fontSize: '15px', fontWeight: 500, color: c.neutralSecondary }}>
-                • {rx.medicines.length}
-              </Box>
-            </Typography>
-            {portrait && <TableSearch value={q} onChange={setQ} placeholder='Search medicines…' grow />}
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', minWidth: 0 }}>
+            <Headline count={rx.medicines.length}>Medicines</Headline>
+            <TableSearch value={q} onChange={setQ} placeholder='Search medicines…' grow />
           </Box>
         }
-        action={portrait ? undefined : <TableSearch value={q} onChange={setQ} placeholder='Search medicines…' />}
-        titleMb={3}
+        titleMb={2}
       >
         {rows.length ? (
-          <DetailTable
+          <CardTable
+            identityField='name'
             columns={columns}
             rows={tbl.rows}
             total={tbl.total}
@@ -3320,7 +3305,6 @@ const ClinicalMergedPanel: React.FC<{
   onRange: (r: RangeSelection) => void
 }> = ({ symptoms, diagnosis, range, onRange }) => {
   const { txt, c } = useCells()
-  const portrait = useMediaQuery('(orientation: portrait)')
 
   // 2026-08-27 stakeholder restructure: TWO sub-tabs (Symptoms / Clinical Assessment),
   // each ONE condition-wise table. Top chips, overview cards, animal/record toggle,
@@ -3586,51 +3570,43 @@ const ClinicalMergedPanel: React.FC<{
     }
   ]
 
-  /* ── card header: the two underline sub-tabs (Necropsy pattern) + the standard search pill ── */
-  const domainTabs = (
-    <Box sx={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-      <UnderlineTabs
-        tabs={[
-          { key: 'symptom', label: `Symptoms (${symTypes.length.toLocaleString()})` },
-          { key: 'assessment', label: `Clinical Assessment (${condTypes.length.toLocaleString()})` }
-        ]}
-        value={domain}
-        onChange={k => setDomain(k as Domain)}
+  /* ── card header (phone): the two underline sub-tabs as ONE scrolling rail, then the
+     standard search pill at full width beneath ── */
+  const stackedHeader = (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', minWidth: 0 }}>
+      <TabRail>
+        <UnderlineTabs
+          tabs={[
+            { key: 'symptom', label: `Symptoms (${symTypes.length.toLocaleString()})` },
+            { key: 'assessment', label: `Clinical Assessment (${condTypes.length.toLocaleString()})` }
+          ]}
+          value={domain}
+          onChange={k => setDomain(k as Domain)}
+        />
+      </TabRail>
+      <SearchPill
+        value={q}
+        onChange={setQ}
+        placeholder={domain === 'symptom' ? 'Search symptoms…' : 'Search assessments…'}
+        sx={{ width: '100%', minWidth: 0 }}
       />
     </Box>
   )
 
-  const search = (
-    <SearchPill
-      value={q}
-      onChange={setQ}
-      placeholder={domain === 'symptom' ? 'Search symptoms…' : 'Search assessments…'}
-      sx={portrait ? { flex: '1 1 auto', minWidth: 0 } : { width: 260 }}
-    />
-  )
-
-  const stackedHeader = (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, width: '100%', minWidth: 0 }}>
-      {domainTabs}
-      {search}
-    </Box>
-  )
-
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       {/* headline row — title left, period control right (the Medical Overview pattern;
-          moved off the tab bar on user call 2026-09-02) */}
-      <Box sx={{ pt: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 3, flexWrap: 'wrap' }}>
-        <Typography variant='subtitle1' sx={{ fontSize: '20px', fontWeight: 600, whiteSpace: 'nowrap', color: skin.INK }}>
-          Clinical
-        </Typography>
+          moved off the tab bar on user call 2026-09-02); wraps at 390 */}
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', minWidth: 0 }}>
+        <Headline>Clinical</Headline>
         <DashboardDateRange value={range} onChange={onRange} />
       </Box>
 
-      {/* the ONE table per sub-tab (2026-08-27 restructure) */}
-      <SectionCard title={portrait ? stackedHeader : domainTabs} action={portrait ? undefined : search} titleMb={2}>
+      {/* the ONE table per sub-tab (2026-08-27 restructure) — phone: condition cards */}
+      <SectionCard title={stackedHeader} titleMb={1}>
         {table.total ? (
-          <DetailTable
+          <CardTable
+            identityField='name'
             columns={columns}
             rows={table.rows}
             total={table.total}
@@ -3704,61 +3680,38 @@ const ClinicalMergedPanel: React.FC<{
                       one record isn't a trend — the sheet opens straight on the list.
                       pb keeps clear air between the month axis and the status tabs. */}
                   {sheetSeries.typeTotal > 1 && (
-                  <Box sx={{ px: SHEET_PX, pt: 4, pb: 6 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', mb: 3 }}>
-                      <Typography variant='subtitle1' sx={{ fontWeight: 600, color: skin.INK }}>
-                        Animals Affected by Month
-                      </Typography>
-                      {/* THE standard period control (user call 2026-09-06): pill 1Y|2Y|3Y|Custom +
-                          capped year From/To — TrendRangeTabs' 'All' retired. */}
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, whiteSpace: 'nowrap', flexShrink: 0, '& > *': { flexShrink: 0 } }}>
-                        <ViewToggle
-                          height={CTRL_H}
-                          items={[
-                            { key: 'last_1y', label: '1Y' },
-                            { key: 'last_2y', label: '2Y' },
-                            { key: 'last_3y', label: '3Y' },
-                            { key: 'custom', label: 'Custom' }
-                          ]}
-                          value={sheetRange}
-                          onChange={k => {
-                            setSheetMonth(null)
-                            if (k === 'custom') {
-                              setSheetRange('custom')
-                              if (sheetYearFrom == null && sheetYearTo == null) {
-                                const today = new Date()
-                                setSheetYearFrom(Math.max(sheetYears[sheetYears.length - 1] ?? today.getFullYear(), today.getFullYear() - 4))
-                                setSheetYearTo(today.getFullYear())
-                              }
-                            } else {
-                              setSheetRange(k as 'last_1y' | 'last_2y' | 'last_3y')
+                  <Box sx={{ px: SHEET_PX, pt: 4, pb: 4 }}>
+                    {/* Phone: title, then THE standard period control on its own row(s). */}
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 3, minWidth: 0 }}>
+                      <Typography sx={skin.cardHeadingSx}>Animals Affected by Month</Typography>
+                      <PeriodControl
+                        value={sheetRange}
+                        onChange={k => {
+                          setSheetMonth(null)
+                          if (k === 'custom') {
+                            setSheetRange('custom')
+                            if (sheetYearFrom == null && sheetYearTo == null) {
+                              const today = new Date()
+                              setSheetYearFrom(Math.max(sheetYears[sheetYears.length - 1] ?? today.getFullYear(), today.getFullYear() - 4))
+                              setSheetYearTo(today.getFullYear())
                             }
-                          }}
-                        />
-                        {sheetRange === 'custom' && (
-                          <>
-                            <RangeSelect
-                              value={sheetYearFrom}
-                              onPick={y => {
-                                setSheetYearFrom(y)
-                                setSheetMonth(null)
-                              }}
-                              items={yearItemsFor(sheetYears, sheetYearTo, 5, 'from')}
-                              anyLabel='From'
-                            />
-                            <Typography sx={{ color: skin.FAINT }}>–</Typography>
-                            <RangeSelect
-                              value={sheetYearTo}
-                              onPick={y => {
-                                setSheetYearTo(y)
-                                setSheetMonth(null)
-                              }}
-                              items={yearItemsFor(sheetYears, sheetYearFrom, 5, 'to')}
-                              anyLabel='To'
-                            />
-                          </>
-                        )}
-                      </Box>
+                          } else {
+                            setSheetRange(k)
+                          }
+                        }}
+                        yearFrom={sheetYearFrom}
+                        yearTo={sheetYearTo}
+                        onFrom={y => {
+                          setSheetYearFrom(y)
+                          setSheetMonth(null)
+                        }}
+                        onTo={y => {
+                          setSheetYearTo(y)
+                          setSheetMonth(null)
+                        }}
+                        years={sheetYears}
+                        cap={5}
+                      />
                     </Box>
                     {/* Kit YearLinesChart (THE line standard) — one line per calendar year,
                         Jan–Dec axis; a dot tap scopes the animal list to that month. */}
@@ -3817,7 +3770,7 @@ const ClinicalMergedPanel: React.FC<{
                           titleExtra={
                             <>
                               {a.times > 1 && (
-                                <Typography component='span' sx={{ fontSize: '0.9375rem', color: c.neutralSecondary, whiteSpace: 'nowrap' }}>
+                                <Typography component='span' sx={{ fontSize: `${skin.FS_BODY}px`, color: c.neutralSecondary, whiteSpace: 'nowrap' }}>
                                   ×{a.times}
                                 </Typography>
                               )}
@@ -3840,7 +3793,7 @@ const ClinicalMergedPanel: React.FC<{
                                 <Box sx={{ height: 24, display: 'flex', alignItems: 'center' }}>
                                   <StatusChip label='Resolved' tone='neutral' />
                                 </Box>
-                                <Typography sx={{ fontSize: '14px', lineHeight: '24px', mt: '1px', color: skin.FAINT, whiteSpace: 'nowrap' }}>
+                                <Typography sx={{ fontSize: `${skin.FS_SUB}px`, lineHeight: '20px', color: skin.FAINT, whiteSpace: 'nowrap' }}>
                                   {fmtDate(a.resolvedOn)}
                                 </Typography>
                               </>
@@ -3909,7 +3862,7 @@ const MedicalTab: React.FC<Props> = ({ preventive, clinical, speciesId }) => {
   return (
     // Hero photo provided ONCE for every AnimalCardRow / AnimalIdCard in this tab's tree
     <HeroPhotoContext.Provider value={HERO_PHOTOS[String(speciesId ?? '')]}>
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px`, minWidth: 0 }}>
         {/* Sub-tabs are DOCKED into the shell's main tab bar (user call 2026-09-05) —
             HeaderSubTabs publishes them to the header slot; nothing renders here.
             The period control never rides this tab bar (user call 2026-09-02): Overview and

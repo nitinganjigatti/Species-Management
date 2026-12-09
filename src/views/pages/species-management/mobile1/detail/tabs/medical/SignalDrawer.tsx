@@ -18,8 +18,9 @@ import {
   SheetHeader,
   SheetSection,
   sheetPaperSx,
-  SHEET_PX
-, SheetDrawer} from 'src/views/pages/species-management/mobile1/detail/detailUi'
+  SHEET_PX,
+  SheetDrawer
+} from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import { fmtDate, type SignalAnimal } from './signals'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 
@@ -65,12 +66,12 @@ const StatusPill: React.FC<{ label: string; tone?: SignalAnimal['pillTone'] }> =
     <Box
       component='span'
       sx={{
-        px: 2.5,
+        px: 2,
         py: 0.5,
         borderRadius: '20px',
         backgroundColor: map.bg,
         color: map.fg,
-        fontSize: '14px',
+        fontSize: `${skin.FS_SUB}px`,
         fontWeight: 600,
         whiteSpace: 'nowrap',
         flexShrink: 0
@@ -126,8 +127,8 @@ const AnimalRow: React.FC<{ a: SignalAnimal; last: boolean; onClick?: () => void
               border: `1px solid ${c.SurfaceVariant}`,
               boxShadow: '0 6px 20px rgba(31,81,91,0.18)',
               borderRadius: '8px',
-              p: 4,
-              maxWidth: 380
+              p: `${skin.CARD_PAD}px`,
+              maxWidth: 320
             }
           },
           arrow: {
@@ -137,7 +138,7 @@ const AnimalRow: React.FC<{ a: SignalAnimal; last: boolean; onClick?: () => void
         title={
           <Box>
             {a.chip.items.map(it => (
-              <Typography key={it} sx={{ fontSize: '16px', color: 'inherit', py: 0.75 }}>
+              <Typography key={it} sx={{ fontSize: `${skin.FS_BODY}px`, color: 'inherit', py: 0.75 }}>
                 {it}
               </Typography>
             ))}
@@ -153,7 +154,7 @@ const AnimalRow: React.FC<{ a: SignalAnimal; last: boolean; onClick?: () => void
             borderRadius: '14px',
             backgroundColor: c.Surface,
             border: `1px solid ${c.SurfaceVariant}`,
-            fontSize: '16px',
+            fontSize: `${skin.FS_BODY}px`,
             fontWeight: 600,
             color: c.OnSurfaceVariant,
             whiteSpace: 'nowrap',
@@ -322,13 +323,13 @@ const SignalDrawer: React.FC<{
           />
 
           {dist.length > 0 && (
-            <Box sx={{ px: SHEET_PX, mt: 4 }}>
+            <Box sx={{ px: SHEET_PX, mt: 3 }}>
               <Typography
-                sx={{ fontSize: '14px', fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: c.neutralSecondary, mb: 2 }}
+                sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: c.neutralSecondary, mb: 2 }}
               >
                 {payload.distributionTitle ?? 'Result Distribution'}
               </Typography>
-              <Box sx={{ display: 'flex', height: 30, borderRadius: '8px', overflow: 'hidden' }}>
+              <Box sx={{ display: 'flex', height: 28, borderRadius: `${skin.RADIUS}px`, overflow: 'hidden' }}>
                 {dist.map(d => {
                   const pct = (d.count / distTotal) * 100
 
@@ -342,7 +343,7 @@ const SignalDrawer: React.FC<{
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        fontSize: '14px',
+                        fontSize: `${skin.FS_SUB}px`,
                         fontWeight: 700,
                         whiteSpace: 'nowrap',
                         overflow: 'hidden'
@@ -353,11 +354,11 @@ const SignalDrawer: React.FC<{
                   )
                 })}
               </Box>
-              <Box sx={{ display: 'flex', gap: 4, mt: 1.5, flexWrap: 'wrap' }}>
+              <Box sx={{ display: 'flex', gap: '4px 12px', mt: 1.5, flexWrap: 'wrap' }}>
                 {dist.map(d => (
                   <Typography
                     key={d.label}
-                    sx={{ fontSize: '14px', color: c.neutralSecondary, display: 'inline-flex', alignItems: 'center', gap: 1.5 }}
+                    sx={{ fontSize: `${skin.FS_SUB}px`, color: c.neutralSecondary, display: 'inline-flex', alignItems: 'center', gap: 1.5 }}
                   >
                     <Box component='span' sx={{ width: 9, height: 9, borderRadius: '50%', backgroundColor: d.color, flexShrink: 0 }} />
                     {d.label} {d.count}

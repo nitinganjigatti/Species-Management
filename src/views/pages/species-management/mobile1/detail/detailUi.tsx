@@ -1484,7 +1484,7 @@ export const RowMetaText: React.FC<{ children?: React.ReactNode; strong?: boolea
   return (
     <Typography
       sx={{
-        fontSize: '0.9375rem',
+        fontSize: `${skin.FS_BODY}px`,
         color: strong ? c.OnSurfaceVariant : c.neutralSecondary,
         textAlign: 'right',
         ...(wrap ? {} : { whiteSpace: 'nowrap' })
@@ -1530,45 +1530,62 @@ export const AnimalCardRow: React.FC<{
   const heroPhoto = React.useContext(HeroPhotoContext)
   const s = synthAnimalIdentity(aid)
 
+  // Mobile V1 phone row (390px): the card + trailing chip(s) + chevron share the TOP line;
+  // meta lines drop BELOW the card at full width (left-aligned, wrapping) instead of
+  // squeezing a right-hand column beside a 75px photo card.
   return (
     <Box
       onClick={onClick}
       sx={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 2,
-        py: 4,
+        py: `${skin.CARD_PAD}px`,
+        minWidth: 0,
         borderBottom: last ? 'none' : `0.5px solid ${c.OutlineVariant}`,
         ...(onClick ? { cursor: 'pointer', '&:hover': { backgroundColor: c.Surface } } : {})
       }}
     >
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <AnimalIdCard
-          identifiers={identifiers ?? s.identifiers}
-          // HARD RULE, enforced at the COMPONENT (user call 2026-09-06 — callers kept
-          // leaking a 4-row card): ONE location line only. A row that carries `site`
-          // NEVER shows an enclosure (and the synth backfill is blocked); enclosure
-          // renders only when no site rides the row. Default size = the 75px minimal
-          // card — sheet lists are ALWAYS the minimal card.
-          enclosure={site ? undefined : identifiers ? enclosure : enclosure ?? s.enclosure}
-          site={site}
-          tag={tag ?? s.tag}
-          titleExtra={titleExtra}
-          name={name}
-          age={age}
-          weight={weight}
-          photo={s.hasPhoto ? heroPhoto?.src : undefined}
-          photoPos={heroPhoto?.bgPos}
-          size={size}
-        />
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <AnimalIdCard
+            identifiers={identifiers ?? s.identifiers}
+            // HARD RULE, enforced at the COMPONENT (user call 2026-09-06 — callers kept
+            // leaking a 4-row card): ONE location line only. A row that carries `site`
+            // NEVER shows an enclosure (and the synth backfill is blocked); enclosure
+            // renders only when no site rides the row. Default size = the 75px minimal
+            // card — sheet lists are ALWAYS the minimal card.
+            enclosure={site ? undefined : identifiers ? enclosure : enclosure ?? s.enclosure}
+            site={site}
+            tag={tag ?? s.tag}
+            titleExtra={titleExtra}
+            name={name}
+            age={age}
+            weight={weight}
+            photo={s.hasPhoto ? heroPhoto?.src : undefined}
+            photoPos={heroPhoto?.bgPos}
+            size={size}
+          />
+        </Box>
+        {trailing != null && (
+          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 1, flexShrink: 0, maxWidth: '40%', minWidth: 0 }}>
+            {trailing}
+          </Box>
+        )}
+        {chevron && onClick && <Icon icon='mdi:chevron-right' fontSize='1.25rem' color={c.Outline} style={{ flexShrink: 0 }} />}
       </Box>
-      {(trailing != null || meta != null) && (
-        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 1.5, flexShrink: 0, maxWidth: '45%' }}>
-          {trailing}
+      {meta != null && (
+        <Box
+          sx={{
+            mt: 2,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 0.5,
+            minWidth: 0,
+            '& .MuiTypography-root': { textAlign: 'left', whiteSpace: 'normal', overflowWrap: 'anywhere' }
+          }}
+        >
           {meta}
         </Box>
       )}
-      {chevron && onClick && <Icon icon='mdi:chevron-right' fontSize='1.25rem' color={c.Outline} />}
     </Box>
   )
 }
@@ -1850,10 +1867,10 @@ export const SheetStats: React.FC<{ items: { label: string; value: number | stri
   const c = cc(theme)
 
   return (
+    // Mobile V1: 12px caps that WRAP (3 stats never clip beside the icon + close at 390).
     <Typography
-      noWrap
       sx={{
-        fontSize: '14px',
+        fontSize: `${skin.FS_SUB}px`,
         fontWeight: 600,
         textTransform: 'uppercase',
         letterSpacing: skin.TRACK_CAPS,
@@ -1865,13 +1882,15 @@ export const SheetStats: React.FC<{ items: { label: string; value: number | stri
       {items.map((it, i) => (
         <React.Fragment key={it.label}>
           {i > 0 && (
-            <Box component='span' sx={{ fontSize: '14px', lineHeight: 1, mx: 2, verticalAlign: '-1px' }}>
+            <Box component='span' sx={{ fontSize: `${skin.FS_SUB}px`, lineHeight: 1, mx: 1.5, verticalAlign: '-1px' }}>
               •
             </Box>
           )}
-          {it.label}{' '}
-          <Box component='span' sx={{ fontWeight: 800, color: c.OnSurfaceVariant }}>
-            {it.value}
+          <Box component='span' sx={{ whiteSpace: 'nowrap' }}>
+            {it.label}{' '}
+            <Box component='span' sx={{ fontWeight: 800, color: c.OnSurfaceVariant }}>
+              {it.value}
+            </Box>
           </Box>
         </React.Fragment>
       ))}
@@ -2928,7 +2947,7 @@ export const CollapsibleSearch: React.FC<{
           alignItems: 'center',
           gap: 1.5,
           height: 44,
-          ...(grow ? { flex: '1 1 auto', minWidth: 160 } : { width: collapsedWidth }),
+          ...(grow ? { flex: '1 1 0', minWidth: skin.TAP } : { width: collapsedWidth }),
           maxWidth: '100%',
           px: 3,
           borderRadius: '999px',
@@ -3049,16 +3068,22 @@ export const SheetFilterBar: React.FC<{
         {/* Sheet bodies are WHITE (background.paper) → the on-white search grammar applies:
             the quiet FIELD_BG grey pill, borderless — same as the card tables. */}
         <CollapsibleSearch value={search} onChange={onSearch} placeholder={searchPlaceholder} grow />
+        {/* Mobile V1: facets flex into the row (390px) instead of fixed 210px pills. */}
         {twoFacets && (
-          <CategoryFilter
-            options={facet2Options!}
-            value={facet2Value}
-            onChange={onFacet2!}
-            icon={facet2Icon}
-            placeholder={facet2Placeholder}
-          />
+          <Box sx={{ flex: '1 1 0', minWidth: 0 }}>
+            <CategoryFilter
+              options={facet2Options!}
+              value={facet2Value}
+              onChange={onFacet2!}
+              icon={facet2Icon}
+              placeholder={facet2Placeholder}
+              width='100%'
+            />
+          </Box>
         )}
-        <CategoryFilter options={facetOptions} value={facetValue} onChange={onFacet} icon={facetIcon} placeholder={facetPlaceholder} />
+        <Box sx={{ flex: '1 1 0', minWidth: 0 }}>
+          <CategoryFilter options={facetOptions} value={facetValue} onChange={onFacet} icon={facetIcon} placeholder={facetPlaceholder} width='100%' />
+        </Box>
       </Box>
     </Box>
   )
@@ -3115,7 +3140,22 @@ export function SheetTabs<K extends string>({
   const c = cc(theme)
 
   return (
-    <Box sx={{ px: SHEET_PX, pt: 2, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', borderBottom: `1px solid ${c.SurfaceVariant}` }}>
+    // Mobile V1: ONE rail that scrolls sideways (tab-rail exception) — 5-tab sheets never
+    // wrap into stacked rows; each tab is a 44px tap target.
+    <Box
+      sx={{
+        px: SHEET_PX,
+        display: 'flex',
+        alignItems: 'flex-end',
+        gap: 5,
+        flexWrap: 'nowrap',
+        overflowX: 'auto',
+        scrollbarWidth: 'none',
+        '&::-webkit-scrollbar': { display: 'none' },
+        WebkitOverflowScrolling: 'touch',
+        borderBottom: `1px solid ${c.SurfaceVariant}`
+      }}
+    >
       {tabs.map(t => {
         const active = value === t.key
 
@@ -3126,11 +3166,15 @@ export function SheetTabs<K extends string>({
             role='tab'
             aria-selected={active}
             sx={{
+              minHeight: skin.TAP,
+              display: 'flex',
+              alignItems: 'flex-end',
               pb: 1.5,
+              flexShrink: 0,
               borderBottom: '2.5px solid',
               borderColor: active ? theme.palette.primary.main : 'transparent',
               cursor: 'pointer',
-              transition: 'all 0.15s ease',
+              transition: skin.phoneTransition(['border-color']),
               '&:hover': { borderColor: active ? theme.palette.primary.main : c.OutlineVariant }
             }}
           >

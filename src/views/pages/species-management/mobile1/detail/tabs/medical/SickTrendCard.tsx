@@ -12,8 +12,8 @@ import React, { useMemo, useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import type { SpeciesClinical, SpeciesPreventive } from 'src/lib/api/species-management/detail'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
-import { SectionCard, TrendAreaChart, ViewToggle } from 'src/views/pages/species-management/mobile1/detail/detailUi'
-import { CTRL_H, RangeSelect, yearItemsFor } from 'src/views/pages/species-management/mobile1/detail/tabs/CircleOfLifeTab'
+import { SectionCard, TrendAreaChart } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import PeriodControl from 'src/views/pages/species-management/mobile1/detail/PeriodControl'
 import { computeSickTrend } from './signals'
 import SignalDrawer, { type SignalDrawerPayload } from './SignalDrawer'
 import AnimalHealthRecord from './AnimalHealthRecord'
@@ -71,42 +71,34 @@ const SickTrendCard: React.FC<{
   return (
     <>
       <SectionCard
-        title='Sick Animals Each Month'
-        // THE standard period control (user call 2026-09-06): pill 1Y|2Y|3Y|Custom +
-        // capped year From/To — the CoL/Eggs grammar.
-        action={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, whiteSpace: 'nowrap', flexShrink: 0, '& > *': { flexShrink: 0 } }}>
-            <ViewToggle
-              height={CTRL_H}
-              items={[
-                { key: 'last_1y', label: '1Y' },
-                { key: 'last_2y', label: '2Y' },
-                { key: 'last_3y', label: '3Y' },
-                { key: 'custom', label: 'Custom' }
-              ]}
+        // Mobile V1 (390px): title on its own line, THE standard period control on the
+        // row beneath (pill 1Y|2Y|3Y|Custom; Custom adds the capped From/To row).
+        title={
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', minWidth: 0 }}>
+            <Typography sx={skin.cardHeadingSx}>Sick Animals Each Month</Typography>
+            <PeriodControl
               value={trendRange}
-              onChange={k => (k === 'custom' ? enterCustom() : setTrendRange(k as 'last_1y' | 'last_2y' | 'last_3y'))}
+              onChange={k => (k === 'custom' ? enterCustom() : setTrendRange(k))}
+              yearFrom={yearFrom}
+              yearTo={yearTo}
+              onFrom={setYearFrom}
+              onTo={setYearTo}
+              years={years}
+              cap={CAP}
             />
-            {trendRange === 'custom' && (
-              <>
-                <RangeSelect value={yearFrom} onPick={setYearFrom} items={yearItemsFor(years, yearTo, CAP, 'from')} anyLabel='From' />
-                <Typography sx={{ color: skin.FAINT }}>–</Typography>
-                <RangeSelect value={yearTo} onPick={setYearTo} items={yearItemsFor(years, yearFrom, CAP, 'to')} anyLabel='To' />
-              </>
-            )}
           </Box>
         }
-        titleMb={2}
+        titleMb={3}
       >
         {/* legend — the split is the point of the chart, so it reads before the plot */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', mb: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: '4px 16px', flexWrap: 'wrap', mb: 2 }}>
           {[
             { color: freshColor, label: 'Newly Sick', gloss: 'Fell Sick This Month' },
             { color: carriedColor, label: 'Already Sick', gloss: 'Sick From Last Month' }
           ].map(l => (
             <Box key={l.label} sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
               <Box sx={{ width: 10, height: 10, borderRadius: '3px', backgroundColor: l.color, flexShrink: 0 }} />
-              <Typography variant='body2' sx={{ color: skin.MUTED }}>
+              <Typography sx={{ ...skin.subSx, color: skin.MUTED }}>
                 {l.label}{' '}
                 <Box component='span' sx={{ color: skin.FAINT }}>
                   ({l.gloss})

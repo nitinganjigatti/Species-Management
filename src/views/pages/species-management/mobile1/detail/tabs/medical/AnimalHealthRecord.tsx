@@ -2,17 +2,24 @@
 
 /*
  * Animal health record — the level-4 surface of the hotspot flow (band → sites sheet → site
- * sheet → THIS). A full-width overlay (large dialog, NOT another stacked side sheet): identity
- * header + status, KPI strip, an action column (Active now / Overdue care / Upcoming) and the
- * full filterable timeline. Un-windowed on purpose — the record answers "what is going on with
+ * sheet → THIS). Mobile V1 (390px): a 90vh bottom sheet (kit SheetDrawer) — identity header
+ * + status pinned, then ONE scrolling column: KPI 2×2 grid (kit SignalsGrid), the action
+ * list (Active now / Overdue care / Upcoming) and the full filterable timeline. Un-windowed on purpose — the record answers "what is going on with
  * THIS animal", not "this period".
  */
 import React, { useMemo, useState } from 'react'
-import { Avatar, Box, Dialog, IconButton, MenuItem, Select, Typography } from '@mui/material'
+import { Avatar, Box, IconButton, MenuItem, Select, Typography } from '@mui/material'
 import { alpha, useTheme } from '@mui/material/styles'
 import Icon from 'src/@core/components/icon'
 import type { ClinicalRecord, SpeciesClinical, SpeciesPreventive } from 'src/lib/api/species-management/detail'
-import { EmptyState, SelectChevron, StatusChip } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import {
+  EmptyState,
+  SelectChevron,
+  SheetDrawer,
+  sheetPaperSx,
+  SignalsGrid,
+  StatusChip
+} from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import { fmtDate } from './signals'
 import { buildAdmissions } from '../hospital/hospital'
@@ -281,32 +288,13 @@ const AnimalHealthRecord: React.FC<{
     lab: { bg: c.antzSecondaryBg, fg: theme.palette.secondary.dark }
   }
 
-  const kpi = (value: React.ReactNode, label: string, bad?: boolean) => (
-    <Box
-      sx={{
-        backgroundColor: bad ? c.BgTeritary : c.displaybgPrimary,
-        border: `1px solid ${bad ? 'transparent' : c.SurfaceVariant}`,
-        borderRadius: '12px',
-        px: 4,
-        py: 3
-      }}
-    >
-      <Typography sx={{ fontSize: 24, fontWeight: 700, lineHeight: 1.2, color: bad ? c.Tertiary : c.OnSurfaceVariant }}>
-        {value}
-      </Typography>
-      <Typography sx={{ fontSize: '14px', fontWeight: 600, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: c.neutralSecondary }}>
-        {label}
-      </Typography>
-    </Box>
-  )
-
   const sectionHead = (icon: string, label: string, count: number, color: string) => (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3, px: 3.5 }}>
-      <Icon icon={icon} fontSize={15} color={color} />
-      <Typography sx={{ fontSize: '14px', fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2, px: `${skin.CARD_PAD}px` }}>
+      <Icon icon={icon} fontSize={16} color={color} />
+      <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color }}>
         {label}
       </Typography>
-      <Typography sx={{ fontSize: '15px', color: c.neutralSecondary, ml: 'auto' }}>{count}</Typography>
+      <Typography sx={{ fontSize: `${skin.FS_BODY}px`, color: c.neutralSecondary, ml: 'auto' }}>{count}</Typography>
     </Box>
   )
 
@@ -325,9 +313,9 @@ const AnimalHealthRecord: React.FC<{
         display: 'flex',
         alignItems: 'center',
         gap: 3,
-        borderRadius: '8px',
-        px: 3.5,
-        py: 3.5,
+        borderRadius: `${skin.RADIUS}px`,
+        px: `${skin.CARD_PAD}px`,
+        py: `${skin.CARD_PAD}px`,
         mb: 2,
         backgroundColor: active ? theme.palette.primary.light : 'transparent',
         '&:hover': { backgroundColor: active ? theme.palette.primary.light : c.Surface }
@@ -335,16 +323,16 @@ const AnimalHealthRecord: React.FC<{
     >
       <Icon
         icon={icon}
-        fontSize={22}
+        fontSize={20}
         color={active ? theme.palette.common.white : c.neutralSecondary}
         style={{ flexShrink: 0 }}
       />
       <Box sx={{ minWidth: 0 }}>
-        <Typography sx={{ fontSize: '16px', fontWeight: 600, color: active ? theme.palette.common.white : c.OnSurfaceVariant }} noWrap>
+        <Typography sx={{ fontSize: `${skin.FS_TITLE}px`, fontWeight: 600, color: active ? theme.palette.common.white : c.OnSurfaceVariant }} noWrap>
           {title}
         </Typography>
         <Typography
-          sx={{ fontSize: '15px', color: active ? alpha(theme.palette.common.white, 0.85) : c.neutralSecondary, mt: '2px', lineHeight: 1.5 }}
+          sx={{ fontSize: `${skin.FS_BODY}px`, color: active ? alpha(theme.palette.common.white, 0.85) : c.neutralSecondary, mt: '2px', lineHeight: 1.5 }}
         >
           {sub}
         </Typography>
@@ -353,83 +341,83 @@ const AnimalHealthRecord: React.FC<{
   )
 
   return (
-    <Dialog
+    <SheetDrawer
       open={!!aid}
       onClose={onClose}
-      fullWidth
-      maxWidth='lg'
-      PaperProps={{ sx: { borderRadius: '14px', height: '92vh', backgroundColor: 'common.white', backgroundImage: 'none' } }}
+      // keeps the old dialog's stacking level — it always opens OVER the drill sheets
+      sx={{ zIndex: (t: any) => t.zIndex.modal }}
+      PaperProps={{ sx: { ...sheetPaperSx('xxl'), display: 'flex', flexDirection: 'column', backgroundColor: 'common.white', backgroundImage: 'none' } }}
     >
       {data && (
-        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
-          {/* header */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 4, px: 6, pt: 5, pb: 4 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+          {/* header — identity + status, pinned above the scroller */}
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 3,
+              px: `${skin.BAR_PAD}px`,
+              py: `${skin.CARD_PAD}px`,
+              borderBottom: `1px solid ${c.SurfaceVariant}`,
+              flexShrink: 0
+            }}
+          >
             <Avatar
               src={ANTZ_LOGO}
               alt=''
-              sx={{ width: 56, height: 56, bgcolor: c.Surface, '& img': { objectFit: 'contain', padding: '7px' } }}
+              sx={{ width: 44, height: 44, flexShrink: 0, bgcolor: c.Surface, '& img': { objectFit: 'contain', padding: '6px' } }}
             />
-            <Box sx={{ minWidth: 0 }}>
-              <Typography sx={{ fontSize: 20, fontWeight: 700, color: c.OnSurfaceVariant }} noWrap>
+            <Box sx={{ minWidth: 0, flex: 1 }}>
+              <Typography sx={{ ...skin.titleSx, color: c.OnSurfaceVariant }} noWrap>
                 {data.identity?.name ?? aid}
               </Typography>
-              <Typography sx={{ fontSize: '1rem', color: c.neutralSecondary }}>
+              <Typography sx={{ ...skin.subSx, color: c.neutralSecondary, ...skin.ellipsisSx, display: 'block' }}>
                 {data.identity ? `${data.identity.site} · ${data.identity.enclosure}` : ''}
               </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', mt: 1 }}>
+                <StatusChip label={data.status.label} tone={data.status.tone} />
+                {data.clin.length > 0 && (
+                  <Typography variant='caption' sx={{ color: c.neutralSecondary }}>
+                    Sick{' '}
+                    <Box component='span' sx={{ fontWeight: 700, color: c.Tertiary }}>
+                      {data.clin.length} times
+                    </Box>{' '}
+                    on record
+                  </Typography>
+                )}
+              </Box>
             </Box>
-            <Box sx={{ ml: 'auto', textAlign: 'right', flexShrink: 0 }}>
-              <StatusChip label={data.status.label} tone={data.status.tone} />
-              {data.clin.length > 0 && (
-                <Typography variant='caption' sx={{ display: 'block', color: c.neutralSecondary, mt: 1 }}>
-                  Sick{' '}
-                  <Box component='span' sx={{ fontWeight: 700, color: c.Tertiary }}>
-                    {data.clin.length} times
-                  </Box>{' '}
-                  on record
-                </Typography>
-              )}
-            </Box>
-            <IconButton onClick={onClose} size='small' sx={{ alignSelf: 'flex-start' }}>
+            <IconButton onClick={onClose} aria-label='Close' sx={{ width: skin.TAP, height: skin.TAP, flexShrink: 0, mr: -2, mt: -1 }}>
               <Icon icon='mdi:close' fontSize={20} />
             </IconButton>
           </Box>
 
-          {/* KPI strip — pinned repeat(4,1fr) in BOTH orientations (stat bands never wrap) */}
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 3, px: 6, pb: 5 }}>
-            {kpi(data.active.length, 'Active conditions', data.active.length > 0)}
-            {kpi(data.overdue.length, 'Overdue care', data.overdue.length > 0)}
-            {kpi(data.resolved.length, 'Resolved')}
-            {kpi(data.lastUpdate ? fmtDate(data.lastUpdate.date) : '—', 'Last update')}
-          </Box>
-
-          {/* body — orientation-driven: landscape keeps the rail | timeline columns,
-              portrait stacks them as two independently-scrolling rows (rail on top) */}
-          <Box
-            sx={{
-              flex: 1,
-              overflow: 'hidden',
-              display: 'grid',
-              gridTemplateColumns: '1fr',
-              gridTemplateRows: 'minmax(0, 5fr) minmax(0, 7fr)',
-              borderTop: `1px solid ${c.SurfaceVariant}`,
-              '@media (orientation: landscape)': { gridTemplateColumns: '340px 1fr', gridTemplateRows: '1fr' }
-            }}
-          >
+          {/* body — ONE scrolling column (phone): KPIs, action list, then the timeline */}
+          <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
+            {/* KPI grid — the kit stat strip, 2 columns (label + figure) */}
+            <Box sx={{ px: `${skin.GUTTER}px`, pt: `${skin.GUTTER}px` }}>
+              <SignalsGrid
+                cells={[
+                  { key: 'active', label: 'Active conditions', count: data.active.length },
+                  { key: 'overdue', label: 'Overdue care', count: data.overdue.length },
+                  { key: 'resolved', label: 'Resolved', count: data.resolved.length, tone: 'neutral' },
+                  {
+                    key: 'last',
+                    label: 'Last update',
+                    count: data.lastUpdate ? 1 : 0,
+                    display: data.lastUpdate ? fmtDate(data.lastUpdate.date) : '—',
+                    tone: 'neutral'
+                  }
+                ]}
+              />
+            </Box>
             {/* action column */}
-            <Box
-              sx={{
-                overflowY: 'auto',
-                px: 5,
-                py: 4,
-                borderBottom: `1px solid ${c.SurfaceVariant}`,
-                '@media (orientation: landscape)': { borderBottom: 'none', borderRight: `1px solid ${c.SurfaceVariant}` }
-              }}
-            >
+            <Box sx={{ px: `${skin.GUTTER}px`, py: `${skin.GUTTER}px`, borderBottom: `1px solid ${c.SurfaceVariant}` }}>
               {sectionHead('mdi:heart-pulse', 'Active now', data.active.length, c.Tertiary)}
               {data.activeSymptoms.length > 0 && (
                 <>
                   <Typography
-                    sx={{ fontSize: '14px', fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: c.neutralSecondary, px: 3.5, mb: 1.5 }}
+                    sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: c.neutralSecondary, px: `${skin.CARD_PAD}px`, mb: 1.5 }}
                   >
                     Symptoms
                   </Typography>
@@ -457,7 +445,7 @@ const AnimalHealthRecord: React.FC<{
                 <>
                   {data.activeSymptoms.length > 0 && <Box sx={{ height: 12 }} />}
                   <Typography
-                    sx={{ fontSize: '14px', fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: c.neutralSecondary, px: 3.5, mb: 1.5 }}
+                    sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: c.neutralSecondary, px: `${skin.CARD_PAD}px`, mb: 1.5 }}
                   >
                     Clinical assessments
                   </Typography>
@@ -482,7 +470,7 @@ const AnimalHealthRecord: React.FC<{
                 </>
               )}
 
-              <Box sx={{ height: 20 }} />
+              <Box sx={{ height: 16 }} />
               {sectionHead('mdi:clock-alert-outline', 'Overdue care', data.overdue.length, theme.palette.warning.dark)}
               {data.overdue.length ? (
                 data.overdue.map((o, i) => (
@@ -499,14 +487,14 @@ const AnimalHealthRecord: React.FC<{
                   </React.Fragment>
                 ))
               ) : (
-                <Typography sx={{ fontSize: '15px', color: c.neutralSecondary, display: 'block', mb: 2, px: 3.5 }}>
+                <Typography sx={{ fontSize: `${skin.FS_BODY}px`, color: c.neutralSecondary, display: 'block', mb: 2, px: `${skin.CARD_PAD}px` }}>
                   No care is overdue.
                 </Typography>
               )}
 
               {data.upcoming.length > 0 && (
                 <>
-                  <Box sx={{ height: 20 }} />
+                  <Box sx={{ height: 16 }} />
                   {sectionHead('mdi:calendar-outline', 'Upcoming', data.upcoming.length, theme.palette.secondary.dark)}
                   {data.upcoming.map((u, i) => (
                     <React.Fragment key={`${u.type}-${i}`}>
@@ -518,25 +506,24 @@ const AnimalHealthRecord: React.FC<{
             </Box>
 
             {/* timeline */}
-            <Box sx={{ overflowY: 'auto', px: 6, py: 4 }}>
+            <Box sx={{ px: `${skin.GUTTER}px`, pt: `${skin.GUTTER}px`, pb: `calc(env(safe-area-inset-bottom) + ${skin.GUTTER * 2}px)` }}>
               {/* activity filter — dropdown (never orphans a child: Surgery keeps its parent stay as context) */}
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 4 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', mb: 4, minWidth: 0 }}>
                 <Select
                   size='small'
                   value={tab}
                   onChange={ev => setTab(ev.target.value as typeof tab)}
                   IconComponent={SelectChevron}
                   sx={{
-                    height: skin.CONTROL_H,
-                    minWidth: 280,
+                    height: skin.TAP,
+                    width: '100%',
+                    minWidth: 0,
                     borderRadius: '999px',
                     bgcolor: '#ffffff',
-                    fontSize: '16px',
+                    fontSize: `${skin.FS_BODY}px`,
                     '& .MuiSelect-select': { color: skin.INK2, fontWeight: 500 },
                     '& .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER },
-                    '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER_HOVER },
-                    // portrait: the filter spans the full timeline width (two-row header grammar)
-                    '@media (orientation: portrait)': { width: '100%' }
+                    '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER_HOVER }
                   }}
                 >
                   {(
@@ -550,7 +537,7 @@ const AnimalHealthRecord: React.FC<{
                       { key: 'care', label: 'Preventive care', n: careCount }
                     ] as const
                   ).map(t => (
-                    <MenuItem key={t.key} value={t.key} sx={{ fontSize: '16px' }}>
+                    <MenuItem key={t.key} value={t.key} sx={{ fontSize: `${skin.FS_BODY}px`, minHeight: skin.TAP }}>
                       {t.label}&nbsp;·&nbsp;<b>{t.n}</b>
                     </MenuItem>
                   ))}
@@ -560,7 +547,7 @@ const AnimalHealthRecord: React.FC<{
               {shownEvents.length ? (
                 <Box sx={{ position: 'relative', ml: 1, '&:before': { content: '""', position: 'absolute', left: 8, top: 10, bottom: 10, width: '2px', backgroundColor: c.SurfaceVariant } }}>
                   {shownEvents.map((e, i) => (
-                    <Box key={`${e.date}-${e.title}-${i}`} sx={{ position: 'relative', pl: 8, pb: i === shownEvents.length - 1 ? 0 : 11 }}>
+                    <Box key={`${e.date}-${e.title}-${i}`} sx={{ position: 'relative', pl: 8, pb: i === shownEvents.length - 1 ? 0 : 6, minWidth: 0 }}>
                       <Box
                         sx={{
                           position: 'absolute',
@@ -583,12 +570,12 @@ const AnimalHealthRecord: React.FC<{
                           // surgery entries read as a CARD on their own timeline dot — one
                           // dot + card per surgery, so multiple surgeries in one visit stack cleanly
                           ...(e.kind === 'surgery'
-                            ? { backgroundColor: theme.palette.background.paper, border: `1px solid ${c.OutlineVariant}`, boxShadow: 1, borderRadius: '10px', p: 3.5, maxWidth: 560 }
+                            ? { backgroundColor: theme.palette.background.paper, border: `1px solid ${c.OutlineVariant}`, borderRadius: `${skin.RADIUS}px`, p: `${skin.CARD_PAD}px` }
                             : {})
                         }}
                       >
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5, flexWrap: 'wrap' }}>
-                          <Typography sx={{ fontSize: '15px', fontWeight: 600, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: c.neutralSecondary }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+                          <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 600, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: c.neutralSecondary }}>
                             {e.when}
                           </Typography>
                           {/* hospital stays + surgeries: the tag rides the DATE line (next to the range) */}
@@ -596,10 +583,10 @@ const AnimalHealthRecord: React.FC<{
                             <Box
                               component='span'
                               sx={{
-                                px: 2.25,
+                                px: 2,
                                 py: 0.4,
-                                borderRadius: '10px',
-                                fontSize: '14px',
+                                borderRadius: `${skin.RADIUS}px`,
+                                fontSize: `${skin.FS_SUB}px`,
                                 fontWeight: 700,
                                 textTransform: 'uppercase',
                                 backgroundColor: chipSx[e.kind].bg,
@@ -610,16 +597,16 @@ const AnimalHealthRecord: React.FC<{
                             </Box>
                           )}
                         </Box>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5, mt: 2.5, flexWrap: 'wrap' }}>
-                          <Typography sx={{ fontSize: '17px', fontWeight: 700, color: c.OnSurfaceVariant }}>{e.title}</Typography>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mt: 1.5, flexWrap: 'wrap', minWidth: 0 }}>
+                          <Typography sx={{ fontSize: `${skin.FS_TITLE}px`, fontWeight: 600, color: c.OnSurfaceVariant, overflowWrap: 'anywhere' }}>{e.title}</Typography>
                           {e.chip && e.kind !== 'hospital' && e.kind !== 'surgery' && (
                             <Box
                               component='span'
                               sx={{
-                                px: 2.25,
+                                px: 2,
                                 py: 0.4,
-                                borderRadius: '10px',
-                                fontSize: '14px',
+                                borderRadius: `${skin.RADIUS}px`,
+                                fontSize: `${skin.FS_SUB}px`,
                                 fontWeight: 700,
                                 textTransform: 'uppercase',
                                 backgroundColor: chipSx[e.kind].bg,
@@ -631,7 +618,7 @@ const AnimalHealthRecord: React.FC<{
                           )}
                         </Box>
                         {e.subParts ? (
-                          <Typography sx={{ fontSize: '16px', color: c.neutralSecondary, display: 'block', mt: 2.5 }}>
+                          <Typography sx={{ fontSize: `${skin.FS_BODY}px`, color: c.neutralSecondary, display: 'block', mt: 1.5 }}>
                             {e.subParts.label}
                             <Dot />
                             <Box component='span' sx={{ fontWeight: 700, color: c.OnSurfaceVariant }}>
@@ -639,7 +626,7 @@ const AnimalHealthRecord: React.FC<{
                             </Box>
                           </Typography>
                         ) : e.sub || e.boldLead ? (
-                          <Typography sx={{ fontSize: '16px', color: c.neutralSecondary, display: 'block', mt: 2.5 }}>
+                          <Typography sx={{ fontSize: `${skin.FS_BODY}px`, color: c.neutralSecondary, display: 'block', mt: 1.5, overflowWrap: 'anywhere' }}>
                             {e.boldLead && (
                               <>
                                 <Box component='span' sx={{ fontWeight: 800, color: c.OnSurfaceVariant }}>
@@ -657,12 +644,12 @@ const AnimalHealthRecord: React.FC<{
                           </Typography>
                         ) : null}
                         {e.alert && (
-                          <Typography sx={{ fontSize: '16px', fontWeight: 600, color: c.Tertiary, display: 'block', mt: 1.5 }}>
+                          <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 600, color: c.Tertiary, display: 'block', mt: 1.5 }}>
                             ⚠ {e.alert}
                           </Typography>
                         )}
                         {e.onOpen && (
-                          <Typography sx={{ fontSize: '15px', fontWeight: 700, color: theme.palette.primary.dark, display: 'block', mt: 1.5 }}>
+                          <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 700, color: theme.palette.primary.dark, display: 'block', mt: 1.5 }}>
                             View surgical report ↗
                           </Typography>
                         )}
@@ -674,9 +661,9 @@ const AnimalHealthRecord: React.FC<{
                           onClick={ch.onOpen}
                           sx={{
                             position: 'relative',
-                            mt: 7,
+                            mt: 4,
                             ml: 2,
-                            pl: 7,
+                            pl: 5,
                             pb: 1,
                             borderLeft: `2px solid ${c.SurfaceVariant}`,
                             ...(ch.onOpen ? { cursor: 'pointer' } : {})
@@ -695,19 +682,19 @@ const AnimalHealthRecord: React.FC<{
                               backgroundColor: dotColor[ch.kind]
                             }}
                           />
-                          <Box sx={{ backgroundColor: theme.palette.background.paper, border: `1px solid ${c.OutlineVariant}`, boxShadow: 1, borderRadius: '10px', p: 3.5, maxWidth: 560 }}>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5, flexWrap: 'wrap' }}>
-                              <Typography sx={{ fontSize: '15px', fontWeight: 600, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: c.neutralSecondary }}>
+                          <Box sx={{ backgroundColor: theme.palette.background.paper, border: `1px solid ${c.OutlineVariant}`, borderRadius: `${skin.RADIUS}px`, p: `${skin.CARD_PAD}px`, minWidth: 0 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+                              <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 600, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: c.neutralSecondary }}>
                                 {ch.when}
                               </Typography>
                               {ch.chip && (
                                 <Box
                                   component='span'
                                   sx={{
-                                    px: 2.25,
+                                    px: 2,
                                     py: 0.4,
-                                    borderRadius: '10px',
-                                    fontSize: '14px',
+                                    borderRadius: `${skin.RADIUS}px`,
+                                    fontSize: `${skin.FS_SUB}px`,
                                     fontWeight: 700,
                                     textTransform: 'uppercase',
                                     backgroundColor: chipSx[ch.kind].bg,
@@ -718,15 +705,15 @@ const AnimalHealthRecord: React.FC<{
                                 </Box>
                               )}
                             </Box>
-                            <Typography sx={{ fontSize: '16px', fontWeight: 700, color: c.OnSurfaceVariant, mt: 1.5 }}>{ch.title}</Typography>
+                            <Typography sx={{ fontSize: `${skin.FS_TITLE}px`, fontWeight: 600, color: c.OnSurfaceVariant, mt: 1.5, overflowWrap: 'anywhere' }}>{ch.title}</Typography>
                             {ch.sub && (
-                              <Typography sx={{ fontSize: '16px', color: c.neutralSecondary, mt: 0.75 }}>{ch.sub}</Typography>
+                              <Typography sx={{ fontSize: `${skin.FS_BODY}px`, color: c.neutralSecondary, mt: 0.75, overflowWrap: 'anywhere' }}>{ch.sub}</Typography>
                             )}
                             {ch.alert && (
-                              <Typography sx={{ fontSize: '16px', fontWeight: 600, color: c.Tertiary, mt: 1 }}>⚠ {ch.alert}</Typography>
+                              <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 600, color: c.Tertiary, mt: 1 }}>⚠ {ch.alert}</Typography>
                             )}
                             {ch.onOpen && (
-                              <Typography sx={{ fontSize: '15px', fontWeight: 700, color: theme.palette.primary.dark, mt: 1.5 }}>
+                              <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 700, color: theme.palette.primary.dark, mt: 1.5 }}>
                                 View surgical report ↗
                               </Typography>
                             )}
@@ -743,7 +730,7 @@ const AnimalHealthRecord: React.FC<{
           </Box>
         </Box>
       )}
-    </Dialog>
+    </SheetDrawer>
   )
 }
 
