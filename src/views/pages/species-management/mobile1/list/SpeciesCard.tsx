@@ -153,7 +153,14 @@ const SpeciesCard: React.FC<SpeciesCardProps> = ({ row, onClick, showArrow = fal
       </Box>
 
       {/* ── Below ONE divider: the screen's extra details ── */}
-      {details && <Box sx={{ borderTop: `1px solid ${cc.OutlineVariant}`, p: `${skin.CARD_PAD}px` }}>{details}</Box>}
+      {details && (
+        <>
+          {/* Inset divider (user 2026-12-09): stops CARD_PAD short of both edges, in the lighter
+              SurfaceVariant (the theme's divider token) instead of the card's OutlineVariant border. */}
+          <Box aria-hidden sx={{ mx: `${skin.CARD_PAD}px`, height: '1px', bgcolor: cc.SurfaceVariant }} />
+          <Box sx={{ p: `${skin.CARD_PAD}px` }}>{details}</Box>
+        </>
+      )}
     </Box>
   )
 }
