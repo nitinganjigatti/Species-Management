@@ -286,6 +286,8 @@ export const OPTION_NOTE = NEUTRAL_SEC
 export const OPTION_HAIR = DROPDOWN_BORDER
 /** Option row min height + the Done button height (app 56). */
 export const OPTION_ROW_H = 56
+/** Space between option rows; the straight divider sits in its middle (user 2026-12-09). */
+export const OPTION_ROW_GAP = 8
 /** The Done bar's soft top shadow — the list reads as sliding under it (app TASK_FOOTER_SHADOW). */
 export const SHADOW_FOOTER = '0 -4px 7px rgba(0,0,0,0.06)'
 /** How long the tick shows before a single-choice sheet closes (app PICK_HOLD_MS). */

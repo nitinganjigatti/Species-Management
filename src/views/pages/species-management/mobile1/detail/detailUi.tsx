@@ -312,9 +312,23 @@ const OptionRow: React.FC<{
         py: '8px',
         boxSizing: 'border-box',
         borderRadius: `${skin.RADIUS}px`,
-        borderTop: `1px solid ${line ? skin.OPTION_HAIR : 'transparent'}`,
-        // two picked rows in a row: a gap between the fills, never touching
-        mt: selected && afterSelected ? '4px' : 0,
+        position: 'relative',
+        // Rows sit OPTION_ROW_GAP apart (user 2026-12-09: "more space between rows"); the divider
+        // is a STRAIGHT hairline drawn in the middle of that gap — never the rounded row's own
+        // border (which curved at both ends).
+        mt: first ? 0 : `${skin.OPTION_ROW_GAP}px`,
+        '&::before': line
+          ? {
+              content: '""',
+              position: 'absolute',
+              left: '8px',
+              right: '8px',
+              top: `${-(skin.OPTION_ROW_GAP / 2) - 0.5}px`,
+              height: '1px',
+              bgcolor: skin.OPTION_HAIR,
+              pointerEvents: 'none'
+            }
+          : {},
         bgcolor: selected ? skin.OPTION_ON_WASH : 'transparent',
         opacity: disabled ? 0.5 : 1,
         cursor: disabled ? 'default' : 'pointer',
