@@ -82,6 +82,9 @@ const SpeciesCard: React.FC<SpeciesCardProps> = ({ row, onClick, showArrow = fal
           sx={{
             width: PHOTO_W,
             alignSelf: 'stretch',
+            // Inset from the card edge (user 2026-12-09: "give padding from container") — CARD_PAD on
+            // top / bottom / start; the body's own 12 padding keeps the gap to the names.
+            m: `${skin.CARD_PAD}px 0 ${skin.CARD_PAD}px ${skin.CARD_PAD}px`,
             flexShrink: 0,
             position: 'relative',
             overflow: 'hidden',
