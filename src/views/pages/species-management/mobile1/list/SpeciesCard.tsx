@@ -1,58 +1,64 @@
 'use client'
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// SpeciesCard — Mobile V1's phone replacement for one Species List table row
-// (2026-12-09). ONE kit piece; the list passes data only.
+// SpeciesCard — the antz MOBILE APP's standard species card, used AS IT IS
+// (antz_mobile_app components/SpeciesCardComponent/SpeciesListCardComponent.tsx,
+// list mode), ported to web 2026-12-09 on Nitin's call: "exact component … then below
+// with one divider other details". ONE kit piece; screens pass data.
 //
-//   ┌ photo · Common name  ● EN ················· › ┐
-//   │         Scientific name                       │
-//   │ M 12 · F 10 · U 3 · T 25                       │
-//   ├───────────────────────────────────────────────┤
-//   │ Sites   Enclosures   Births   Deaths           │  ← label + figure cells
-//   └───────────────────────────────────────────────┘
+//   ┌───────┬──────────────────────────────┐
+//   │       │ Common name              246 │  ← Antz_Minor_Medium 16/500 · total Antz_Minor_Title 16/600
+//   │ photo │ Scientific name (italic)     │  ← Antz_Subtext_Regular 12/400 italic
+//   │ 88px  │ [M - 12] [F - 10] [UD - 3]   │  ← sex chips, Antz_Strong 12, pad 4/8, radius 4
+//   ├───────┴──────────────────────────────┤  ← `details` slot (optional; absent = the app card exactly)
+//   │ …details…                            │
+//   └──────────────────────────────────────┘
 //
-// Same data and colour grammar as the iPad table: T bold list-green, births list-green,
-// deaths coral, a genuine zero prints the pale dash. Everything else (CITES, Paired,
-// Sexed %, Chip %, Class) stays behind the tap into the detail page.
+// App geometry kept 1:1: white card, 1px outlineVariant, radius 8 (Spacing.small),
+// 4px gap photo→body (Spacing.mini), body padding 12 (Spacing.body), photo block 88 wide
+// stretching the card's height on a neutral 10% wash, chips 8px below the names.
+// Colours are the app's ROLES mapped to the antz theme tokens of the same value —
+// no hex here (CLAUDE.md).
 // ═══════════════════════════════════════════════════════════════════════════════
 
 import React from 'react'
 import { Box, Typography } from '@mui/material'
+import { useTheme } from '@mui/material/styles'
 import Icon from 'src/@core/components/icon'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
-import { iucnMark, speciesPhotoOf } from 'src/views/pages/species-management/mobile1/list/speciesColumns'
+import { speciesPhotoOf } from 'src/views/pages/species-management/mobile1/list/speciesColumns'
 import type { SpeciesRow } from 'src/views/pages/species-management/mobile1/list/speciesListing.utils'
 
-const PHOTO = 48
+const PHOTO_W = 88
 
-const SpeciesCard: React.FC<{ row: SpeciesRow; onClick: () => void }> = ({ row, onClick }) => {
+export interface SpeciesCardProps {
+  row: SpeciesRow
+  onClick: () => void
+  /** App `showArrow` — the › at the card's end. */
+  showArrow?: boolean
+  /** App `showCount` — the total on the title row. */
+  showCount?: boolean
+  /** Extra content under ONE hairline divider (screen-specific; the app card ends above it). */
+  details?: React.ReactNode
+}
+
+const SpeciesCard: React.FC<SpeciesCardProps> = ({ row, onClick, showArrow = false, showCount = true, details }) => {
+  const theme = useTheme() as any
+  const cc = theme.palette.customColors
   const photo = speciesPhotoOf(row.image)
-  const n = (v: number) => Number(v || 0).toLocaleString()
+  const ink = cc.OnSurfaceVariant
 
-  // M · F · U · T — letters quiet, figures ink; unsexed keeps the darker ink only when > 0
-  // (the number an operator acts on), total bold list-green.
-  const sex = (letter: string, v: number, color: string, weight = 500) => (
-    <Box component='span' sx={{ display: 'inline-flex', alignItems: 'baseline', gap: '4px', whiteSpace: 'nowrap' }}>
-      <Box component='span' sx={{ ...skin.subSx }}>
-        {letter}
-      </Box>
-      <Box component='span' sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: weight, color, fontVariantNumeric: 'tabular-nums' }}>
-        {n(v)}
-      </Box>
-    </Box>
-  )
-  const dot = (
-    <Box component='span' aria-hidden sx={{ ...skin.subSx, color: skin.DASH_INK }}>
-      ·
-    </Box>
-  )
-
-  const stats: { label: string; value: number; color: string }[] = [
-    { label: 'Sites', value: (row.sites || []).length, color: skin.INK2 },
-    { label: 'Enclosures', value: Number(row.enclosures || 0), color: skin.INK2 },
-    { label: 'Births', value: Number(row.births || 0), color: skin.LIST_GREEN },
-    { label: 'Deaths', value: Number(row.deaths || 0), color: skin.CORAL }
+  // The app's chip config — label, wash, ink (app: malechip/femalechip/undeterminedChip/indeterminedChip).
+  const chips: { key: string; label: string; value: number; bg: string; fg: string }[] = [
+    { key: 'male', label: 'M', value: row.male, bg: skin.mixOverWhite(cc.SecondaryContainer, 0.5), fg: cc.addPrimary },
+    { key: 'female', label: 'F', value: row.female, bg: skin.mixOverWhite(cc.Tertiary, 0.3), fg: cc.Tertiary },
+    { key: 'undetermined', label: 'UD', value: row.undetermined, bg: cc.SurfaceVariant, fg: cc.Error },
+    { key: 'indeterminate', label: 'ID', value: Number(row.identified || 0), bg: skin.TABLE_HEAD_BG, fg: cc.OnPrimaryContainer }
   ]
+  const shownChips = chips.filter(c => Number(c.value) > 0)
+
+  const title = row.species_name || row.scientific_name || 'NA'
+  const subtitle = row.scientific_name || 'NA'
 
   return (
     <Box
@@ -61,88 +67,122 @@ const SpeciesCard: React.FC<{ row: SpeciesRow; onClick: () => void }> = ({ row, 
       onClick={onClick}
       onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && onClick()}
       sx={{
-        ...skin.phoneCardSx,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: `${skin.CARD_PAD}px`,
-        minWidth: 0,
+        bgcolor: 'common.white',
+        border: `1px solid ${cc.OutlineVariant}`,
+        borderRadius: `${skin.RADIUS}px`,
+        overflow: 'hidden',
         cursor: 'pointer',
-        ...skin.cardPressSx,
-        '&:hover': { backgroundColor: skin.ROW_HOVER }
+        minWidth: 0,
+        ...skin.cardPressSx
       }}
     >
-      {/* identity */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: `${skin.CARD_PAD}px`, minWidth: 0 }}>
+      {/* ── The app card, as it is ── */}
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: '4px', minWidth: 0 }}>
         <Box
-          component='img'
-          src={photo.src}
-          alt={row.scientific_name || row.species_name || ''}
           sx={{
-            width: PHOTO,
-            height: PHOTO,
+            width: PHOTO_W,
+            alignSelf: 'stretch',
             flexShrink: 0,
-            display: 'block',
+            position: 'relative',
+            overflow: 'hidden',
             borderRadius: `${skin.RADIUS}px`,
-            bgcolor: skin.mixOverWhite(skin.LIST_GREEN, 0.09),
-            objectFit: photo.real ? 'cover' : 'contain',
-            p: photo.real ? 0 : '6px'
+            bgcolor: skin.mixOverWhite(theme.palette.common.black, 0.1), // app: neutralPrimary @ 10%
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center'
           }}
-        />
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-            <Typography sx={{ ...skin.cardHeadingSx, ...skin.ellipsisSx }}>{row.species_name || '—'}</Typography>
-            {iucnMark(row.iucn, `${skin.FS_SUB}px`)}
+        >
+          <Box
+            component='img'
+            src={photo.src}
+            alt={subtitle}
+            sx={
+              photo.real
+                ? { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block' }
+                : { width: 50, height: 50, objectFit: 'contain', display: 'block' }
+            }
+          />
+        </Box>
+
+        <Box sx={{ flex: 1, minWidth: 0, p: '12px' }}>
+          <Box
+            sx={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: shownChips.length ? 'flex-start' : 'center',
+              gap: '8px'
+            }}
+          >
+            <Box sx={{ flexShrink: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <Typography sx={{ fontSize: '16px', fontWeight: 500, color: ink, lineHeight: 1.3 }}>{title}</Typography>
+              <Typography sx={{ fontSize: '12px', fontWeight: 400, color: ink, fontStyle: 'italic', ...skin.ellipsisSx }}>
+                {subtitle}
+              </Typography>
+            </Box>
+            {showCount && (
+              <Typography sx={{ fontSize: '16px', fontWeight: 600, color: ink, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                {Number(row.population || 0).toLocaleString()}
+              </Typography>
+            )}
           </Box>
-          {row.scientific_name && (
-            <Typography sx={{ ...skin.subSx, ...skin.ellipsisSx, fontStyle: 'italic', mt: '2px' }}>{row.scientific_name}</Typography>
+
+          {shownChips.length > 0 && (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '8px 2px', pt: '4px', mt: '8px' }}>
+              {shownChips.map(c => (
+                <Box key={c.key} sx={{ px: '8px', py: '4px', borderRadius: '4px', bgcolor: c.bg }}>
+                  <Typography sx={{ fontSize: '12px', fontWeight: 400, color: c.fg, lineHeight: 1.3, fontVariantNumeric: 'tabular-nums' }}>
+                    {`${c.label} - ${Number(c.value).toLocaleString()}`}
+                  </Typography>
+                </Box>
+              ))}
+            </Box>
           )}
         </Box>
-        <Icon icon='mdi:chevron-right' fontSize='1.25rem' color={skin.DASH_INK} style={{ flexShrink: 0 }} />
-      </Box>
 
-      {/* M · F · U · T on one line (wraps rather than overflowing on very large counts) */}
-      <Box sx={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', columnGap: '8px', rowGap: '2px' }}>
-        {sex('M', row.male, skin.MUTED)}
-        {dot}
-        {sex('F', row.female, skin.MUTED)}
-        {dot}
-        {sex('U', row.undetermined, row.undetermined > 0 ? skin.INK2 : skin.DASH_INK)}
-        {dot}
-        {sex('T', row.population, skin.LIST_GREEN, 700)}
-      </Box>
-
-      {/* Sites · Enclosures · Births · Deaths — label + figure, 4 across (fits 390) */}
-      <Box
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-          borderTop: `1px solid ${skin.HAIR}`,
-          pt: `${skin.CARD_PAD}px`
-        }}
-      >
-        {stats.map((s, i) => (
-          <Box
-            key={s.label}
-            sx={{ minWidth: 0, pl: i === 0 ? 0 : '8px', borderLeft: i === 0 ? 'none' : `1px solid ${skin.HAIR}` }}
-          >
-            <Typography sx={{ ...skin.subSx, ...skin.ellipsisSx }}>{s.label}</Typography>
-            <Typography
-              sx={{
-                fontSize: `${skin.FS_TITLE}px`,
-                fontWeight: s.value > 0 ? 600 : 400,
-                lineHeight: 1.3,
-                mt: '2px',
-                fontVariantNumeric: 'tabular-nums',
-                color: s.value > 0 ? s.color : skin.DASH_INK
-              }}
-            >
-              {s.value > 0 ? s.value.toLocaleString() : '—'}
-            </Typography>
+        {showArrow && (
+          <Box sx={{ display: 'flex', alignItems: 'center', pr: '8px', flexShrink: 0 }}>
+            <Icon icon='mdi:chevron-right' fontSize={24} color={ink} />
           </Box>
-        ))}
+        )}
       </Box>
+
+      {/* ── Below ONE divider: the screen's extra details ── */}
+      {details && <Box sx={{ borderTop: `1px solid ${cc.OutlineVariant}`, p: `${skin.CARD_PAD}px` }}>{details}</Box>}
     </Box>
   )
 }
 
 export default SpeciesCard
+
+/** Species List details row: Sites · Enclosures · Births · Deaths — equal columns, label 12 / figure 14·600,
+ *  births green, deaths coral, a genuine zero prints the pale dash. */
+export const SpeciesCardStats: React.FC<{ row: SpeciesRow }> = ({ row }) => {
+  const stats: { label: string; value: number; color: string }[] = [
+    { label: 'Sites', value: (row.sites || []).length, color: skin.INK2 },
+    { label: 'Enclosures', value: Number(row.enclosures || 0), color: skin.INK2 },
+    { label: 'Births', value: Number(row.births || 0), color: skin.LIST_GREEN },
+    { label: 'Deaths', value: Number(row.deaths || 0), color: skin.CORAL }
+  ]
+
+  return (
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', columnGap: '8px' }}>
+      {stats.map(s => (
+        <Box key={s.label} sx={{ minWidth: 0 }}>
+          <Typography sx={{ ...skin.subSx, ...skin.ellipsisSx }}>{s.label}</Typography>
+          <Typography
+            sx={{
+              fontSize: `${skin.FS_BODY}px`,
+              fontWeight: s.value > 0 ? 600 : 400,
+              lineHeight: 1.4,
+              mt: '2px',
+              fontVariantNumeric: 'tabular-nums',
+              color: s.value > 0 ? s.color : skin.DASH_INK
+            }}
+          >
+            {s.value > 0 ? s.value.toLocaleString() : '—'}
+          </Typography>
+        </Box>
+      ))}
+    </Box>
+  )
+}

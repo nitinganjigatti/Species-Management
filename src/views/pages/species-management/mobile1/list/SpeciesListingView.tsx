@@ -18,7 +18,7 @@ import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import StickyFold from 'src/views/pages/species-management/mobile1/shell/StickyFold'
 import { CardList, CategoryFilter, ListControls, TabRail } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import { type MajorFilterRow } from 'src/views/pages/species-management/mobile1/list/SpeciesListMajorFilters'
-import SpeciesCard from 'src/views/pages/species-management/mobile1/list/SpeciesCard'
+import SpeciesCard, { SpeciesCardStats } from 'src/views/pages/species-management/mobile1/list/SpeciesCard'
 import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
 import {
   SPECIES_SORTS,
@@ -265,10 +265,12 @@ const SpeciesListingView: React.FC<SpeciesListingViewProps> = ({
         ) : (
           <CardList empty='No species match your filters'>
             {cards.map(r => (
-              // SpeciesCard IS the white card (phoneCardSx) — it sits straight in the list
+              // The app's standard species card as it is + the list's details under one divider
               <SpeciesCard
                 key={r.species_id ?? r.id}
                 row={r}
+                showArrow
+                details={<SpeciesCardStats row={r} />}
                 onClick={() => onCellClick({ field: 'species_name', row: r as unknown as Record<string, unknown> })}
               />
             ))}
