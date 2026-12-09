@@ -42,6 +42,12 @@ const composeSpeciesManagementNavigation = () => {
         path: '/species-management/ipad-3/dashboard',
         icon: 'mdi:tablet-cellphone',
         activeWhen: ['/species-management/ipad-3']
+      },
+      {
+        title: 'Mobile V1',
+        path: '/species-management/mobile-v1/dashboard',
+        icon: 'mdi:cellphone',
+        activeWhen: ['/species-management/mobile-v1']
       }
 
       // Version-3 items hidden (2026-08-04) — uncomment to bring them back, pages still exist.
