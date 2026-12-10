@@ -39,12 +39,14 @@ export interface SplitCell {
 const isLive = (v: SplitCell['value']) => v != null && v !== '' && v !== 0 && v !== '0'
 
 /** SplitCells — equal columns of label (12) over figure (14·600). Live tappable cells get a
- *  44px target and the card-press. `columns` defaults to the cell count (max 5 a row). */
-export const SplitCells: React.FC<{ cells: SplitCell[]; columns?: number }> = ({ cells, columns }) => {
+ *  44px target and the card-press. `columns` defaults to the cell count (max 5 a row).
+ *  `size='lg'` = headline figures (FIGURE_FS / 700) — a card's figure row (Age at Death). */
+export const SplitCells: React.FC<{ cells: SplitCell[]; columns?: number; size?: 'md' | 'lg' }> = ({ cells, columns, size = 'md' }) => {
   const cols = columns ?? Math.min(Math.max(cells.length, 1), 5)
+  const lg = size === 'lg'
 
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: '8px', rowGap: '8px' }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: '8px', rowGap: lg ? '12px' : '8px' }}>
       {cells.map(c => {
         const live = isLive(c.value)
         const tap = live && !!c.onClick
@@ -77,9 +79,9 @@ export const SplitCells: React.FC<{ cells: SplitCell[]; columns?: number }> = ({
             <Typography sx={{ ...skin.subSx, ...skin.ellipsisSx, display: 'block' }}>{c.label}</Typography>
             <Typography
               sx={{
-                fontSize: `${skin.FS_BODY}px`,
-                fontWeight: live ? 600 : 400,
-                lineHeight: 1.4,
+                fontSize: lg ? `${FIGURE_FS}px` : `${skin.FS_BODY}px`,
+                fontWeight: live ? (lg ? 700 : 600) : 400,
+                lineHeight: lg ? 1.2 : 1.4,
                 mt: '2px',
                 fontVariantNumeric: 'tabular-nums',
                 color: live ? c.color ?? skin.VALUE : skin.DASH_INK,

@@ -1,9 +1,8 @@
 'use client'
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { Avatar, Box, Button, Checkbox, Divider, IconButton, TextField, Typography, useMediaQuery } from '@mui/material'
+import { Box, Button, Checkbox, Divider, IconButton, TextField, Typography } from '@mui/material'
 import { alpha, useTheme } from '@mui/material/styles'
-import type { GridColDef, GridRenderCellParams } from '@mui/x-data-grid'
 import Icon from 'src/@core/components/icon'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import { BarColumns, FactRows, Slices } from 'src/views/pages/species-management/mobile1/marks'
@@ -22,25 +21,27 @@ import {
   idTypeLabel,
   AnimalCell,
   AnimalIdCard,
+  CardList,
   CategoryFilter,
-  CellText,
   ChartHoverCard,
-  ControlsRow,
-  countCol,
-  DetailTable,
+  ChartSlot,
+  ChartStack,
+  chartScrollWidth,
+  DropChip,
   EmptyState,
   genderTagOf,
   HeroPhotoContext,
+  ListControls,
+  ListHeaderCard,
   ListSheet,
   PillSelect,
+  SignalsGrid,
   synthAnimalIdentity,
-  ViewToggle,
+  TabRail,
   YearLinesChart,
   sheetPaperSx,
   SHEET_PX,
   SheetDrawer,
-  thinScrollbarSx,
-  SectionCard,
   SelectChevron,
   PeriodDropChip,
   OptionSheet
@@ -52,6 +53,18 @@ import {
   type RangeSelection
 } from 'src/views/pages/species-management/mobile1/dashboard/DashboardDateRange'
 import { EMPTY_ANALYSIS, type AnalysisFilter } from 'src/views/pages/species-management/mobile1/list/speciesListing.utils'
+import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
+import type { PeriodKey } from 'src/views/pages/species-management/mobile1/detail/PeriodControl'
+import { TrendPeriodChip } from 'src/views/pages/species-management/mobile1/kit/TrendPeriodChip'
+import { ChipControls, FigureCard, SplitCells, sexSplitCells } from 'src/views/pages/species-management/mobile1/kit/FigureCard'
+import { CountRows, factLine, ToneText } from 'src/views/pages/species-management/mobile1/kit/RecordHead'
+
+// Mobile V1 phone pass (2026-12-10): ONE controls card (Period + Gender drop chips, Other
+// Filters square) → Births / Deaths SignalsGrid (the donut totals) → ChartStack: Births vs
+// Deaths over time = ONE ChartSlot with a Births | Deaths switcher (12-month chart scrolls in
+// its card), By Gender = one slot, then Survival / Cause of Death (CountRows) / Age at Death
+// each its own slot → the births/deaths list as FigureCards (animal card head; deaths lead
+// with Age). Same data, same drills, same sheets.
 
 
 // Shared height for the period controls (toggle / dropdowns / gender filter) so they all align.
@@ -60,19 +73,18 @@ export const CTRL_H = skin.CONTROL_H // 44 — ONE control height everywhere (us
 const TABLE_CTRL_H = 44
 
 // Gender breakdown — donut in the DOMAIN color (green Births / orange Deaths, from theme
-// tokens) so the side-by-side pair reads differently at a glance. Within a donut, gender is
-// an opacity ramp of that one hue: Male 100% · Female 80% · Unsexed 50%.
+// tokens). Within a donut, gender is a lightness ramp of that one hue: Male 100% ·
+// Female 72% · Unsexed 44%. Phone: the BODY only — it rides a ChartSlot (Births | Deaths).
 const GenderPie: React.FC<{
   male: number
   female: number
   other: number
   otherLabel?: string
-  title: string
   centerLabel: string
   accent: string
   /** Slice click → the animals behind that slice ('Male' | 'Female' | otherLabel). */
   onSlice?: (label: string) => void
-}> = ({ male, female, other, otherLabel = 'Unsexed', title, centerLabel, accent, onSlice }) => {
+}> = ({ male, female, other, otherLabel = 'Unsexed', centerLabel, accent, onSlice }) => {
   const raw = [
     { label: 'Male', value: male, fill: accent },
     { label: 'Female', value: female, fill: skin.mixOverWhite(accent, 0.72) },
@@ -80,41 +92,31 @@ const GenderPie: React.FC<{
   ].filter(d => d.value > 0)
   const total = male + female + other
 
-  if (!total) {
-    return (
-      <SectionCard title={title}>
-        <EmptyState message='No gender data for this period' />
-      </SectionCard>
-    )
-  }
+  if (!total) return <EmptyState message='No gender data for this period' />
 
   return (
-    <SectionCard title={title}>
+    <>
       <Slices
         items={raw.map(d => ({ label: d.label, value: d.value }))}
         centre={[total.toLocaleString(), centerLabel]}
         fills={raw.map(d => d.fill)}
         onSelect={onSlice ? sl => onSlice(sl.label) : undefined}
       />
-      {/* Key wears the SAME opacity-ramp fills as the slices (SliceKey would re-derive hues). */}
-      <Box sx={{ display: 'flex', justifyContent: 'center', gap: 4, mt: 1, flexWrap: 'wrap' }}>
+      {/* Key wears the SAME ramp fills as the slices; each key row is a 44px tap target. */}
+      <Box sx={{ display: 'flex', justifyContent: 'center', columnGap: `${skin.BAR_PAD}px`, mt: '4px', flexWrap: 'wrap' }}>
         {raw.map(d => (
           <Box
             key={d.label}
             onClick={onSlice ? () => onSlice(d.label) : undefined}
-            sx={{ display: 'flex', alignItems: 'center', gap: 1.25, cursor: onSlice ? 'pointer' : 'default' }}
+            sx={{ display: 'flex', alignItems: 'center', gap: '6px', minHeight: skin.TAP, cursor: onSlice ? 'pointer' : 'default' }}
           >
             <Box sx={{ width: 10, height: 10, borderRadius: '3px', bgcolor: d.fill }} />
-            <Typography variant='body2' sx={{ color: skin.INK2 }}>
-              {d.label}
-            </Typography>
-            <Typography variant='body2' sx={{ fontWeight: 700, color: skin.INK2, fontVariantNumeric: 'tabular-nums' }}>
-              {d.value.toLocaleString()}
-            </Typography>
+            <Typography sx={{ ...skin.bodySx }}>{d.label}</Typography>
+            <Typography sx={{ ...skin.bodySx, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{d.value.toLocaleString()}</Typography>
           </Box>
         ))}
       </Box>
-    </SectionCard>
+    </>
   )
 }
 
@@ -158,6 +160,33 @@ export const GenderFilter: React.FC<{ selected: string[]; onChange: (s: string[]
       >
         {labelText}
       </Button>
+      <OptionSheet<string>
+        multiple
+        open={open}
+        onClose={() => setOpen(false)}
+        title='Gender'
+        options={GENDER_OPTS.map(o => ({ value: o.key, label: o.label }))}
+        value={selected}
+        onChange={apply}
+      />
+    </>
+  )
+}
+
+/** Mobile V1 Gender drop chip — the GenderFilter's model (Male / Female / Unsexed, multi;
+ *  all three ticked = cleared) on the kit DropChip + OptionSheet, for a ChipControls row. */
+export const GenderChip: React.FC<{ selected: string[]; onChange: (s: string[]) => void }> = ({ selected, onChange }) => {
+  const [open, setOpen] = useState(false)
+  const apply = (next: string[]) => onChange(next.length >= GENDER_OPTS.length ? [] : next)
+  const label = !selected.length
+    ? 'All genders'
+    : GENDER_OPTS.filter(o => selected.includes(o.key))
+        .map(o => o.label)
+        .join(' & ')
+
+  return (
+    <>
+      <DropChip label={label} set={selected.length > 0} onClick={() => setOpen(true)} fill ariaLabel='Gender' />
       <OptionSheet<string>
         multiple
         open={open}
@@ -283,53 +312,27 @@ const fmtYm = (k: string) => {
  *  window (prototype's _buildLastNMonths); everything else shows the months that have data.
  *  `key` keeps the raw "YYYY-MM" so a clicked point can filter the day-level events. */
 
-// Section header — uppercase eyebrow with an optional right-side action (e.g. the shared trend-range tabs).
-const SectionHeader: React.FC<{ title: string; sub?: string; action?: React.ReactNode }> = ({ title, sub, action }) => {
-  const theme = useTheme() as any
-  const cc = theme.palette.customColors as Record<string, string>
-
-  return (
-    <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 3, flexWrap: 'wrap', mt: 2 }}>
-      <Typography variant='caption' sx={{ fontSize: '16px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: skin.TRACK_CAPS, color: cc.OnSurfaceVariant }}>
-        {title}
-      </Typography>
-      {sub && (
-        <Typography variant='caption' sx={{ fontSize: '14px', color: cc.neutralSecondary }}>
-          {sub}
-        </Typography>
-      )}
-      {action && <Box sx={{ ml: 'auto' }}>{action}</Box>}
-    </Box>
-  )
-}
-
-// One trend-chart card — used on both sides of the Births vs Deaths comparison row.
 /* ── Births/Deaths Over Time — THE year-per-line line-graph standard (demo review
    2026-09-04): kit YearLinesChart, one line per calendar year (<=5, capped upstream),
    Jan-Dec axis w/ no year in the labels, tap = pinned year-wise tooltip, dot tap =
-   that year-month's records sheet. ── */
-const YearLinesCard: React.FC<{
-  title: string
+   that year-month's records sheet. Phone: the BODY of the ONE Births | Deaths ChartSlot. ── */
+const YearLinesBody: React.FC<{
   series: YearSeries[]
   accent: string
   noun: string
   empty: string
   onPoint?: (year: number, monthIdx: number) => void
-  /** Title-row right-corner slot (2026-09-07: the expand/collapse icon). */
-  action?: React.ReactNode
-}> = ({ title, series, accent, noun, empty, onPoint, action }) => {
+}> = ({ series, accent, noun, empty, onPoint }) => {
   const cells = series.flatMap(sr => sr.values.filter(v => v > 0))
 
-  // Zero state (user call 2026-09-21): the zero is a FINDING, not missing UI — the pane
-  // keeps its place in the pair and states it as a figure in the side's own hue.
+  // Zero state (user call 2026-09-21): the zero is a FINDING, not missing UI — the view
+  // keeps its place and states it as a figure in the side's own hue.
   if (!cells.length) {
     return (
-      <SectionCard title={title} action={action}>
-        <Box sx={{ minHeight: 240, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1 }}>
-          <Typography sx={{ fontSize: '56px', fontWeight: 600, lineHeight: 1, color: accent }}>0</Typography>
-          <Typography sx={{ fontSize: '15px', color: 'customColors.neutralSecondary' }}>{empty}</Typography>
-        </Box>
-      </SectionCard>
+      <Box sx={{ minHeight: 200, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+        <Typography sx={{ fontSize: '56px', fontWeight: 600, lineHeight: 1, color: accent }}>0</Typography>
+        <Typography sx={{ ...skin.bodySx, color: 'customColors.neutralSecondary' }}>{empty}</Typography>
+      </Box>
     )
   }
 
@@ -339,19 +342,15 @@ const YearLinesCard: React.FC<{
     const rows: { label: string; value: string }[] = []
     series.forEach(sr => sr.values.forEach((v, m) => v > 0 && rows.push({ label: `${MONTHS_S[m]} ${sr.year}`, value: v.toLocaleString() })))
 
-    return (
-      <SectionCard title={title} action={action}>
-        <FactRows rows={rows} />
-      </SectionCard>
-    )
+    return <FactRows rows={rows} />
   }
 
-  return (
-    <SectionCard title={title} action={action}>
-      <YearLinesChart series={series} accent={accent} noun={noun} onPoint={onPoint} />
-    </SectionCard>
-  )
+  return <YearLinesChart series={series} accent={accent} noun={noun} height={240} onPoint={onPoint} />
 }
+
+/** The Over Time slot scrolls the 12-month chart inside its card only when it is a chart. */
+const yearLinesWidth = (series: YearSeries[]) =>
+  series.flatMap(sr => sr.values.filter(v => v > 0)).length >= 3 ? chartScrollWidth(12) : undefined
 
 const MONTHS_S = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -448,7 +447,7 @@ const SURV_BANDS: SurvBand[] = [
   { key: 'over365', label: '365+d', desc: 'Survived over a year', opacity: 0.32, match: d => d > 365 }
 ]
 
-const SurvivalCard: React.FC<{
+const SurvivalBody: React.FC<{
   deaths?: SpeciesDeaths
   onBarClick?: (band: SurvBand) => void
   /** Year-wise breakup rows for a band's tooltip (demo review 2026-09-04). */
@@ -459,167 +458,92 @@ const SurvivalCard: React.FC<{
   const sb = deaths?.survivalBuckets
   const survTotal = sb ? SURV_BANDS.reduce((s, b) => s + (sb[b.key] || 0), 0) : 0
 
-  if (!sb || survTotal <= 0) {
-    return (
-      <SectionCard title='Survival Analysis'>
-        <EmptyState message='No survival data for this period' />
-      </SectionCard>
-    )
-  }
+  if (!sb || survTotal <= 0) return <EmptyState message='No survival data for this period' />
 
+  const max = Math.max(1, ...SURV_BANDS.map(b => sb[b.key] || 0))
+
+  // Phone: five equal columns fit the card (the per-band explainer lines live in the
+  // hover card + drill sheet titles, not under the bars).
   return (
-    <SectionCard title='Survival Analysis'>
-      <Typography variant='caption' sx={{ color: cc.neutralSecondary, display: 'block', mb: 2 }}>
-        Time from accession to death
-      </Typography>
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'flex-end',
-          gap: 2,
-          px: 1,
-          overflowX: 'auto',
-          overflowY: 'hidden',
-          pb: '6px',
-          ...thinScrollbarSx(theme),
-          '& > *': { minWidth: 72 }
-        }}
-      >
-        {(() => {
-          const max = Math.max(1, ...SURV_BANDS.map(b => sb[b.key] || 0))
+    <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: '8px', '& > *': { flex: '1 1 0', minWidth: 0 } }}>
+      {SURV_BANDS.map(b => {
+        const v = sb[b.key] || 0
+        const pct = survTotal ? Math.round((v / survTotal) * 1000) / 10 : 0
+        const bh = v > 0 ? Math.max(6, Math.round((v / max) * 120)) : 0
+        const clickable = v > 0 && !!onBarClick
 
-          return SURV_BANDS.map(b => {
-            const v = sb[b.key] || 0
-            const pct = survTotal ? Math.round((v / survTotal) * 1000) / 10 : 0
-            const bh = v > 0 ? Math.max(6, Math.round((v / max) * 120)) : 0
-            const clickable = v > 0 && !!onBarClick
-
-            return (
-              <ChartHoverCard
-                key={b.key}
-                title={`${b.label} — ${b.desc}`}
-                rows={[
-                  { color: skin.CORAL, label: 'Deaths', value: v.toLocaleString() },
-                  { label: 'Share', value: `${pct}%` },
-                  // year-wise breakup (demo review 2026-09-04) — latest 5 years
-                  ...(yearRowsOf ? yearRowsOf(b).map(r => ({ label: String(r.year), value: r.count.toLocaleString() })) : [])
-                ]}
-                disabled={v === 0}
-              >
+        return (
+          <ChartHoverCard
+            key={b.key}
+            title={`${b.label} — ${b.desc}`}
+            rows={[
+              { color: skin.CORAL, label: 'Deaths', value: v.toLocaleString() },
+              { label: 'Share', value: `${pct}%` },
+              // year-wise breakup (demo review 2026-09-04) — latest 5 years
+              ...(yearRowsOf ? yearRowsOf(b).map(r => ({ label: String(r.year), value: r.count.toLocaleString() })) : [])
+            ]}
+            disabled={v === 0}
+          >
+            <Box
+              onClick={clickable ? () => onBarClick(b) : undefined}
+              sx={{
+                minWidth: 0,
+                minHeight: skin.TAP,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                borderRadius: `${skin.RADIUS}px`,
+                ...(clickable && { cursor: 'pointer', ...skin.cardPressSx, '&:active': { bgcolor: 'customColors.Surface' } })
+              }}
+            >
+              {/* Figures wear the deep death ink (CC rule: brights are fills only). */}
+              <Typography sx={{ ...skin.bodySx, fontWeight: 700, color: skin.CORAL, opacity: v ? 1 : 0.4 }}>{v || '–'}</Typography>
+              <Typography sx={{ ...skin.subSx, mb: '2px', visibility: v > 0 ? 'visible' : 'hidden' }}>{pct}%</Typography>
               <Box
-                onClick={clickable ? () => onBarClick(b) : undefined}
                 sx={{
-                  flex: 1,
-                  minWidth: 0,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  borderRadius: '8px',
-                  ...(clickable && {
-                    cursor: 'pointer',
-                    transition: 'background-color 0.15s ease',
-                    '&:hover': { bgcolor: 'customColors.Surface' }
-                  })
+                  width: '100%',
+                  maxWidth: 56,
+                  height: bh,
+                  // Lightness steps flattened over white (CC rule: never opacity).
+                  bgcolor: skin.mixOverWhite(cc.Tertiary, b.opacity),
+                  borderRadius: '4px 4px 0 0'
                 }}
-              >
-                {/* Figures wear the deep death ink (CC rule: brights are fills only). */}
-                <Typography variant='subtitle2' sx={{ fontWeight: 700, color: skin.CORAL, opacity: v ? 1 : 0.4 }}>
-                  {v || '–'}
-                </Typography>
-                <Typography variant='caption' sx={{ color: cc.neutralSecondary, mb: 0.5, visibility: v > 0 ? 'visible' : 'hidden' }}>
-                  {pct}%
-                </Typography>
-                <Box
-                  sx={{
-                    width: '100%',
-                    maxWidth: 56,
-                    height: bh,
-                    // Lightness steps flattened over white (CC rule: never opacity) —
-                    // the band's old opacity value doubles as the mix strength.
-                    bgcolor: skin.mixOverWhite(cc.Tertiary, b.opacity),
-                    borderRadius: '4px 4px 0 0'
-                  }}
-                />
-                <Typography variant='caption' sx={{ fontWeight: 700, color: skin.CORAL, mt: 0.75, whiteSpace: 'nowrap' }}>
-                  {b.label}
-                </Typography>
-                <Typography variant='caption' sx={{ color: cc.neutralSecondary, textAlign: 'center', lineHeight: 1.2, mt: 0.25, minHeight: 32 }}>
-                  {b.desc}
-                </Typography>
-              </Box>
-              </ChartHoverCard>
-            )
-          })
-        })()}
-      </Box>
-    </SectionCard>
+              />
+              <Typography sx={{ ...skin.subSx, fontWeight: 700, color: skin.CORAL, mt: '4px', whiteSpace: 'nowrap' }}>{b.label}</Typography>
+            </Box>
+          </ChartHoverCard>
+        )
+      })}
+    </Box>
   )
 }
 
-const CauseOfDeathCard: React.FC<{ deaths?: SpeciesDeaths; onOpenCause: (manner: string) => void }> = ({ deaths, onOpenCause }) => {
-  const theme = useTheme() as any
-  const cc = theme.palette.customColors as Record<string, string>
+// Cause of Death — ranked label · count rows (the kit CountRows), each opening its deaths
+// sheet; the first 8 show, the rest behind "View all".
+const CauseOfDeathBody: React.FC<{ deaths?: SpeciesDeaths; onOpenCause: (manner: string) => void }> = ({ deaths, onOpenCause }) => {
   const [showAllCauses, setShowAllCauses] = useState(false)
 
-  if (!deaths?.byManner?.length) {
-    return (
-      <SectionCard title='Cause of Death' sx={{ flex: 1 }}>
-        <EmptyState message='No cause-of-death data for this period' />
-      </SectionCard>
-    )
-  }
+  if (!deaths?.byManner?.length) return <EmptyState message='No cause-of-death data for this period' />
 
   const all = deaths.byManner.map(m => ({ label: m.manner, count: m.count })).sort((a, b) => b.count - a.count)
   const data = showAllCauses ? all : all.slice(0, 8)
 
   return (
-    <SectionCard
-      sx={{ flex: 1 }}
-      title='Cause of Death'
-      action={
-        all.length > 8 ? (
-          <Typography
-            variant='caption'
-            onClick={() => setShowAllCauses(v => !v)}
-            sx={{ cursor: 'pointer', fontWeight: 600, color: theme.palette.primary.main }}
-          >
-            {showAllCauses ? 'View less' : `View more (${all.length - 8})`}
-          </Typography>
-        ) : undefined
-      }
-    >
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
-        {data.map(d => (
-          // Standard pill grammar (2026-08-31): white ground, hairline, quiet hover,
-          // count in the deep death ink — no brights as type, no green-tinted fill.
-          <Box
-            key={d.label}
-            onClick={() => onOpenCause(d.label)}
-            sx={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 1.5,
-              px: 3.5,
-              height: 40,
-              borderRadius: '999px',
-              border: `1px solid ${skin.HAIR}`,
-              backgroundColor: '#ffffff',
-              cursor: 'pointer',
-              userSelect: 'none',
-              ...skin.cardPressSx,
-              '&:hover': { backgroundColor: skin.ROW_HOVER }
-            }}
-          >
-            <Typography sx={{ fontSize: '15px', fontWeight: 500, color: skin.INK2, whiteSpace: 'nowrap' }}>
-              {d.label}
-            </Typography>
-            <Box component='span' sx={{ fontSize: '15px', fontWeight: 700, color: skin.CORAL, fontVariantNumeric: 'tabular-nums' }}>
-              {d.count}
-            </Box>
-          </Box>
-        ))}
-      </Box>
-    </SectionCard>
+    <CountRows
+      rows={[
+        ...data.map(d => ({ key: d.label, label: d.label, value: d.count, onClick: () => onOpenCause(d.label) })),
+        ...(all.length > 8
+          ? [
+              {
+                key: '__more',
+                label: <ToneText tone='accent'>{showAllCauses ? 'View less' : `View all ${all.length}`}</ToneText>,
+                value: '',
+                onClick: () => setShowAllCauses(v => !v)
+              }
+            ]
+          : [])
+      ]}
+    />
   )
 }
 
@@ -776,9 +700,9 @@ const AGE_BUCKETS: { label: string; lo: number; hi: number }[] = [
 ]
 
 // Age at Death — the clubbed Lifespan story (stakeholder call 2026-08-27: Death and
-// Lifespan are ONE section now). Figures on one line, the distribution as Naveen's
-// columns, each bucket drilling to its animals.
-const AgeAtDeathSection: React.FC<{ deaths: LifecycleDeath[] }> = ({ deaths }) => {
+// Lifespan are ONE section now). Phone: the BODY of its ChartSlot — the four figures 2 × 2,
+// then the distribution columns, each bucket drilling to its animals.
+const AgeAtDeathBody: React.FC<{ deaths: LifecycleDeath[] }> = ({ deaths }) => {
   const theme = useTheme() as any
   const cc = theme.palette.customColors as Record<string, string>
   const [sheet, setSheet] = useState<SheetView | null>(null)
@@ -800,13 +724,7 @@ const AgeAtDeathSection: React.FC<{ deaths: LifecycleDeath[] }> = ({ deaths }) =
     [aged]
   )
 
-  if (!stats) {
-    return (
-      <SectionCard title='Age at Death'>
-        <EmptyState message='No age-at-death data for this period' />
-      </SectionCard>
-    )
-  }
+  if (!stats) return <EmptyState message='No age-at-death data for this period' />
 
   const openBucket = (label: string, items: (LifecycleDeath & { a: number })[]) =>
     setSheet({
@@ -822,32 +740,26 @@ const AgeAtDeathSection: React.FC<{ deaths: LifecycleDeath[] }> = ({ deaths }) =
     })
 
   const fmtY = (y: number) => `${(+y).toFixed(1)}y`
-  const figures = [
-    { label: 'Avg Adult Lifespan', value: stats.avgAdult != null ? fmtY(stats.avgAdult) : '—', color: theme.palette.secondary.main },
-    { label: 'Average', value: fmtY(stats.avgAll), color: cc.OnSurfaceVariant },
-    { label: 'Longest Lived', value: fmtY(stats.max), color: theme.palette.primary.main },
-    { label: 'Records', value: stats.count.toLocaleString(), color: cc.neutralSecondary }
-  ]
 
   return (
-    <SectionCard title='Age at Death'>
-      <Box sx={{ display: 'flex', gap: 12, rowGap: 4, flexWrap: 'wrap', mb: 4 }}>
-        {figures.map(m => (
-          <Box key={m.label}>
-            <Typography variant='h5' sx={{ fontWeight: 700, color: m.color }}>
-              {m.value}
-            </Typography>
-            <Typography variant='caption' sx={{ color: cc.neutralSecondary, textTransform: 'uppercase', letterSpacing: skin.TRACK_CAPS }}>
-              {m.label}
-            </Typography>
-          </Box>
-        ))}
-      </Box>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.BAR_PAD}px` }}>
+      {/* the four figures, 2 × 2 — label over the headline figure, same inks as before */}
+      <SplitCells
+        size='lg'
+        columns={2}
+        cells={[
+          { key: 'adult', label: 'Avg Adult Lifespan', value: stats.avgAdult != null ? fmtY(stats.avgAdult) : null, color: theme.palette.secondary.main },
+          { key: 'avg', label: 'Average', value: fmtY(stats.avgAll), color: cc.OnSurfaceVariant },
+          { key: 'max', label: 'Longest Lived', value: fmtY(stats.max), color: theme.palette.primary.main },
+          { key: 'n', label: 'Records', value: stats.count, color: cc.neutralSecondary }
+        ]}
+      />
       <BarColumns
         bars={buckets.map(b => [b.label, b.items.length] as [string, number])}
         fill={theme.palette.secondary.main}
         noun='animals'
-        height={220}
+        height={200}
+        minSlot={48}
         onSelect={label => {
           const b = buckets.find(x => x.label === String(label))
           if (b?.items.length) openBucket(b.label, b.items)
@@ -855,7 +767,7 @@ const AgeAtDeathSection: React.FC<{ deaths: LifecycleDeath[] }> = ({ deaths }) =
       />
 
       <ListSheet view={sheet} onClose={() => setSheet(null)} />
-    </SectionCard>
+    </Box>
   )
 }
 
@@ -1054,87 +966,6 @@ const AnimalCardCell: React.FC<{ row: any; mode: CircleSubTab; showSite: boolean
   )
 }
 
-const buildLifecycleColumns = (mode: CircleSubTab, theme: any, hasBreed: boolean, multiSite: boolean, allAid: boolean): GridColDef[] => {
-  const cc = theme.palette.customColors as Record<string, string>
-  const txt = (v: React.ReactNode, color?: string, weight = 500) => (
-    <CellText color={color} weight={weight}>
-      {v}
-    </CellText>
-  )
-  // Standard animal card column (2026-09-02): serial No dropped, identity = AnimalIdCard.
-  // The card carries enclosure (+ site when the list spans sites) — no separate columns.
-  // No-aid group/unnamed events do NOT force a card: they keep the compact cell.
-  const animal: GridColDef = {
-    flex: 1,
-    minWidth: 380,
-    sortable: false,
-    field: 'animal',
-    headerName: 'Animal Name & ID',
-    renderCell: p =>
-      p.row.aid ? (
-        <AnimalCardCell row={p.row} mode={mode} showSite={multiSite} />
-      ) : (
-        <AnimalIdCell aid={p.row.aid} idv={p.row.idv} idn={p.row.idn} />
-      )
-  }
-  const gender: GridColDef = { width: 110, sortable: false, field: 'g', headerName: 'Gender', renderCell: p => txt(genderLabel(p.row.g)) }
-  const cause: GridColDef = { width: 170, sortable: false, field: 'm', headerName: 'Cause of Death', renderCell: p => txt(p.row.m, cc.Tertiary, 600) }
-  const necropsy: GridColDef = {
-    width: 150,
-    sortable: false,
-    field: 'y',
-    headerName: 'Necropsy',
-    renderCell: p => {
-      const s = necStatusOf(p.row.y)
-      const color = s === 'Completed' ? theme.palette.primary.dark : s === 'Pending' ? theme.palette.warning.main : cc.neutralSecondary
-
-      return txt(s, color, 600)
-    }
-  }
-  // Parent column: shows the parent's profile + name & ID when mapped, else "--" (no lineage in the data yet).
-  const parent = (field: string, header: string): GridColDef => ({
-    width: 200,
-    sortable: false,
-    field,
-    headerName: header,
-    renderCell: p => (p.row[field] ? <AnimalIdCell aid={p.row[field].aid} idv={p.row[field].idv} /> : txt('--', cc.neutralSecondary))
-  })
-
-  if (mode === 'births')
-    return [
-      animal,
-      { width: 165, sortable: false, field: 'd', headerName: 'Date of Birth', renderCell: p => <CellText noWrap>{p.row.d}</CellText> },
-      // Every-row gender badge on the card ⇒ the Gender column dedupes away; it stays
-      // whenever no-aid rows (no badge) are in the list, so nothing is lost.
-      ...(allAid ? [] : [gender]),
-      ...(hasBreed ? [{ width: 130, sortable: false, field: 'b', headerName: 'Breed', renderCell: (p: GridRenderCellParams) => txt(p.row.b) } as GridColDef] : []),
-      parent('mother', 'Mother'),
-      parent('father', 'Father')
-    ]
-
-  if (mode === 'lifespan')
-    return [
-      animal,
-      { width: 120, sortable: false, field: 'a', headerName: 'Age at Death', renderCell: p => txt(p.row.a != null ? `${p.row.a}y` : '-', theme.palette.secondary.main, 700) },
-      { width: 165, sortable: false, field: 'd', headerName: 'Date of Death', renderCell: p => <CellText noWrap>{p.row.d}</CellText> },
-      // Death rows wear the mortality badge (never gender) — the Gender column stays.
-      gender,
-      cause,
-      necropsy
-    ]
-
-  // Deaths clubbed with lifespan: age-at-death (teal, the old Lifespan lead figure) and
-  // the death date ride the death table itself.
-  return [
-    animal,
-    { width: 130, sortable: false, field: 'a', headerName: 'Age at Death', renderCell: p => txt(p.row.a != null ? `${p.row.a}y` : '—', theme.palette.secondary.main, 700) } as GridColDef,
-    { width: 165, sortable: false, field: 'd', headerName: 'Date of Death', renderCell: (p: GridRenderCellParams) => <CellText noWrap>{p.row.d}</CellText> } as GridColDef,
-    gender,
-    cause,
-    necropsy
-  ]
-}
-
 // ── Site-wise rollup (one row per site) ─────────────────────────────────────────
 // Aggregates the SAME (already period/gender/filter-scoped) events the animal table receives,
 // so the two views always reconcile. Columns adapt per sub-tab, mirroring the animal table.
@@ -1209,149 +1040,46 @@ const buildSiteRows = (events: (LifecycleBirth | LifecycleDeath)[], mode: Circle
   return out.sort((a, b) => key(b) - key(a))
 }
 
-// Sticky site identity cell — mirrors AnimalIdCell's avatar + label layout.
-const SiteIdCell: React.FC<{ site: string }> = ({ site }) => {
-  const theme = useTheme() as any
-  const cc = theme.palette.customColors as Record<string, string>
-
-  return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, py: 1, minWidth: 0 }}>
-      {/* VISIBLE icon chip (user call 2026-09-05 — the pale Surface avatar read as blank);
-          the Lab request-cell grammar: tinted square, deep-ink mark. */}
-      <Box
-        sx={{
-          width: 40,
-          height: 40,
-          flexShrink: 0,
-          borderRadius: '8px',
-          backgroundColor: cc.displaybgPrimary,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center'
-        }}
-      >
-        <Icon icon='mdi:map-marker-outline' fontSize={20} color={cc.OnPrimaryContainer} />
-      </Box>
-      <Typography sx={{ fontSize: '1rem', fontWeight: 600, color: cc.OnSurfaceVariant }} noWrap>
-        {site}
-      </Typography>
-    </Box>
-  )
-}
-
-const buildSiteColumns = (mode: CircleSubTab, theme: any, hasBreed: boolean): GridColDef[] => {
-  const cc = theme.palette.customColors as Record<string, string>
-  const txt = (v: React.ReactNode, color?: string, weight = 500) => (
-    <CellText color={color} weight={weight}>
-      {v}
-    </CellText>
-  )
-  // NO serial numbers (demo-review hard rule 2026-09-04; DetailTable also enforces it).
-  const site: GridColDef = { width: 360, sortable: false, field: 'site', headerName: 'Site', renderCell: p => <SiteIdCell site={p.row.site} /> }
-  const enclosures: GridColDef = { width: 120, sortable: false, field: 'enclosures', headerName: 'Enclosures', renderCell: p => txt(Number(p.row.enclosures || 0).toLocaleString(), undefined, 600) }
-  const num = (field: string, header: string, color: string): GridColDef => ({
-    width: 100,
-    sortable: false,
-    field,
-    headerName: header,
-    renderCell: p => txt(Number(p.row[field] || 0).toLocaleString(), color, 600)
-  })
-  // THE full gender anatomy (the Pairing/Housing table standard, user call 2026-09-05):
-  // M | F | UD | ID | G via the kit countCol — zeros print the pale dash.
-  const sexes: GridColDef[] = [countCol('male', 'M'), countCol('female', 'F'), countCol('ud', 'UD'), countCol('ind', 'ID'), countCol('grp', 'G')]
-  const years = (field: string, header: string, color: string): GridColDef => ({
-    width: 110,
-    sortable: false,
-    field,
-    headerName: header,
-    renderCell: p => txt(p.row[field] != null ? `${(p.row[field] as number).toFixed(1)}y` : '-', p.row[field] != null ? color : cc.neutralSecondary, 700)
-  })
-
-  if (mode === 'births')
-    return [
-      site,
-      num('count', 'Births', theme.palette.primary.dark),
-      enclosures,
-      ...sexes,
-      ...(hasBreed
-        ? [{ width: 180, sortable: false, field: 'breeds', headerName: 'Breeds', renderCell: (p: GridRenderCellParams) => txt((p.row.breeds as string[])?.join(', ') || '-') } as GridColDef]
-        : [])
-    ]
-
-  if (mode === 'lifespan')
-    return [site, num('records', 'Records', cc.OnSurfaceVariant), years('avgAge', 'Avg age', theme.palette.secondary.main), years('longest', 'Longest', theme.palette.primary.dark), ...sexes]
-
-  // deaths
-  const topCause: GridColDef = { width: 180, sortable: false, field: 'topCause', headerName: 'Top Cause', renderCell: p => txt(p.row.topCause || '-', p.row.topCause ? cc.Tertiary : cc.neutralSecondary, 600) }
-  const necropsy: GridColDef = {
-    width: 150,
-    sortable: false,
-    field: 'necropsy',
-    headerName: 'Necropsy',
-    renderCell: p => {
-      const done = Number(p.row.necropsyDone || 0)
-      const pending = Number(p.row.necropsyPending || 0)
-      if (!done && !pending) return txt('-', cc.neutralSecondary)
-
-      return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-          {done > 0 && (
-            <Typography variant='caption' sx={{ color: theme.palette.primary.dark, fontWeight: 600 }}>
-              {done} completed
-            </Typography>
-          )}
-          {pending > 0 && (
-            <Typography variant='caption' sx={{ color: theme.palette.warning.main, fontWeight: 600 }}>
-              {pending} pending
-            </Typography>
-          )}
-        </Box>
-      )
-    }
-  }
-
-  return [site, num('count', 'Deaths', cc.Tertiary), enclosures, ...sexes, topCause, necropsy]
-}
-
-// Segmented pill toggle — table header controls (dataset mode + Animal/Site view).
-const TABLE_VIEWS: { key: 'animal' | 'site'; label: string; icon: string }[] = [
-  { key: 'animal', label: 'Animal-Wise', icon: 'mdi:paw' },
-  { key: 'site', label: 'Site-Wise', icon: 'mdi:map-marker-outline' }
+// Animal-Wise | Site-Wise — the list's View drop chip.
+const TABLE_VIEWS: { key: 'animal' | 'site'; label: string }[] = [
+  { key: 'animal', label: 'Animal-Wise' },
+  { key: 'site', label: 'Site-Wise' }
 ]
-const TABLE_MODES: { key: CircleSubTab; label: string; icon: string }[] = [
+const TABLE_MODES: { key: CircleSubTab; label: string }[] = [
   // Lifespan tab CLUBBED into Deaths (stakeholder call 2026-08-27) — age-at-death is a
-  // column + filter on the death table now, not a dataset of its own.
-  { key: 'births', label: 'Births', icon: 'mdi:egg-outline' },
-  { key: 'deaths', label: 'Deaths', icon: 'mdi:grave-stone' }
+  // figure + filter on the death list now, not a dataset of its own.
+  { key: 'births', label: 'Births' },
+  { key: 'deaths', label: 'Deaths' }
 ]
 
 const eventHaystack = (e: any) =>
   [e.idv, e.idn, e.aid, e.s, e.e, e.m, e.y, e.b, e.d, e.a].filter(v => v != null).join(' ').toLowerCase()
 
+/* ── The births / deaths list (Mobile V1): ONE white header card — Births | Deaths
+   underline tabs with live counts over the control row (View + Age drop chips, expanding
+   search) — then one card per record on the ground:
+   · animal-wise: the animal card on top (real ids, gender badge on births / mortality
+     badge on deaths); deaths lead with Age at Death as the key figure (teal), quiet lines
+     = date · gender, then cause (coral) · necropsy (its status ink); births = date ·
+     breed, then the parents when mapped.
+   · site-wise: the site's births / deaths figure, enclosures (+ top cause / necropsy /
+     breeds) on the quiet line, M · F · UD · ID · G under the hairline; tap → animal-wise
+     scoped to that site (unchanged drill). ── */
 const AnimalEventsTable: React.FC<{
   events: (LifecycleBirth | LifecycleDeath)[]
   mode: CircleSubTab
   onModeChange: (m: CircleSubTab) => void
-  /** Row counts for all three datasets — shown live in the mode tabs. */
+  /** Row counts for the datasets — shown live in the mode tabs. */
   counts: Record<CircleSubTab, number>
   viewMode: 'animal' | 'site'
   onViewModeChange: (v: 'animal' | 'site') => void
   onDrillSite: (site: string) => void
-  /** The MIRRORED page-level period filter (demo review 2026-09-04) — replaces the old
-   *  table-scoped year dropdown so one window governs charts AND table. */
-  periodCtl?: React.ReactNode
-}> = ({ events, mode, onModeChange, counts, viewMode, onViewModeChange, onDrillSite, periodCtl }) => {
+}> = ({ events, mode, onModeChange, counts, viewMode, onViewModeChange, onDrillSite }) => {
   const theme = useTheme() as any
   const cc = theme.palette.customColors as Record<string, string>
-
-  // Portrait: tabs + controls don't fit one line — stack them as two deliberate
-  // rows inside the card header instead of letting flex-wrap scatter them.
-  const portrait = useMediaQuery('(orientation: portrait)')
   const [pm, setPm] = useState({ page: 0, pageSize: 10 })
   const [q, setQ] = useState('')
-  // Age-at-death bands on Deaths (the clubbed lifespan filter) scope ONLY this table.
-  // The old table-scoped YEAR dropdown is retired (demo review 2026-09-04): the page
-  // period filter is mirrored here instead — one window governs charts AND table.
+  // Age-at-death bands on Deaths (the clubbed lifespan filter) scope ONLY this list.
   const [ageBand, setAgeBand] = useState<string | null>(null)
   useEffect(() => {
     if (mode !== 'deaths') setAgeBand(null)
@@ -1369,12 +1097,10 @@ const AnimalEventsTable: React.FC<{
     return list
   }, [events, ageBand, mode])
 
-  const hasBreed = mode === 'births' && events.some(e => (e as LifecycleBirth).b)
   const siteRows = useMemo(() => buildSiteRows(scoped, mode), [scoped, mode])
 
-  // Card context (site rule): the card wears Site only when the list the user sees spans
-  // >1 site — a site-scoped list never repeats its own scope on every row. `allAid`
-  // decides whether the Gender column can dedupe into the card's badge (births).
+  // Card context (site rule): the card wears Site only when the visible list spans >1
+  // site. `allAid` = every card carries its gender badge (births drop the Gender fact).
   const multiSite = useMemo(() => new Set(scoped.map(e => e.s).filter(Boolean)).size > 1, [scoped])
   const allAid = useMemo(() => scoped.length > 0 && scoped.every(e => !!e.aid), [scoped])
 
@@ -1384,124 +1110,141 @@ const AnimalEventsTable: React.FC<{
     return query ? scoped.filter(e => eventHaystack(e).includes(query)) : scoped
   }, [isSite, siteRows, scoped, query])
 
-  useEffect(() => { setPm(p => ({ ...p, page: 0 })) }, [events, query, viewMode, ageBand])
-  const columns = useMemo(
-    () => (isSite ? buildSiteColumns(mode, theme, hasBreed) : buildLifecycleColumns(mode, theme, hasBreed, multiSite, allAid)),
-    [isSite, mode, theme, hasBreed, multiSite, allAid]
-  )
+  useEffect(() => {
+    setPm(p => ({ ...p, page: 0 }))
+  }, [events, query, viewMode, ageBand])
   const start = pm.page * pm.pageSize
-  const rows = (filtered as any[]).slice(start, start + pm.pageSize).map((e, i) => ({ ...e, id: start + i }))
+  const page = (filtered as any[]).slice(start, start + pm.pageSize)
 
-  // Left-side mode tabs (replace the "Animals · N" heading): underline tabs in the domain
-  // accents with live row counts — Births green · Deaths orange · Lifespan teal.
-  const accents: Record<CircleSubTab, string> = {
-    births: theme.palette.primary.main,
-    deaths: cc.Tertiary,
-    lifespan: theme.palette.secondary.main
-  }
-  const modeTabs = (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-      {TABLE_MODES.map(m => {
-        const active = mode === m.key
-        const accent = accents[m.key]
+  const necInk = (s: string) => (s === 'Completed' ? theme.palette.primary.dark : s === 'Pending' ? theme.palette.warning.main : cc.neutralSecondary)
+  const parentName = (p?: { aid?: string; idv?: string }) => (p ? p.idv || (p.aid ? `AID ${p.aid}` : null) : null)
 
-        return (
-          <Box
-            key={m.key}
-            onClick={() => onModeChange(m.key)}
-            role='tab'
-            aria-selected={active}
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1.25,
-              py: 0.5,
-              borderBottom: '2.5px solid',
-              borderColor: active ? accent : 'transparent',
-              cursor: 'pointer',
-              transition: 'all 0.15s ease',
-              '&:hover': { borderColor: active ? accent : cc.OutlineVariant }
-            }}
-          >
-            <Icon icon={m.icon} fontSize='1.25rem' color={active ? accent : cc.Outline} />
-            <Typography variant='body1' sx={{ fontWeight: 600, color: active ? accent : cc.neutralSecondary, whiteSpace: 'nowrap' }}>
-              {m.label}
-            </Typography>
-            <Typography variant='body1' sx={{ fontWeight: 700, color: active ? accent : cc.Outline, fontVariantNumeric: 'tabular-nums' }}>
-              {counts[m.key].toLocaleString()}
-            </Typography>
-          </Box>
-        )
-      })}
-    </Box>
-  )
-  // ELASTIC (user call 2026-09-05): the search fills the row's free space and yields
-  // only what the other controls need — Custom's year selects squeeze it, never an icon.
-  const searchField = (
-    <SearchPill elastic value={q} onChange={setQ} placeholder={isSite ? 'Search sites…' : 'Search animals…'} height={TABLE_CTRL_H} />
-  )
+  const head = (row: any) =>
+    row.aid ? <AnimalCardCell row={row} mode={mode} showSite={multiSite} /> : <AnimalIdCell aid={row.aid} idv={row.idv} idn={row.idn} />
 
-  const ageFilterCtl = mode === 'deaths' && (
-    <CategoryFilter
-      width={150}
-      options={AGE_BUCKETS.map(b => b.label)}
-      value={ageBand}
-      onChange={v => setAgeBand(v)}
-      placeholder='All ages'
-      icon='mdi:timer-sand'
-    />
-  )
+  const animalCard = (row: any, i: number) => {
+    if (mode === 'births') {
+      const mother = parentName(row.mother)
+      const father = parentName(row.father)
 
-  // Landscape: one row (dropdowns, toggle, search on the header's right).
-  // Portrait: controls wrap — search stretches, dropdowns + toggle follow.
-  // ONE scrolling row — controls never wrap to a second line (user call 2026-09-05).
-  const headerAction = portrait ? (
-    <ControlsRow>
-      {searchField}
-      {periodCtl}
-      {ageFilterCtl}
-      <PillSelect title='View' items={TABLE_VIEWS.map(v => ({ value: v.key, label: v.label, icon: v.icon }))} value={viewMode} onChange={v => onViewModeChange(v as 'animal' | 'site')} height={TABLE_CTRL_H} />
-    </ControlsRow>
-  ) : (
-    <ControlsRow>
-      {periodCtl}
-      {ageFilterCtl}
-      <PillSelect title='View' items={TABLE_VIEWS.map(v => ({ value: v.key, label: v.label, icon: v.icon }))} value={viewMode} onChange={v => onViewModeChange(v as 'animal' | 'site')} height={TABLE_CTRL_H} />
-      {searchField}
-    </ControlsRow>
-  )
+      return (
+        <FigureCard
+          key={`${row.aid || 'b'}-${row.d}-${start + i}`}
+          head={head(row)}
+          lines={[
+            factLine([`Born ${fmtD(row.d)}`, !allAid && genderLabel(row.g), row.b, (row.k || 1) > 1 && `${row.k} animals`]),
+            factLine([mother && `Mother: ${mother}`, father && `Father: ${father}`])
+          ]}
+        />
+      )
+    }
+    const nec = necStatusOf(row.y)
 
-  // Portrait card header: tabs on their own line, controls on the next.
-  const stackedHeader = (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%' }}>
-      {modeTabs}
-      {headerAction}
-    </Box>
-  )
-
-  if (!events.length) {
     return (
-      <SectionCard title={modeTabs} action={<PillSelect title='View' items={TABLE_VIEWS.map(v => ({ value: v.key, label: v.label, icon: v.icon }))} value={viewMode} onChange={v => onViewModeChange(v as 'animal' | 'site')} height={TABLE_CTRL_H} />}>
-        <EmptyState message='No data for this selection' />
-      </SectionCard>
+      <FigureCard
+        key={`${row.aid || 'd'}-${row.d}-${start + i}`}
+        head={head(row)}
+        figure={row.a != null ? `${row.a}y` : undefined}
+        figureColor={theme.palette.secondary.main}
+        figureSub={row.a != null ? 'Age' : undefined}
+        lines={[
+          factLine([fmtD(row.d), genderLabel(row.g)]),
+          factLine([
+            row.m && (
+              <Box component='span' sx={{ color: cc.Tertiary, fontWeight: 600 }}>
+                {row.m}
+              </Box>
+            ),
+            nec !== 'NA' && (
+              <Box component='span' sx={{ color: necInk(nec), fontWeight: 600 }}>
+                Necropsy {nec}
+              </Box>
+            )
+          ])
+        ]}
+      />
     )
   }
 
-  return (
-    <SectionCard title={portrait ? stackedHeader : modeTabs} action={portrait ? undefined : headerAction}>
-      {/* Standard DetailTable: animal view pins the card column via stickyFields (No column
-          dropped — the card IS the identity); site view keeps the No + Site sticky pair. */}
-      <DetailTable
-        columns={columns}
-        rows={rows}
-        total={filtered.length}
-        paginationModel={pm}
-        setPaginationModel={setPm}
-        stickyFields={isSite ? ['site'] : ['animal']}
-        rowHeight={isSite ? undefined : 146}
-        onRowClick={isSite ? (params: { row: { site: string } }) => onDrillSite(params.row.site) : undefined}
+  const siteCard = (r: SiteAgg) => {
+    const encl = `${r.enclosures.toLocaleString()} ${r.enclosures === 1 ? 'enclosure' : 'enclosures'}`
+    const facts =
+      mode === 'births'
+        ? factLine([encl, r.breeds.length ? r.breeds.join(', ') : null])
+        : factLine([
+            encl,
+            r.topCause && (
+              <Box component='span' sx={{ color: cc.Tertiary, fontWeight: 600 }}>
+                {r.topCause}
+              </Box>
+            )
+          ])
+    const nec =
+      mode === 'deaths' && (r.necropsyDone || r.necropsyPending)
+        ? factLine([
+            r.necropsyDone > 0 && (
+              <Box component='span' sx={{ color: theme.palette.primary.dark, fontWeight: 600 }}>
+                {r.necropsyDone} necropsy completed
+              </Box>
+            ),
+            r.necropsyPending > 0 && (
+              <Box component='span' sx={{ color: theme.palette.warning.main, fontWeight: 600 }}>
+                {r.necropsyPending} pending
+              </Box>
+            )
+          ])
+        : null
+
+    return (
+      <FigureCard
+        key={r.site}
+        title={r.site}
+        lines={[facts, nec]}
+        figure={r.count.toLocaleString()}
+        figureColor={mode === 'births' ? theme.palette.primary.dark : cc.Tertiary}
+        figureSub={mode === 'births' ? 'births' : 'deaths'}
+        onClick={() => onDrillSite(r.site)}
+        details={<SplitCells cells={sexSplitCells(r)} />}
       />
-    </SectionCard>
+    )
+  }
+
+  const viewChip = (
+    <PillSelect
+      fill
+      title='View'
+      items={TABLE_VIEWS.map(v => ({ value: v.key, label: v.label }))}
+      value={viewMode}
+      onChange={v => onViewModeChange(v as 'animal' | 'site')}
+    />
+  )
+  const ageChip = mode === 'deaths' && (
+    <CategoryFilter fill options={AGE_BUCKETS.map(b => b.label)} value={ageBand} onChange={v => setAgeBand(v)} placeholder='All ages' title='Age at Death' />
+  )
+
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px`, minWidth: 0 }}>
+      <ListHeaderCard
+        tabs={
+          <TabRail
+            tabs={TABLE_MODES.map(m => ({ key: m.key, label: m.label, count: counts[m.key] }))}
+            value={mode}
+            onChange={onModeChange}
+            equal
+          />
+        }
+      >
+        <ListControls search={q} onSearch={setQ} searchPlaceholder={isSite ? 'Search sites…' : 'Search animals…'}>
+          {viewChip}
+          {ageChip}
+        </ListControls>
+      </ListHeaderCard>
+
+      <CardList empty={events.length ? 'Nothing matches your search' : 'No data for this selection'}>
+        {isSite ? (page as SiteAgg[]).map(siteCard) : page.map(animalCard)}
+      </CardList>
+      <CardPager total={filtered.length} paginationModel={pm} onChange={setPm} />
+    </Box>
   )
 }
 
@@ -1526,10 +1269,6 @@ const CircleOfLifeTab: React.FC<CircleOfLifeTabProps> = ({ births, deaths, lifec
   const [tableView, setTableView] = useState<'animal' | 'site'>('animal')
   const [tableMode, setTableMode] = useState<CircleSubTab>('births')
   const [sheet, setSheet] = useState<SheetView | null>(null)
-  // Births-vs-Deaths expand (user call 2026-09-07): ONE fullscreen-style icon in the
-  // section header — expand stacks the two charts full-width, the icon flips to the
-  // collapse glyph; tap again restores the pair. This section only.
-  const [bvdStacked, setBvdStacked] = useState(false)
 
   const birthEvents = lifecycle?.births || []
   const deathEvents = lifecycle?.deaths || []
@@ -1717,13 +1456,9 @@ const CircleOfLifeTab: React.FC<CircleOfLifeTabProps> = ({ births, deaths, lifec
     setPeriodModeState(m)
   }
 
-  const yearItems = years.map(y => ({ value: y, label: String(y) }))
-  const monthItems = MONTHS.map((m, i) => ({ value: i + 1, label: m }))
-
-  /* THE page-level period filter (demo review 2026-09-04 + user call 2026-09-05):
-     1Y | 2Y | 3Y | Custom tabs. Custom = year From/To selects CAPPED at 5 years, so the
-     year-per-line charts never exceed five lines. Rendered once in the PeriodBand and
-     MIRRORED at the bottom table — one window governs everything. */
+  /* THE page-level period (demo review 2026-09-04 + user call 2026-09-05): 1Y | 2Y | 3Y |
+     Custom years CAPPED at 5, so the year-per-line charts never exceed five lines — the
+     kit TrendPeriodChip (one drop chip + OptionSheet). One window governs everything. */
   const latestYear = years[0]
   const enterCustom = () => {
     setRange({ preset: 'all', start: null, end: null })
@@ -1733,172 +1468,129 @@ const CircleOfLifeTab: React.FC<CircleOfLifeTabProps> = ({ births, deaths, lifec
       setAnalysis(a => ({ ...a, yearFrom: from, yearTo: latestYear, monthFrom: null, monthTo: null }))
     }
   }
-  const CAP = 5
-  const fromItems = yearItemsFor(years, analysis.yearTo, CAP, 'from')
-  const toItems = yearItemsFor(years, analysis.yearFrom, CAP, 'to')
-  const periodCtl = (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, whiteSpace: 'nowrap', '& > *': { flexShrink: 0 } }}>
-      <ViewToggle
-        height={CTRL_H}
-        items={[
-          { key: 'last_1y', label: '1Y' },
-          { key: 'last_2y', label: '2Y' },
-          { key: 'last_3y', label: '3Y' },
-          { key: 'custom', label: 'Custom' }
-        ]}
-        value={periodMode === 'range' ? 'custom' : (range.preset as string)}
-        onChange={k => {
-          if (k === 'custom') enterCustom()
-          else {
-            setAnalysis(a => ({ ...a, yearFrom: null, yearTo: null, monthFrom: null, monthTo: null }))
-            setPeriodModeState('quick')
-            setRange({ preset: k as RangePreset, start: null, end: null })
-          }
-        }}
-      />
-      {periodMode === 'range' && (
-        <>
-          <RangeSelect value={analysis.yearFrom} onPick={v => setPeriod({ yearFrom: v })} items={fromItems} anyLabel='From' />
-          <Typography sx={{ color: cc.neutralSecondary }}>–</Typography>
-          <RangeSelect value={analysis.yearTo} onPick={v => setPeriod({ yearTo: v })} items={toItems} anyLabel='To' />
-        </>
-      )}
-    </Box>
+  const periodKey: PeriodKey = periodMode === 'range' ? 'custom' : ((range.preset as PeriodKey) ?? 'last_3y')
+  const periodChip = (
+    <TrendPeriodChip
+      fill
+      value={periodKey}
+      onChange={k => {
+        if (k === 'custom') enterCustom()
+        else {
+          setAnalysis(a => ({ ...a, yearFrom: null, yearTo: null, monthFrom: null, monthTo: null }))
+          setPeriodModeState('quick')
+          setRange({ preset: k as RangePreset, start: null, end: null })
+        }
+      }}
+      yearFrom={analysis.yearFrom}
+      yearTo={analysis.yearTo}
+      onFrom={v => setPeriod({ yearFrom: v })}
+      onTo={v => setPeriod({ yearTo: v })}
+      years={years}
+      cap={5}
+      defaultKey='last_3y'
+    />
   )
 
-  const groupLabel = (text: string) => (
-    <Typography variant='caption' sx={{ color: cc.neutralSecondary, fontWeight: 600, textTransform: 'uppercase', letterSpacing: skin.TRACK_CAPS }}>
-      {text}
-    </Typography>
-  )
-  const dash = <Typography variant='body2' sx={{ color: cc.neutralSecondary }}>–</Typography>
+  const bothEmpty = !filteredBirths.length && !filteredDeaths.length
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      {/* PART 1 — Control band (shared PeriodBand: split-card layout + squared light-green toggle). */}
-      <PeriodBand
-        periodMode={periodMode}
-        onModeChange={setPeriodMode}
-        range={range}
-        onRangeChange={onRangeChange}
-        genders={genders}
-        onGendersChange={setGenders}
-        extraCount={extraCount}
-        onOpenFilters={() => setFilterOpen(true)}
-        yearFrom={analysis.yearFrom}
-        yearTo={analysis.yearTo}
-        monthFrom={analysis.monthFrom}
-        monthTo={analysis.monthTo}
-        onWindowPatch={setPeriod}
-        yearItems={yearItems}
-        monthItems={monthItems}
-        period={periodCtl}
-      />
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px`, minWidth: 0 }}>
+      {/* The page's controls — ONE white card, ONE row: Period + Gender drop chips sharing
+          the width, Other Filters (Site / Enclosure / Breed / Cause) behind the square. */}
+      <ListHeaderCard>
+        <ChipControls onFilter={() => setFilterOpen(true)} filterCount={extraCount}>
+          {periodChip}
+          <GenderChip selected={genders} onChange={setGenders} />
+        </ChipControls>
+      </ListHeaderCard>
 
-      {/* ── Births vs Deaths — year-per-line pair, ONE page-level period (the band above).
-          Seasonal Breeding/Mortality Pattern cards DELETED (demo review 2026-09-04).
-          The pair ALWAYS stands (user call 2026-09-21): an empty side shows its zero-stat;
-          only BOTH-empty collapses the pair into one strip. */}
-      <SectionHeader title='Births vs Deaths' sub='Same period · aligned months' />
-      {(() => {
-        // The fullscreen-style icon rides EACH card's title row, right corner (user
-        // call 2026-09-07): tap → both charts stack full-width, glyph flips to
-        // collapse; tap again → side-by-side. Either card's icon drives the pair.
-        const expandBtn = (
-          <Box
-            onClick={() => setBvdStacked(s => !s)}
-            role='button'
-            aria-label={bvdStacked ? 'Collapse charts' : 'Expand charts'}
-            sx={{
-              width: 36,
-              height: 36,
-              display: 'grid',
-              placeItems: 'center',
-              borderRadius: '50%',
-              bgcolor: '#ffffff',
-              border: `1px solid ${skin.HAIR}`,
-              cursor: 'pointer',
-              ...skin.cardPressSx,
-              '&:hover': { bgcolor: skin.ROW_HOVER }
-            }}
+      {/* Phone headline: the period's births vs deaths — the same totals the donuts centre on. */}
+      {hasEvents && (
+        <SignalsGrid
+          cells={[
+            { key: 'births', label: 'Births', count: sumK(filteredBirths), tone: 'good' },
+            { key: 'deaths', label: 'Deaths', count: sumK(filteredDeaths), tone: 'critical' }
+          ]}
+        />
+      )}
+
+      <ChartStack>
+        {/* Births vs Deaths over time — sibling graphs of the same data = ONE slot with a
+            switcher (the old side-by-side pair + expand icon). The zero side keeps its
+            zero-stat; only BOTH-empty collapses to one strip. The 12-month chart scrolls
+            inside its card. */}
+        {bothEmpty ? (
+          <CardList empty='No births or deaths in this period' />
+        ) : (
+          <ChartSlot<'births' | 'deaths'>
+            title='Births vs Deaths'
+            views={[
+              { key: 'births', label: 'Births' },
+              { key: 'deaths', label: 'Deaths' }
+            ]}
+            minWidth={k => yearLinesWidth(k === 'deaths' ? deathSeries : birthSeries)}
           >
-            <Icon icon={bvdStacked ? 'mdi:arrow-collapse' : 'mdi:arrow-expand'} fontSize='1.1rem' color={skin.INK2} />
-          </Box>
-        )
+            {k =>
+              k === 'deaths' ? (
+                <YearLinesBody series={deathSeries} accent={cc.Tertiary} noun='deaths' empty='No deaths recorded in this period' onPoint={openDeathYM} />
+              ) : (
+                <YearLinesBody
+                  series={birthSeries}
+                  accent={theme.palette.primary.main}
+                  noun='births'
+                  empty='No births recorded in this period'
+                  onPoint={openBirthYM}
+                />
+              )
+            }
+          </ChartSlot>
+        )}
 
-        if (!filteredBirths.length && !filteredDeaths.length) {
-          return (
-            <Box sx={{ ...skin.cardSx, px: 6, py: 5 }}>
-              <Typography sx={{ fontSize: '16px', fontWeight: 600, color: skin.INK }}>No births or deaths in this period</Typography>
-            </Box>
-          )
-        }
+        <ChartSlot<'births' | 'deaths'>
+          title='By Gender'
+          views={[
+            { key: 'births', label: 'Births' },
+            { key: 'deaths', label: 'Deaths' }
+          ]}
+        >
+          {k =>
+            k === 'deaths' ? (
+              <GenderPie
+                centerLabel='Deaths'
+                accent={cc.Tertiary}
+                male={(deathsData as any)?.byGender?.male || 0}
+                female={(deathsData as any)?.byGender?.female || 0}
+                other={(deathsData as any)?.byGender?.unsexed || 0}
+                onSlice={label => openGenderSlice('deaths', label)}
+              />
+            ) : (
+              <GenderPie
+                centerLabel='Births'
+                accent={theme.palette.primary.main}
+                male={birthsData?.byGender?.male || 0}
+                female={birthsData?.byGender?.female || 0}
+                other={birthsData?.byGender?.undetermined || 0}
+                otherLabel='Undetermined'
+                onSlice={label => openGenderSlice('births', label)}
+              />
+            )
+          }
+        </ChartSlot>
 
-        return (
-      <Box sx={{ display: 'grid', gap: 4, alignItems: 'stretch', gridTemplateColumns: bvdStacked ? '1fr' : '1fr 1fr' }}>
-        <YearLinesCard
-          title='Births Over Time'
-          series={birthSeries}
-          accent={theme.palette.primary.main}
-          noun='births'
-          empty='No births recorded in this period'
-          onPoint={openBirthYM}
-          action={expandBtn}
-        />
-        <YearLinesCard
-          title='Deaths Over Time'
-          series={deathSeries}
-          accent={cc.Tertiary}
-          noun='deaths'
-          empty='No deaths recorded in this period'
-          onPoint={openDeathYM}
-          action={expandBtn}
-        />
-      </Box>
-        )
-      })()}
-      <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, alignItems: 'stretch' }}>
-        <GenderPie
-          title='Births by Gender'
-          centerLabel='Births'
-          accent={theme.palette.primary.main}
-          male={birthsData?.byGender?.male || 0}
-          female={birthsData?.byGender?.female || 0}
-          other={birthsData?.byGender?.undetermined || 0}
-          otherLabel='Undetermined'
-          onSlice={label => openGenderSlice('births', label)}
-        />
-        <GenderPie
-          title='Deaths by Gender'
-          centerLabel='Deaths'
-          accent={cc.Tertiary}
-          male={(deathsData as any)?.byGender?.male || 0}
-          female={(deathsData as any)?.byGender?.female || 0}
-          other={(deathsData as any)?.byGender?.unsexed || 0}
-          onSlice={label => openGenderSlice('deaths', label)}
-        />
-      </Box>
+        {/* Deaths — detail analytics (lifespan clubbed IN, stakeholder call 2026-08-27):
+            three different stories = three stacked slots. */}
+        <ChartSlot title='Survival Analysis'>
+          <SurvivalBody deaths={deathsData} onBarClick={openSurvivalBucket} yearRowsOf={survYearRows} />
+        </ChartSlot>
+        <ChartSlot title='Cause of Death'>
+          <CauseOfDeathBody deaths={deathsData} onOpenCause={openCause} />
+        </ChartSlot>
+        <ChartSlot title='Age at Death'>
+          <AgeAtDeathBody deaths={hasEvents ? filteredDeaths : []} />
+        </ChartSlot>
+      </ChartStack>
 
-      {/* ── Deaths — detail analytics (lifespan clubbed IN — stakeholder call 2026-08-27:
-          Death + Lifespan are one story now, no separate Lifespan section) ── */}
-      <SectionHeader title='Deaths — Detail' />
-      {/* Portrait: Survival Analysis and Cause of Death each take a full row;
-          landscape: the pair shares one row (user call 2026-08-28). */}
-      <Box
-        sx={{
-          display: 'grid',
-          gap: 4,
-          alignItems: 'stretch',
-          gridTemplateColumns: '1fr',
-          '@media (orientation: landscape)': { gridTemplateColumns: '1fr 1fr' }
-        }}
-      >
-        <SurvivalCard deaths={deathsData} onBarClick={openSurvivalBucket} yearRowsOf={survYearRows} />
-        <CauseOfDeathCard deaths={deathsData} onOpenCause={openCause} />
-      </Box>
-      <AgeAtDeathSection deaths={hasEvents ? filteredDeaths : []} />
-
-      {/* Animal / Site datatable — one table; the Births/Deaths/Lifespan tabs swap the dataset */}
+      {/* Animal / Site list — one list; the Births/Deaths tabs swap the dataset */}
       <AnimalEventsTable
         mode={tableMode}
         onModeChange={setTableMode}
@@ -1914,13 +1606,11 @@ const CircleOfLifeTab: React.FC<CircleOfLifeTabProps> = ({ births, deaths, lifec
           setExtra(e => ({ ...e, Site: [site] }))
           setTableView('animal')
         }}
-        periodCtl={periodCtl}
       />
 
       <ListSheet view={sheet} onClose={() => setSheet(null)} />
 
-      {/* Other Filters — same Diet-style filter sheet as the listing (one component everywhere);
-          MoreFiltersDrawer above is kept dormant as the previous side-sheet copy. */}
+      {/* Other Filters — the standard filter sheet (one component everywhere) */}
       <SpeciesFilterSheet
         open={filterOpen}
         onClose={() => setFilterOpen(false)}
