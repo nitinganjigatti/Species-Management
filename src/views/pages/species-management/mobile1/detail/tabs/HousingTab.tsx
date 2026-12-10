@@ -1,32 +1,31 @@
 'use client'
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { Box, Typography, useMediaQuery } from '@mui/material'
-import { useTheme } from '@mui/material/styles'
-import type { GridColDef, GridRenderCellParams } from '@mui/x-data-grid'
+import { Box } from '@mui/material'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import type { AnimalRecord, SpeciesHousing } from 'src/types/species-management/detail'
 import {
-  SiteFilterSelect,
+  CardList,
   CategoryFilter,
   clearDetailJump,
-  countCol,
-  DetailTable,
   DrillSheet,
-  EmptyState,
   ENCLOSURE_COMPOSITIONS,
-  enclosureAnimalsOf,
   enclosureCompositionOf,
-  NameSiteCell,
+  ListControls,
+  ListHeaderCard,
   peekDetailJump,
-  RealAnimalCardRow,
   SearchPill,
-  SectionCard,
+  SiteFilterSelect,
   splitUnsexed,
-  txtCell,
-  ViewToggle
+  TabRail
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
+import { EnclosureAnimalsSheet, EnclosureCard } from 'src/views/pages/species-management/mobile1/kit/EnclosureCards'
 
+// Mobile V1 phone pass (2026-12-10): ONE white header card — grain tabs Sites · Sections ·
+// Enclosures (with counts) over the control row; every table row is a kit EnclosureCard
+// (name, one quiet line, Total figure, M · F · UD · ID · G); the site/section drill sheet
+// lists EnclosureCards too; the animals sheet is the kit EnclosureAnimalsSheet.
 // Animal card rows = the kit RealAnimalCardRow (the former local copy moved there).
 
 interface HousingTabProps {
@@ -35,12 +34,6 @@ interface HousingTabProps {
 }
 
 const HousingTab: React.FC<HousingTabProps> = ({ housing, animals = [] }) => {
-  const theme = useTheme() as any
-
-  // Portrait: title + toggle + filter + search don't fit one header row — stack as
-  // two rows (title + right-aligned toggle / full-width search + right-aligned filter).
-  const portrait = useMediaQuery('(orientation: portrait)')
-  const cc = theme.palette.customColors as Record<string, string>
   // Two stacked drill sheets: sheet 1 = a site's enclosures (table), sheet 2 = an enclosure's animals (cards).
   const [enclSheet, setEnclSheet] = useState<{ site: string; section?: string } | null>(null)
   const [animalSheet, setAnimalSheet] = useState<{
@@ -48,7 +41,6 @@ const HousingTab: React.FC<HousingTabProps> = ({ housing, animals = [] }) => {
     enclosure: string
     counts?: { male: number; female: number; unsexed: number }
   } | null>(null)
-  const [animalQ, setAnimalQ] = useState('')
   const [sheetQ, setSheetQ] = useState('')
   const [sheetPm, setSheetPm] = useState({ page: 0, pageSize: 10 })
   // Banner jump (user call 2026-09-07): the Site/Enclosure banner cells land here on
@@ -209,269 +201,143 @@ const HousingTab: React.FC<HousingTabProps> = ({ housing, animals = [] }) => {
     setSheetPm(p => ({ ...p, page: 0 }))
   }, [enclSheet, sheetQ])
 
-  // Sheet 2 — the animals within the picked enclosure. Reconciled against the row's
-  // counts: a row showing figures always lists that many animals (kit
-  // enclosureAnimalsOf tops up dump gaps deterministically).
-  const sheetAnimals = useMemo(
-    () => (animalSheet ? enclosureAnimalsOf(animals, animalSheet.site, animalSheet.enclosure, animalSheet.counts) : []),
-    [animals, animalSheet]
-  )
-  useEffect(() => {
-    setAnimalQ('')
-  }, [animalSheet])
-  const animalQuery = animalQ.trim().toLowerCase()
-  const animalFiltered = animalQuery
-    ? sheetAnimals.filter(a => `${a.name || ''} ${a.antzId} ${a.ring || ''} ${a.chip || ''}`.toLowerCase().includes(animalQuery))
-    : sheetAnimals
 
-  if (!housing || !sites.length) return <EmptyState message='No site or enclosure data available' />
-
-
-  // The kit identity cell — name wraps (2-line clamp), site rides as the faint sub-line.
-  const enclosureCell = (p: GridRenderCellParams) => <NameSiteCell name={p.row.name} sub={p.row.site || undefined} />
-
-  // Composition = the enriched row's precomputed ladder word (single source with the filter).
-  const compositionCol: GridColDef = {
-    width: 160,
-    sortable: false,
-    field: 'composition',
-    headerName: 'Composition',
-    renderCell: p => txtCell(p.row.composition)
-  }
-
-  // NO serial numbers (demo-review hard rule 2026-09-04); every table carries the FULL
-  // gender anatomy M | F | UD | ID | G | Total (the Pairing standard, user call 2026-09-05).
-  // Count columns are FIXED width — flexed numbers ballooned while the name column
-  // stayed pinched (user-caught 2026-09-05); every spare pixel now goes to the name.
-  const siteColumns: GridColDef[] = [
-    { minWidth: 234, flex: 1, sortable: false, field: 'name', headerName: 'Site', renderCell: p => txtCell(p.row.name, cc.OnSurfaceVariant, 600) },
-    countCol('male', 'M'),
-    countCol('female', 'F'),
-    countCol('ud', 'UD'),
-    countCol('ind', 'ID'),
-    countCol('grp', 'G'),
-    countCol('total', 'Total', { total: true }),
-    countCol('nEncl', 'Encl', { width: 84 })
-  ]
-  // Section rows reuse the enclosure identity cell (name + site sub-line) and the
-  // site table's count columns, plus the Encl count.
-  const sectionColumns: GridColDef[] = [
-    { minWidth: 234, flex: 1, sortable: false, field: 'name', headerName: 'Section', renderCell: enclosureCell },
-    countCol('male', 'M'),
-    countCol('female', 'F'),
-    countCol('ud', 'UD'),
-    countCol('ind', 'ID'),
-    countCol('grp', 'G'),
-    countCol('total', 'Total', { total: true }),
-    countCol('nEncl', 'Encl', { width: 84 })
-  ]
-  const enclosureColumns: GridColDef[] = [
-    { minWidth: 240, flex: 1, sortable: false, field: 'name', headerName: 'Enclosure', renderCell: enclosureCell },
-    compositionCol,
-    countCol('male', 'M'),
-    countCol('female', 'F'),
-    countCol('ud', 'UD'),
-    countCol('ind', 'ID'),
-    countCol('grp', 'G'),
-    countCol('total', 'Total', { total: true })
-  ]
-
-  // Sheet-1 columns: a single site's enclosures (the sheet title already names the site).
-  const sheetColumns: GridColDef[] = [
-    { minWidth: 200, flex: 1, sortable: false, field: 'name', headerName: 'Enclosure', renderCell: p => txtCell(p.row.name, cc.OnSurfaceVariant, 600) },
-    compositionCol,
-    countCol('male', 'M'),
-    countCol('female', 'F'),
-    countCol('ud', 'UD'),
-    countCol('ind', 'ID'),
-    countCol('grp', 'G'),
-    countCol('total', 'Total', { total: true })
-  ]
+  if (!housing || !sites.length) return <CardList empty='No site or enclosure data available' />
 
   const start = pm.page * pm.pageSize
-  const rows = filtered.slice(start, start + pm.pageSize).map((e, i) => ({ ...e, id: start + i }))
+  const pageRows = filtered.slice(start, start + pm.pageSize) as Record<string, any>[]
   const sheetStart = sheetPm.page * sheetPm.pageSize
-  const sheetRows = sheetEnclosures.slice(sheetStart, sheetStart + sheetPm.pageSize).map((e, i) => ({ ...e, id: sheetStart + i }))
+  const sheetPage = sheetEnclosures.slice(sheetStart, sheetStart + sheetPm.pageSize)
 
-  const search = (
-    <SearchPill
-      value={q}
-      onChange={setQ}
-      placeholder={isSite ? 'Search sites…' : isSection ? 'Search sections…' : 'Search enclosures…'}
-      sx={portrait ? { flex: '1 1 auto', minWidth: 0 } : { width: 260 }}
-    />
+  const countsOf = (r: Record<string, any>) => ({
+    male: Number(r.male || 0),
+    female: Number(r.female || 0),
+    unsexed: Number(r.unsexed || 0)
+  })
+  const enc = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'enclosure' : 'enclosures'}`
+
+  // Grains this species HAS: sites need >1 site, sections need >1 (site, section) pair;
+  // enclosures always. One grain = no tabs, the title carries the count instead.
+  const grainTabs = [
+    ...(multiSite ? [{ key: 'site' as const, label: 'Sites', count: siteRows.length }] : []),
+    ...(multiSection ? [{ key: 'section' as const, label: 'Sections', count: sectionRows.length }] : []),
+    { key: 'enclosure' as const, label: 'Enclosures', count: allEnclosures.length }
+  ]
+  const grainValue = !multiSite && tableView === 'site' ? 'enclosure' : tableView
+
+  // Composition filter belongs to the enclosure grain only (sections aggregate it away) —
+  // the kit CategoryFilter drop chip, the ladder vocabulary (user call 2026-09-05).
+  const enclFilterCtl = isEncl && compositionOptions.length > 1 && (
+    <CategoryFilter fill options={compositionOptions} value={composition} onChange={v => setComposition(v)} placeholder='All compositions' title='Composition' />
   )
 
-  // Composition filter belongs to the enclosure grain only (sections aggregate it away).
-  // The kit CategoryFilter, speaking the ladder vocabulary (user call 2026-09-05).
-  const enclFilterCtl = isEncl && (
-    <CategoryFilter
-      width={200}
-      options={compositionOptions}
-      value={composition}
-      onChange={v => setComposition(v)}
-      placeholder='All compositions'
-      icon='mdi:gender-male-female'
-    />
-  )
-
-  // Site dropdown — section + enclosure views, and only for multi-site species.
+  // Site drop chip — section + enclosure grains, multi-site species only.
   const siteFilterCtl = !isSite && multiSite && (
     // THE standard site dropdown (2026-09-02): bottom-sheet picker with per-site counts
     <SiteFilterSelect
-      sites={sites.map(st => ({ site: st.name, caption: `${st.total.toLocaleString()} animals • ${st.enclosures.length.toLocaleString()} enclosures` }))}
+      fill
+      sites={sites.map(st => ({ site: st.name, caption: `${st.total.toLocaleString()} animals • ${enc(st.enclosures.length)}` }))}
       value={siteFilter}
       onChange={v => setSiteFilter(v)}
       allCaption={`${sites.reduce((n, st) => n + st.total, 0).toLocaleString()} animals`}
     />
   )
 
-  const titleText = `${isSite ? 'Sites' : isSection ? 'Sections' : 'Enclosures'} · ${filtered.length.toLocaleString()}`
+  const openAnimals = (site: string, r: Record<string, any>) => setAnimalSheet({ site, enclosure: r.name, counts: countsOf(r) })
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      {/* One section. Landscape: title + count (left) · filter + Site/Enclosure toggle +
-          search (right). Portrait: title + right-aligned toggle, then full-width search
-          up to the right-aligned filter. */}
-      {(() => {
-        // Toggle offers only the grains this species HAS: sites need >1 site, sections
-        // need >1 (site, section) pair; enclosure is always on. One option = no toggle.
-        const toggleItems = [
-          ...(multiSite ? [{ key: 'site', label: 'Site-Wise', icon: 'mdi:map-marker-outline' }] : []),
-          ...(multiSection ? [{ key: 'section', label: 'Section-Wise', icon: 'mdi:floor-plan' }] : []),
-          { key: 'enclosure', label: 'Enclosure-Wise', icon: 'mdi:home-outline' }
-        ]
-        // The kit ViewToggle (2026-09-05) — single-site species map their forced 'site'
-        // state onto the visible Enclosure-Wise segment.
-        const viewToggle = (
-          <ViewToggle
-            height={44}
-            items={toggleItems}
-            value={!multiSite && tableView === 'site' ? 'enclosure' : tableView}
-            onChange={k => setTableView(k as 'site' | 'section' | 'enclosure')}
-          />
-        )
-
-        const stackedHeader = (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%', minWidth: 0 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
-              <Typography variant='subtitle1' sx={{ fontSize: '20px', fontWeight: 600, whiteSpace: 'nowrap', color: skin.INK }}>
-                {titleText}
-              </Typography>
-              {toggleItems.length > 1 && viewToggle}
-            </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%' }}>
-              {search}
-              {enclFilterCtl}
-              {siteFilterCtl}
-            </Box>
-          </Box>
-        )
-
-        return (
-      <SectionCard
-        title={portrait ? stackedHeader : titleText}
-        action={
-          portrait ? undefined : (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              {siteFilterCtl}
-              {enclFilterCtl}
-              {toggleItems.length > 1 && viewToggle}
-              {search}
-            </Box>
-          )
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px`, minWidth: 0 }}>
+      {/* ONE white header card: the grain tabs (Sites · Sections · Enclosures, with their
+          counts) over the control row (drop chips + the expanding search). */}
+      <ListHeaderCard
+        title={grainTabs.length > 1 ? undefined : 'Enclosures'}
+        count={grainTabs.length > 1 ? undefined : filtered.length}
+        tabs={
+          grainTabs.length > 1 ? (
+            <TabRail tabs={grainTabs} value={grainValue} onChange={k => setTableView(k)} equal />
+          ) : undefined
         }
       >
-        {filtered.length ? (
-          <DetailTable
-            columns={isSite ? siteColumns : isSection ? sectionColumns : enclosureColumns}
-            rows={rows}
-            total={filtered.length}
-            paginationModel={pm}
-            setPaginationModel={setPm}
-            onRowClick={(params: { row: Record<string, any> }) =>
+        <ListControls
+          search={q}
+          onSearch={setQ}
+          searchPlaceholder={isSite ? 'Search sites…' : isSection ? 'Search sections…' : 'Search enclosures…'}
+        >
+          {enclFilterCtl}
+          {siteFilterCtl}
+        </ListControls>
+      </ListHeaderCard>
+
+      {/* One card per row: name, ONE quiet line, the Total animals figure, and the FULL
+          sex anatomy under the hairline. Site / section → that grain's enclosures sheet;
+          enclosure → its animals. */}
+      <CardList empty={isSite ? 'No sites match your search' : isSection ? 'No sections match your search' : 'No enclosures match your search'}>
+        {pageRows.map(r => (
+          <EnclosureCard
+            key={`${r.site}||${r.name}`}
+            name={r.name}
+            facts={
               isSite
-                ? setEnclSheet({ site: params.row.name })
+                ? [enc(r.nEncl)]
                 : isSection
-                  ? setEnclSheet({ site: params.row.site, section: params.row.name })
-                  : setAnimalSheet({
-                      site: params.row.site,
-                      enclosure: params.row.name,
-                      counts: {
-                        male: Number(params.row.male || 0),
-                        female: Number(params.row.female || 0),
-                        unsexed: Number(params.row.unsexed || 0)
-                      }
-                    })
+                  ? [multiSite && !siteFilter && r.site, enc(r.nEncl)]
+                  : [r.composition, multiSite && !siteFilter && r.site]
+            }
+            total={Number(r.total || 0)}
+            male={Number(r.male || 0)}
+            female={Number(r.female || 0)}
+            ud={r.ud}
+            ind={r.ind}
+            grp={r.grp}
+            onClick={() =>
+              isSite ? setEnclSheet({ site: r.name }) : isSection ? setEnclSheet({ site: r.site, section: r.name }) : openAnimals(r.site, r)
             }
           />
-        ) : (
-          <EmptyState message={isSite ? 'No sites match your search' : 'No enclosures match your search'} />
-        )}
-      </SectionCard>
-        )
-      })()}
+        ))}
+      </CardList>
+      <CardPager total={filtered.length} paginationModel={pm} onChange={setPm} />
 
-      {/* Sheet 1 — enclosures within a picked site (data table) */}
+      {/* Sheet 1 — the enclosures within a picked site / section: search on the ground,
+          then one EnclosureCard each (the sheet title already names the site). */}
       <DrillSheet
         open={!!enclSheet}
         onClose={() => setEnclSheet(null)}
         size='xxl'
         title={enclSheet?.section || enclSheet?.site}
-        eyebrow={`${enclSheet?.section ? `${enclSheet.site} · ` : ''}${sheetEnclosures.length} enclosure${sheetEnclosures.length === 1 ? '' : 's'} · click a row for its animals`}
+        eyebrow={`${enclSheet?.section ? `${enclSheet.site} · ` : ''}${enc(sheetEnclosures.length)}`}
       >
-        {/* ONE section: search rides on top of the table inside the same white card
-            (user call 2026-09-21) — table goes frameless so the card isn't double-framed. */}
-        <Box sx={{ ...skin.cardSx, p: 2 }}>
-          <SearchPill value={sheetQ} onChange={setSheetQ} placeholder='Search enclosures…' sx={{ width: '100%', mb: 2 }} />
-
-          {sheetEnclosures.length ? (
-            <DetailTable
-              columns={sheetColumns}
-              rows={sheetRows}
-              total={sheetEnclosures.length}
-              paginationModel={sheetPm}
-              setPaginationModel={setSheetPm}
-              onRowClick={(params: { row: Record<string, any> }) =>
-                enclSheet &&
-                setAnimalSheet({
-                  site: enclSheet.site,
-                  enclosure: params.row.name,
-                  counts: {
-                    male: Number(params.row.male || 0),
-                    female: Number(params.row.female || 0),
-                    unsexed: Number(params.row.unsexed || 0)
-                  }
-                })
-              }
-            />
-          ) : (
-            <EmptyState message={sheetQ.trim() ? 'No enclosures match your search' : 'No enclosures for this site'} />
-          )}
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
+          <SearchPill ground value={sheetQ} onChange={setSheetQ} placeholder='Search enclosures…' sx={{ width: '100%' }} />
+          <CardList empty={sheetQ.trim() ? 'No enclosures match your search' : 'No enclosures for this site'}>
+            {sheetPage.map(e => (
+              <EnclosureCard
+                key={e.name}
+                name={e.name}
+                facts={[e.composition]}
+                total={Number(e.total || 0)}
+                male={Number(e.male || 0)}
+                female={Number(e.female || 0)}
+                ud={e.ud}
+                ind={e.ind}
+                grp={e.grp}
+                onClick={() => enclSheet && openAnimals(enclSheet.site, e)}
+              />
+            ))}
+          </CardList>
+          <CardPager total={sheetEnclosures.length} paginationModel={sheetPm} onChange={setSheetPm} scrollTop={false} />
         </Box>
       </DrillSheet>
 
-      {/* Sheet 2 — stacked on top — the animals in one enclosure (standard animal card rows) */}
-      <DrillSheet
+      {/* Sheet 2 — stacked on top — the animals in one enclosure */}
+      <EnclosureAnimalsSheet
         open={!!animalSheet}
+        stacked
+        site={animalSheet?.site}
+        enclosure={animalSheet?.enclosure}
+        counts={animalSheet?.counts}
+        animals={animals}
         onClose={() => setAnimalSheet(null)}
-        size='xl'
-        zIndex={theme.zIndex.modal + 4}
-        title={animalSheet?.enclosure}
-        eyebrow={`${animalSheet?.site ?? ''}  ·  ${sheetAnimals.length} animal${sheetAnimals.length === 1 ? '' : 's'}`}
-      >
-        <SearchPill ground value={animalQ} onChange={setAnimalQ} placeholder='Search animals…' sx={{ width: '100%', mb: 2 }} />
-
-        {animalFiltered.length ? (
-          <Box sx={{ ...skin.cardSx, px: 4, py: 1 }}>
-            {animalFiltered.map((a, i) => (
-              <RealAnimalCardRow key={a.antzId || i} a={a} last={i === animalFiltered.length - 1} />
-            ))}
-          </Box>
-        ) : (
-          <EmptyState message={sheetAnimals.length ? 'No animals match your search' : 'No animal records for this enclosure'} />
-        )}
-      </DrillSheet>
+      />
     </Box>
   )
 }
