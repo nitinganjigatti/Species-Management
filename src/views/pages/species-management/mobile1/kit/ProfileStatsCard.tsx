@@ -10,7 +10,6 @@
 import React from 'react'
 import { Box, Typography } from '@mui/material'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
-import { FIGURE_FS } from 'src/views/pages/species-management/mobile1/kit/FigureCard'
 import { toneInk, type RecordTone } from 'src/views/pages/species-management/mobile1/kit/RecordHead'
 
 export interface ProfileStat {
@@ -59,7 +58,7 @@ export const ProfileStatsCard: React.FC<{ identity: React.ReactNode; cells: Prof
             </Typography>
             <Typography
               sx={{
-                fontSize: `${FIGURE_FS}px`,
+                fontSize: `${skin.FS_FIGURE}px`,
                 fontWeight: 700,
                 lineHeight: 1.1,
                 fontVariantNumeric: 'tabular-nums',

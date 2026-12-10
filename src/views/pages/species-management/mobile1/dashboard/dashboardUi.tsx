@@ -827,7 +827,7 @@ export function VerdictBand({ stats }: { stats: VerdictStat[] }) {
           </Typography>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
             {s.icon && <Icon icon={s.icon} fontSize={22} color={s.accent === 'green' ? skin.HERO_MINT : skin.HERO_SOFT} style={{ flexShrink: 0 }} />}
-            <Typography sx={{ fontSize: '26px', fontWeight: 700, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums', color: skin.HERO_ON, ...skin.ellipsisSx }}>
+            <Typography sx={{ fontSize: `${skin.FS_FIGURE_HERO}px`, fontWeight: 700, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums', color: skin.HERO_ON, ...skin.ellipsisSx }}>
               {s.value}
             </Typography>
           </Box>
@@ -887,7 +887,7 @@ export function StatusGrid({ checks }: { checks: StatusCheck[] }) {
             {/* the mark is a FILL (tone fill); any finding line is TYPE (tone ink) */}
             <Icon icon={c.ok ? 'mdi:check-circle' : 'mdi:alert-circle'} fontSize={20} color={c.ok ? skin.TONE_FILL.good : skin.TONE_FILL.bad} style={{ flexShrink: 0 }} />
           </Box>
-          <Typography sx={{ fontSize: '22px', fontWeight: 700, lineHeight: 1.1, color: skin.VALUE, fontVariantNumeric: 'tabular-nums', ...skin.ellipsisSx }}>
+          <Typography sx={{ fontSize: `${skin.FS_FIGURE}px`, fontWeight: 700, lineHeight: 1.1, color: skin.VALUE, fontVariantNumeric: 'tabular-nums', ...skin.ellipsisSx }}>
             {c.value}
           </Typography>
           {!c.ok && c.note && <Typography sx={{ ...skin.subSx, fontWeight: 600, color: skin.TONE_TYPE.bad }}>{c.note}</Typography>}

@@ -2207,7 +2207,7 @@ const PreventiveDetail: React.FC<{
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
                   <Typography
                     sx={{
-                      fontSize: '22px',
+                      fontSize: `${skin.FS_FIGURE}px`,
                       fontWeight: 700,
                       lineHeight: 1.1,
                       fontVariantNumeric: 'tabular-nums',

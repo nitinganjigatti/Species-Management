@@ -247,7 +247,7 @@ const TrendSlot: React.FC<{ trend: { label: string; births: number; deaths: numb
     <ChartSlot<'births' | 'deaths'>
       title='Last 12 Months'
       action={
-        <Typography sx={{ fontSize: '22px', fontWeight: 700, lineHeight: 1, fontVariantNumeric: 'tabular-nums', color: deaths ? skin.strokeOf(cc.Tertiary) : skin.ACCENT_INK }}>
+        <Typography sx={{ fontSize: `${skin.FS_FIGURE}px`, fontWeight: 700, lineHeight: 1, fontVariantNumeric: 'tabular-nums', color: deaths ? skin.strokeOf(cc.Tertiary) : skin.ACCENT_INK }}>
           {total.toLocaleString()}
         </Typography>
       }
@@ -447,7 +447,7 @@ const Dashboard2View: React.FC<{
               <Box sx={{ display: 'flex', alignItems: 'baseline', columnGap: '6px', flexWrap: 'wrap' }}>
                 <Typography
                   sx={{
-                    fontSize: '22px',
+                    fontSize: `${skin.FS_FIGURE}px`,
                     fontWeight: 700,
                     fontVariantNumeric: 'tabular-nums',
                     color: data.obligations.threatenedAtRisk ? skin.TONE_TYPE.bad : skin.TONE_TYPE.good,

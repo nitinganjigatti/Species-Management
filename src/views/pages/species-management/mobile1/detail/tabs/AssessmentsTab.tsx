@@ -1357,7 +1357,7 @@ const AlertsPanel: React.FC<{ a: SpeciesAssessments; onOpenGroup: (g: AlertGroup
                 >
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                     <Box sx={{ width: 8, height: 8, flexShrink: 0, borderRadius: '50%', bgcolor: t.dot }} />
-                    <Typography sx={{ fontSize: '22px', fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: t.ink, lineHeight: 1.1 }}>
+                    <Typography sx={{ fontSize: `${skin.FS_FIGURE}px`, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: t.ink, lineHeight: 1.1 }}>
                       {g.items.length}
                     </Typography>
                   </Box>
@@ -1583,7 +1583,7 @@ const AnimalDrawer: React.FC<{ animal: AssessmentAnimal | null; speciesAvgWeight
                     </Typography>
                     <Typography
                       sx={{
-                        fontSize: '22px',
+                        fontSize: `${skin.FS_FIGURE}px`,
                         fontWeight: 700,
                         lineHeight: 1.05,
                         fontVariantNumeric: 'tabular-nums',

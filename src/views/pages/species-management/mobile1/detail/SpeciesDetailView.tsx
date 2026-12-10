@@ -717,7 +717,7 @@ const SpeciesDetailView: React.FC<SpeciesDetailViewProps> = ({
               <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 400, lineHeight: 1.3, color: '#ffffff', opacity: 0.78, maxWidth: '100%', ...skin.ellipsisSx }}>
                 {c.label}
               </Typography>
-              <Typography sx={{ fontSize: '22px', fontWeight: 700, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums', color: c.color, maxWidth: '100%', ...skin.ellipsisSx }}>
+              <Typography sx={{ fontSize: `${skin.FS_FIGURE}px`, fontWeight: 700, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums', color: c.color, maxWidth: '100%', ...skin.ellipsisSx }}>
                 {c.value}
               </Typography>
             </Box>

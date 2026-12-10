@@ -17,8 +17,8 @@ import Icon from 'src/@core/components/icon'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import { CardListItem, IconSquare } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 
-/** The record's key figure size — the SignalsGrid figure (22), one step under nothing else. */
-export const FIGURE_FS = 22
+/** Alias of skin.FS_FIGURE (the value lives once, in the skin). */
+export const FIGURE_FS = skin.FS_FIGURE
 
 /** Hairline between a card's head and its details (= SpeciesCard details divider). */
 const detailsRuleSx = { borderTop: '1px solid', borderColor: 'customColors.SurfaceVariant', pt: `${skin.CARD_PAD}px` } as const
@@ -40,7 +40,7 @@ const isLive = (v: SplitCell['value']) => v != null && v !== '' && v !== 0 && v 
 
 /** SplitCells — equal columns of label (12) over figure (14·600). Live tappable cells get a
  *  44px target and the card-press. `columns` defaults to the cell count (max 5 a row).
- *  `size='lg'` = headline figures (FIGURE_FS / 700) — a card's figure row (Age at Death). */
+ *  `size='lg'` = headline figures (skin.FS_FIGURE / 700) — a card's figure row (Age at Death). */
 export const SplitCells: React.FC<{ cells: SplitCell[]; columns?: number; size?: 'md' | 'lg' }> = ({ cells, columns, size = 'md' }) => {
   const cols = columns ?? Math.min(Math.max(cells.length, 1), 5)
   const lg = size === 'lg'
@@ -79,7 +79,7 @@ export const SplitCells: React.FC<{ cells: SplitCell[]; columns?: number; size?:
             <Typography sx={{ ...skin.subSx, ...skin.ellipsisSx, display: 'block' }}>{c.label}</Typography>
             <Typography
               sx={{
-                fontSize: lg ? `${FIGURE_FS}px` : `${skin.FS_BODY}px`,
+                fontSize: lg ? `${skin.FS_FIGURE}px` : `${skin.FS_BODY}px`,
                 fontWeight: live ? (lg ? 700 : 600) : 400,
                 lineHeight: lg ? 1.2 : 1.4,
                 mt: '2px',
@@ -149,7 +149,7 @@ export const FigureCard: React.FC<{
           <Box sx={{ flexShrink: 0, textAlign: 'right', maxWidth: '45%' }}>
             <Typography
               sx={{
-                fontSize: `${FIGURE_FS}px`,
+                fontSize: `${skin.FS_FIGURE}px`,
                 fontWeight: 700,
                 lineHeight: 1.1,
                 fontVariantNumeric: 'tabular-nums',

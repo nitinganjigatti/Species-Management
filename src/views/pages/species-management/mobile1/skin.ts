@@ -221,6 +221,12 @@ export const FS_BODY = 14
 export const FS_SUB = 12
 /** App header title (antz mobile app Header.tsx Antz_Medium_Medium 20/500) — the ONE agreed exception to the 16 title cap. */
 export const FS_HEADER = 20
+/** THE key-figure size (px) — stat cells (SignalsGrid / StatCell), the record card's figure
+ *  (FigureCard), SplitCells lg, ProfileStatsCard, chart-title totals. Declared once here. */
+export const FS_FIGURE = 22
+/** The ONE hero step — the dashboard VerdictBand's figures on the dark hero ramp (the
+ *  screen's single headline sits one step above every other figure). */
+export const FS_FIGURE_HERO = 26
 export const titleSx = { fontSize: `${FS_TITLE}px`, fontWeight: 600, color: INK, lineHeight: 1.3 } as const
 export const cardHeadingSx = { fontSize: `${FS_TITLE}px`, fontWeight: 500, color: INK, lineHeight: 1.3 } as const
 export const bodySx = { fontSize: `${FS_BODY}px`, fontWeight: 400, color: INK2, lineHeight: 1.4 } as const
