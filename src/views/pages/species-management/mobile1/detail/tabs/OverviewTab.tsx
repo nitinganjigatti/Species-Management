@@ -18,7 +18,6 @@ import type { RangeSelection } from 'src/views/pages/species-management/mobile1/
 import {
   GenderFilter,
   PeriodBand,
-  RangeSelect,
   makeMatcher,
   CTRL_H,
   type FacetDef

@@ -42,7 +42,6 @@ import {
   sheetPaperSx,
   SHEET_PX,
   SheetDrawer,
-  SelectChevron,
   PeriodDropChip,
   OptionSheet
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
@@ -54,8 +53,7 @@ import {
 } from 'src/views/pages/species-management/mobile1/dashboard/DashboardDateRange'
 import { EMPTY_ANALYSIS, type AnalysisFilter } from 'src/views/pages/species-management/mobile1/list/speciesListing.utils'
 import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
-import type { PeriodKey } from 'src/views/pages/species-management/mobile1/detail/PeriodControl'
-import { TrendPeriodChip } from 'src/views/pages/species-management/mobile1/kit/TrendPeriodChip'
+import { TrendPeriodChip, type PeriodKey } from 'src/views/pages/species-management/mobile1/kit/TrendPeriodChip'
 import { ChipControls, FigureCard, SplitCells, sexSplitCells } from 'src/views/pages/species-management/mobile1/kit/FigureCard'
 import { CountRows, factLine, ToneText } from 'src/views/pages/species-management/mobile1/kit/RecordHead'
 
@@ -557,12 +555,6 @@ const inMonth = (m: number, f: number | null, t: number | null) => {
   return lo <= hi ? m >= lo && m <= hi : m >= lo || m <= hi // wrap-around (Dec→Jan)
 }
 
-/** Custom-range year options — the far end is CAPPED so a range never exceeds `cap` years. */
-export const yearItemsFor = (years: number[], anchor: number | null, cap: number, side: 'from' | 'to') =>
-  years
-    .filter(y => anchor == null || (side === 'from' ? y <= anchor && y >= anchor - (cap - 1) : y >= anchor && y <= anchor + (cap - 1)))
-    .map(y => ({ value: y, label: String(y) }))
-
 /** Build the predicate the active period (preset window OR month/year range) applies to an event date. */
 export function makeMatcher(range: RangeSelection, analysis: AnalysisFilter): (d: string) => boolean {
   if (range.preset !== 'all') {
@@ -768,65 +760,6 @@ const AgeAtDeathBody: React.FC<{ deaths: LifecycleDeath[] }> = ({ deaths }) => {
 
       <ListSheet view={sheet} onClose={() => setSheet(null)} />
     </Box>
-  )
-}
-
-// Compact period-range Select (Year From–To / Month From–To), shown below the tabs.
-export const RangeSelect: React.FC<{
-  value: number | null
-  onPick: (v: number | null) => void
-  items: { value: number; label: string }[]
-  anyLabel: string
-}> = ({ value, onPick, items, anyLabel }) => {
-  const [open, setOpen] = useState(false)
-  const current = value == null ? anyLabel : items.find(i => i.value === value)?.label ?? String(value)
-
-  return (
-    <>
-      {/* Trigger keeps the pill-select look; the options open in the kit OptionSheet. */}
-      <Box
-        role='button'
-        aria-label={anyLabel}
-        aria-haspopup='dialog'
-        tabIndex={0}
-        onClick={() => setOpen(true)}
-        onKeyDown={e => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            setOpen(true)
-          }
-        }}
-        sx={{
-          height: skin.CONTROL_H,
-          minWidth: 84,
-          boxSizing: 'border-box',
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '4px',
-          pl: '14px',
-          pr: '8px',
-          bgcolor: skin.BOX_FILL,
-          borderRadius: '999px',
-          border: `1px solid ${skin.DROPDOWN_BORDER}`,
-          cursor: 'pointer',
-          userSelect: 'none',
-          transition: skin.phoneTransition(['border-color']),
-          '&:hover': { borderColor: skin.DROPDOWN_BORDER_HOVER }
-        }}
-      >
-        <Typography sx={{ color: skin.INK2, fontSize: `${skin.FS_BODY}px`, fontWeight: 500, whiteSpace: 'nowrap' }}>{current}</Typography>
-        <SelectChevron />
-      </Box>
-      <OptionSheet<number | null>
-        open={open}
-        onClose={() => setOpen(false)}
-        title={anyLabel}
-        options={[{ value: null, label: anyLabel, all: true }, ...items.map(i => ({ value: i.value as number | null, label: i.label }))]}
-        value={value}
-        onChange={onPick}
-      />
-    </>
   )
 }
 

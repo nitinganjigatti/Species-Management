@@ -12,9 +12,10 @@ import React from 'react'
 import { Box } from '@mui/material'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import { ViewToggle } from 'src/views/pages/species-management/mobile1/detail/detailUi'
-import { CTRL_H, RangeSelect, yearItemsFor } from 'src/views/pages/species-management/mobile1/detail/tabs/CircleOfLifeTab'
+import { CTRL_H } from 'src/views/pages/species-management/mobile1/detail/tabs/CircleOfLifeTab'
+import { RangeSelect, yearItemsFor, type PeriodKey } from 'src/views/pages/species-management/mobile1/kit/TrendPeriodChip'
 
-export type PeriodKey = 'last_1y' | 'last_2y' | 'last_3y' | 'custom'
+export type { PeriodKey }
 
 const ITEMS: { key: PeriodKey; label: string }[] = [
   { key: 'last_1y', label: '1Y' },
