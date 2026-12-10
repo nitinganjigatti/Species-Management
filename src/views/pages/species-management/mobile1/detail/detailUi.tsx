@@ -3868,8 +3868,8 @@ export const ChartScroll: React.FC<{
 /** Per-point slot width for ChartScroll — the TrendAreaChart scrollable standard (56px). */
 export const CHART_POINT_W = 56
 
-/** ChartScroll width for `n` points: undefined when they fit a phone card (≤ `fit`). */
-export const chartScrollWidth = (n: number, fit = 6, slot = CHART_POINT_W) => (n > fit ? n * slot : undefined)
+/** ChartScroll width for `n` points: undefined when they fit a phone card (≤ `fit`). A Jan–Dec axis (12) fits 390 — only longer series scroll. */
+export const chartScrollWidth = (n: number, fit = 12, slot = CHART_POINT_W) => (n > fit ? n * slot : undefined)
 
 /* ── ChartSlot — THE phone chart card (Mobile V1 2026-12-10). One graph at full width per
    card. Sibling graphs of the SAME data (Births / Deaths over time, Requests / Results)
