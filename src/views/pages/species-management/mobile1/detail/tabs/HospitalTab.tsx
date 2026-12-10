@@ -5,34 +5,39 @@
  * (see ./hospital/hospital.ts). Management lens: how many of THIS species' animals are in
  * hospital care now, the admissions trend over time, who keeps coming back, which hospital
  * carries the load, length-of-stay + outcome shape, and surgery (hospital + field).
- * Kit-first: detailUi charts + the Medical SignalsBand/SignalDrawer/AnimalHealthRecord flow.
+ * Kit-first: detailUi charts + the Medical SignalDrawer/AnimalHealthRecord flow.
+ * Mobile V1 phone pass (2026-12-10): PageHead (title + page window) → ONE SignalsGrid (In
+ * Care Now + triage + flow) → ChartStack of ChartSlots (admissions/month with the kit
+ * TrendPeriodChip, Length of Stay, Surgery) → the patients as kit FigureCards.
  */
 import React, { useMemo, useState } from 'react'
 import { Box, Typography } from '@mui/material'
-import { useTheme } from '@mui/material/styles'
-import Icon from 'src/@core/components/icon'
 import type { SpeciesClinical } from 'src/lib/api/species-management/detail'
-import type { GridColDef } from '@mui/x-data-grid'
 import {
   SiteFilterSelect,
   AnimalIdCard,
-  CardTable,
-  CellText,
+  CardList,
+  ChartSlot,
+  ChartStack,
+  chartScrollWidth,
   EmptyState,
   GappedSegmentBar,
   HeroPhotoContext,
   ListControls,
   ListHeaderCard,
   PeriodDropChip,
-  SectionCard,
+  SignalsGrid,
   synthAnimalIdentity,
   TabRail,
-  ViewToggle,
   YearLinesChart,
   type YearSeries
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import SpeciesFilterSheet from 'src/views/pages/species-management/mobile1/SpeciesFilterSheet'
-import { CTRL_H, RangeSelect, yearItemsFor } from 'src/views/pages/species-management/mobile1/detail/tabs/CircleOfLifeTab'
+import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
+import { FigureCard } from 'src/views/pages/species-management/mobile1/kit/FigureCard'
+import { factLine, ToneText } from 'src/views/pages/species-management/mobile1/kit/RecordHead'
+import { PageHead } from 'src/views/pages/species-management/mobile1/kit/PageHead'
+import { TrendPeriodChip } from 'src/views/pages/species-management/mobile1/kit/TrendPeriodChip'
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
 import {
   resolveRange,
@@ -40,7 +45,6 @@ import {
 } from 'src/views/pages/species-management/mobile1/dashboard/DashboardDateRange'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import SignalDrawer, { type SignalDrawerPayload } from './medical/SignalDrawer'
-import SignalsBand from './medical/SignalsBand'
 import AnimalHealthRecord from './medical/AnimalHealthRecord'
 import type { SignalAnimal } from './medical/signals'
 import {
@@ -52,8 +56,6 @@ import {
   type Admission,
   type HospAnimal
 } from './hospital/hospital'
-
-const cc = (theme: any) => theme.palette.customColors as Record<string, string>
 
 const useWindow = (range: RangeSelection) => {
   const { from, to } = resolveRange(range, new Date())
@@ -96,23 +98,6 @@ const animalRow = (g: HospAnimal, tag: string, tone: SignalAnimal['pillTone']): 
   pillTone: tone
 })
 
-/* ── mock-style area sparkline (filled, primary) — the kit Sparkline is too thin here ── */
-const AreaSpark: React.FC<{ values: number[]; color: string; width?: number; height?: number }> = ({ values, color, width = 120, height = 48 }) => {
-  if (!values || values.length < 2) return null
-  const max = Math.max(1, ...values)
-  const min = Math.min(...values)
-  const span = Math.max(1, max - min)
-  const step = width / (values.length - 1)
-  const pts = values.map((v, i) => `${Math.round(i * step)},${Math.round(height - 6 - ((v - min) / span) * (height - 12))}`)
-
-  return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
-      <polyline points={pts.join(' ')} fill='none' stroke={color} strokeWidth='2.5' strokeLinejoin='round' />
-      <polygon points={`${pts.join(' ')} ${width},${height} 0,${height}`} fill={color} opacity='0.12' />
-    </svg>
-  )
-}
-
 const fmtDate = (v?: string) => {
   if (!v) return '—'
   const d = new Date(v)
@@ -143,8 +128,6 @@ const ADM_SORTS = [
 const ADM_SORT_DEFAULT = ADM_SORTS[0].key
 
 const AdmissionsSection: React.FC<{ admissions: Admission[]; onAnimal: (aid: string) => void }> = ({ admissions, onAnimal }) => {
-  const theme = useTheme() as any
-  const c = cc(theme)
   const heroPhoto = React.useContext(HeroPhotoContext)
   const [tab, setTab] = useState<AdmTab>('admitted')
   const [q, setQ] = useState('')
@@ -200,15 +183,11 @@ const AdmissionsSection: React.FC<{ admissions: Admission[]; onAnimal: (aid: str
   const tbl = useSortableTable(rows, { field: 'admittedOn', sort: 'desc' })
   const resetPage = () => tbl.setPaginationModel(p => ({ ...p, page: 0 }))
 
-  const txt = (v: React.ReactNode, color?: string, weight = 500) => (
-    <CellText color={color} weight={weight}>
-      {v}
-    </CellText>
-  )
-
-  // TABLE-VIEW minimal card = the Population grammar (user call 2026-09-05): EXACTLY
-  // 3 text rows — two identifiers + ONE location line (SITE while the visible list
-  // spans sites, ENCLOSURE once a single site is picked / all rows share one); 94 → 75.
+  // Phone card (Mobile V1 2026-12-10, kit FigureCard): the minimal AnimalIdCard leads (the
+  // Population grammar — two identifiers + ONE location line: SITE while the visible list
+  // spans sites, ENCLOSURE once one site is in scope); the STAY is the one key figure
+  // (coral past 7 days while still admitted — the old cell's rule); the condition and
+  // the dates · hospital ride as two quiet lines. No column labels: the tab names the dates.
   const showCardSite = !site && new Set(rows.map(r => r.site)).size > 1
   const animalCardCell = (a: Admission) => {
     const syn = synthAnimalIdentity(a.aid)
@@ -225,44 +204,8 @@ const AdmissionsSection: React.FC<{ admissions: Admission[]; onAnimal: (aid: str
       />
     )
   }
-
-  // Long names never truncate — wrap to a second line inside the card.
-  const wrapCell = (v: React.ReactNode, color?: string, weight = 500) => (
-    <Typography
-      sx={{
-        ...skin.bodySx,
-        fontWeight: weight,
-        color: color || c.OnSurfaceVariant,
-        whiteSpace: 'normal',
-        lineHeight: 1.3,
-        display: '-webkit-box',
-        WebkitLineClamp: 2,
-        WebkitBoxOrient: 'vertical',
-        overflow: 'hidden'
-      }}
-    >
-      {v}
-    </Typography>
-  )
-
-  const columns: GridColDef[] = [
-    // field order (user call 2026-09-02): Animal · Admitted · [Discharged/Died] · Stay · Condition · Hospital
-    { field: 'name', headerName: 'Animal', flex: 1, renderCell: p => animalCardCell(p.row) },
-    { field: 'admittedOn', headerName: 'Admitted', renderCell: p => txt(fmtDate(p.row.admittedOn), c.neutralSecondary) },
-    ...(tab === 'discharged'
-      ? [{ field: 'endDate', headerName: 'Discharged', renderCell: (p: any) => txt(fmtDate(p.row.endDate), c.neutralSecondary) } as GridColDef]
-      : []),
-    ...(tab === 'mortality'
-      ? [{ field: 'endDate', headerName: 'Died', renderCell: (p: any) => txt(fmtDate(p.row.endDate), skin.TONE_TYPE.bad) } as GridColDef]
-      : []),
-    {
-      field: 'durationDays',
-      headerName: 'Stay',
-      renderCell: p => txt(`${Number(p.row.durationDays).toLocaleString()} D`, tab === 'admitted' && p.row.durationDays > 7 ? skin.CORAL : c.neutralSecondary, 600)
-    },
-    { field: 'condition', headerName: 'Condition', renderCell: p => wrapCell(p.row.condition, c.OnSurfaceVariant, 600) },
-    { field: 'hospital', headerName: 'Hospital', renderCell: p => wrapCell(p.row.hospital, c.neutralSecondary) }
-  ]
+  const datesOf = (a: Admission & { endDate?: string }) =>
+    tab === 'admitted' ? fmtDate(a.admittedOn) : `${fmtDate(a.admittedOn)} → ${a.endDate ? fmtDate(a.endDate) : '—'}`
 
   const TABS: { key: AdmTab; label: string }[] = [
     // "Currently Admitted" (demo review 2026-09-04) — the tab lists animals in care NOW
@@ -340,22 +283,24 @@ const AdmissionsSection: React.FC<{ admissions: Admission[]; onAnimal: (aid: str
         </ListControls>
       </ListHeaderCard>
 
-      <CardTable
-        columns={columns}
-        rows={tbl.rows}
-        total={tbl.total}
-        paginationModel={tbl.paginationModel}
-        setPaginationModel={tbl.setPaginationModel}
-        sortModel={tbl.sortModel}
-        handleSortModel={tbl.handleSortModel}
-        sortStrip={false} // Sort lives in the filter sheet
-        identityField='name'
-        fullFields={['condition', 'hospital']}
-        onRowClick={(p: { row: Admission }) => onAnimal(p.row.aid)}
-        emptyTitle={
+      <CardList
+        empty={
           tab === 'admitted' ? 'No animals admitted right now' : tab === 'discharged' ? 'No discharges in this period' : 'No deaths in care this period'
         }
-      />
+      >
+        {tbl.rows.map(r => (
+          <FigureCard
+            key={r.id}
+            head={animalCardCell(r)}
+            lines={[r.condition, factLine([datesOf(r), r.hospital])]}
+            figure={`${Number(r.durationDays).toLocaleString()} D`}
+            figureColor={tab === 'admitted' && r.durationDays > 7 ? skin.CORAL : undefined}
+            figureSub='Stay'
+            onClick={() => onAnimal(r.aid)}
+          />
+        ))}
+      </CardList>
+      <CardPager total={tbl.total} paginationModel={tbl.paginationModel} onChange={tbl.setPaginationModel} />
 
       <SpeciesFilterSheet
         open={sheetOpen}
@@ -379,9 +324,6 @@ interface Props {
 }
 
 const HospitalTab: React.FC<Props> = ({ clinical }) => {
-  const theme = useTheme() as any
-
-  const c = cc(theme)
   const [range, setRange] = useState<RangeSelection>({ preset: 'all', start: null, end: null })
 
   /* THE standard period control (user call 2026-09-06): 1Y | 2Y | 3Y | Custom — the CoL
@@ -561,58 +503,11 @@ const HospitalTab: React.FC<Props> = ({ clinical }) => {
     return <EmptyState message='No hospital data for this species' />
   }
 
-  /* ── triage board chips — Hospital's OWN band (dark teal, NOT the Medical signals band) ── */
-  const triage = [
-    {
-      key: 'repeat',
-      urgent: rollup.repeatCount > 0,
-      icon: 'mdi:repeat',
-      count: rollup.repeatCount,
-      label: 'Repeatedly Hospitalised',
-      hint: `2+ admissions • worst ${rollup.repeatWorst}×`,
-      onClick: openRepeat
-    },
-    {
-      key: 'mortality',
-      urgent: rollup.mortality.length > 0,
-      icon: 'mdi:heart-pulse',
-      count: rollup.mortality.length,
-      label: 'Died in Care',
-      hint: `mortality rate ${rollup.mortalityRate}%`,
-      onClick: openMortality
-    },
-    {
-      key: 'long',
-      urgent: false,
-      icon: 'mdi:timer-sand',
-      count: rollup.longStay.length,
-      label: 'Long Stay > 7 Days',
-      hint: rollup.longStay.length ? `longest ${rollup.longStay[0].currentStayDays} D` : 'none currently',
-      onClick: openLong
-    }
-  ]
-
   const adms = rollup.admissions
 
-  /* ── flow-strip derivations (V1: capacity/flow stats, NOT the risk signals) ── */
+  /* ── flow derivations (capacity/flow stats, NOT the risk signals) ── */
   const durations = adms.map(a => a.durationDays).filter(d => d > 0).sort((x, y) => x - y)
-  const avgStay = durations.length ? Math.round((durations.reduce((s, d) => s + d, 0) / durations.length) * 10) / 10 : 0
-  const medianStay = durations.length ? durations[Math.floor(durations.length / 2)] : 0
-
-  const spark12 = monthlyAdmissions(allAdmissions, 12, new Date()).values
-
-  /* ── flow-card styles (V1 strip) ── */
-  // CC card language (iPad 3 reskin 2026-09-02): white on sage, HAIR hairline, no shadow;
-  // StatBand type ramp — 13px caps FAINT label over the warm VALUE figure.
-  const flowCardSx = {
-    ...skin.cardSx,
-    display: 'flex',
-    alignItems: 'center',
-    gap: 3,
-    p: 3.5
-  }
-  const flowLabelSx = { fontSize: '14px', fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: skin.FAINT, whiteSpace: 'nowrap' }
-  const flowValueSx = { fontSize: '28px', fontWeight: 800, color: skin.VALUE, lineHeight: 1.2, mt: 0.5, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }
+  const avgStay = durations.length ? Math.round((durations.reduce((s2, d) => s2 + d, 0) / durations.length) * 10) / 10 : 0
 
   const s = rollup.surgery
   const rate = (compl: number, total: number) => (total ? Math.round((compl / total) * 100) : 0)
@@ -620,92 +515,62 @@ const HospitalTab: React.FC<Props> = ({ clinical }) => {
   const losTotal = Math.max(1, buckets.reduce((n, b) => n + b.items.length, 0))
   const past14Pct = Math.round((((buckets[3]?.items.length ?? 0) + (buckets[4]?.items.length ?? 0)) / losTotal) * 100)
 
+  /* Mobile V1 phone pass (2026-12-10). First screen = the ONE thing a manager needs: who is
+     in hospital care now and what needs a look — ONE SignalsGrid: In Care Now leads (the
+     old flow strip's headline figure), the three triage signals (Long Stay > 7 Days,
+     Repeatedly Hospitalised, Died in Care — coral, the old band's ink) and the two flow
+     volumes (Admissions, Avg Stay — neutral). The flow strip's micro-sparkline + stay-mix
+     bars are dropped from the first screen: the trend and Length of Stay cards below carry
+     the same data at full width. Every cell still opens the same drill. Then one chart per
+     card, stacked (ChartStack): Admissions per month (own 1Y|2Y|3Y|Custom chip, 12 months
+     scroll inside the card), Length of Stay, Surgery; then the patients list. */
+  const cells = [
+    { key: 'now', label: 'In Care Now', count: rollup.hospitalisedNow, tone: 'neutral' as const, onOpen: openNow },
+    { key: 'long', label: 'Long Stay > 7 Days', count: rollup.longStay.length, onOpen: openLong },
+    { key: 'repeat', label: 'Repeatedly Hospitalised', count: rollup.repeatCount, onOpen: openRepeat },
+    { key: 'mortality', label: 'Died in Care', count: rollup.mortality.length, onOpen: openMortality },
+    { key: 'admissions', label: 'Admissions', count: adms.length, tone: 'neutral' as const, onOpen: openAdmissions },
+    { key: 'stay', label: 'Avg Stay', count: durations.length, display: `${avgStay} D`, tone: 'neutral' as const, onOpen: openStays }
+  ]
+
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      {/* Row 1 · section header — heading left, time window right (no orphan control row) */}
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'flex-end',
-          justifyContent: 'space-between',
-          gap: 2,
-          flexWrap: 'wrap'
-        }}
-      >
-        {/* plain title — the verdict headline pattern was retired with the Medical reskin
-            (2026-09-01); the signals band below carries the story */}
-        <Typography variant='subtitle1' sx={{ fontSize: '20px', fontWeight: 600, whiteSpace: 'nowrap', color: skin.INK }}>
-          Hospital Overview
-        </Typography>
-        <PeriodDropChip value={range} onChange={setRange} />
-      </Box>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
+      {/* the screen's one headline — the page window rides its row (Medical Overview grammar) */}
+      <PageHead title='Hospital Overview' action={<PeriodDropChip value={range} onChange={setRange} />} />
 
-      {/* Row 1b · triage signals — the standard StatBand strip (the dark V5 band retired
-          with the iPad 3 reskin, 2026-09-02); counts wear CORAL, hints stay as quiet lines */}
-      <SignalsBand
-        cells={triage.map(t => ({ key: t.key, label: t.label, count: t.count, onOpen: t.onClick }))}
-      />
+      <SignalsGrid cells={cells} />
 
-      {/* Row 2 · FLOW strip — capacity/flow stats with micro-viz (risk lives on the triage board).
-          Always one row of three, matching the triage strip above. */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 3 }}>
-        {/* In care now */}
-        <Box
-          onClick={openNow}
-          sx={{ ...flowCardSx, cursor: 'pointer', '&:hover': { boxShadow: 2 } }}
+      <ChartStack>
+        {/* kit YearLinesChart (THE line standard) — one line per calendar year, Jan–Dec;
+            a dot tap opens that month's admissions (the sheet matches the dot) */}
+        <ChartSlot
+          title='Admissions per Month'
+          action={
+            <TrendPeriodChip
+              value={trendRange}
+              onChange={k => (k === 'custom' ? enterCustom() : setTrendRange(k))}
+              yearFrom={yearFrom}
+              yearTo={yearTo}
+              onFrom={setYearFrom}
+              onTo={setYearTo}
+              years={years}
+              cap={CAP}
+            />
+          }
+          minWidth={trend.series.length ? chartScrollWidth(12) : undefined}
         >
-          <Box sx={{ minWidth: 0 }}>
-            <Typography sx={flowLabelSx}>In care now</Typography>
-            <Typography sx={flowValueSx}>{rollup.hospitalisedNow}</Typography>
-          </Box>
-        </Box>
+          {trend.series.length ? (
+            <YearLinesChart series={trend.series} accent={skin.ACCENT_FILL} noun='admissions' height={240} onPoint={openMonth} />
+          ) : (
+            <EmptyState message='No admissions in this period' />
+          )}
+        </ChartSlot>
 
-        {/* Admissions + sparkline */}
-        <Box onClick={openAdmissions} sx={{ ...flowCardSx, cursor: 'pointer', '&:hover': { boxShadow: 2 } }}>
-          <Box sx={{ minWidth: 0 }}>
-            <Typography sx={flowLabelSx}>Admissions</Typography>
-            <Typography sx={flowValueSx}>{adms.length.toLocaleString()}</Typography>
-          </Box>
-          <Box sx={{ ml: 'auto', flexShrink: 0 }}>
-            <AreaSpark values={spark12} color={skin.ACCENT_FILL} />
-          </Box>
-        </Box>
-
-        {/* Avg stay + stay-mix bars */}
-        <Box onClick={openStays} sx={{ ...flowCardSx, cursor: 'pointer', '&:hover': { boxShadow: 2 } }}>
-          <Box sx={{ minWidth: 0 }}>
-            <Typography sx={flowLabelSx}>Avg stay</Typography>
-            <Typography sx={flowValueSx}>{avgStay} D</Typography>
-          </Box>
-          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'flex-end', gap: 1, height: 46, flexShrink: 0 }}>
-            {buckets.map((b, i) => {
-              const maxB = Math.max(1, ...buckets.map(x => x.items.length))
-              const color = i <= 1 ? skin.ACCENT_FILL : i === 2 ? skin.TONE_FILL.warn : skin.CORAL
-
-              return (
-                <Box
-                  key={b.label}
-                  sx={{ width: 12, height: `${Math.max(4, (b.items.length / maxB) * 46)}px`, borderRadius: '3px 3px 0 0', backgroundColor: color }}
-                />
-              )
-            })}
-          </Box>
-        </Box>
-
-      </Box>
-
-      {/* Row 3 · admissions trend — full width (Outcomes + By-Hospital cards retired
-          2026-09-02: their lists live in the Hospitalised Animals section below) */}
-      {(() => {
-        const losContent = (
-          <>
-          <Typography sx={{ fontSize: '15px', color: c.neutralSecondary, mb: 3 }}>
-            <Box component='span' sx={{ fontWeight: 700, color: skin.CORAL }}>
-              {past14Pct}%
-            </Box>{' '}
-            of the {losTotal.toLocaleString()} admissions run past 14 days
+        {/* gapped blocks (user call 2026-09-06): each stay band its own block + label */}
+        <ChartSlot title='Length of Stay'>
+          <Typography sx={{ ...skin.bodySx, color: skin.MUTED, mb: `${skin.CARD_PAD}px` }}>
+            <ToneText tone='critical'>{past14Pct}%</ToneText> of {losTotal.toLocaleString()} admissions run past 14 days
           </Typography>
-          {/* gapped blocks (user call 2026-09-06): each bucket its own block + own label */}
           <GappedSegmentBar
             segments={buckets.map((b, i) => ({
               key: b.label,
@@ -716,17 +581,10 @@ const HospitalTab: React.FC<Props> = ({ clinical }) => {
               onClick: () => openBucket(b.label)
             }))}
           />
-          </>
-        )
+        </ChartSlot>
 
-        const surgeryTitle = `Surgery • ${s.total.toLocaleString()}`
-        // Complications metric dropped (user 2026-08-24: not decision-useful) —
-        // the card is just the count + where surgeries happen.
-        const surgeryBody = (
-          <>
-          <Typography sx={{ fontSize: '15px', color: c.neutralSecondary, mb: 3 }}>
-            Where this species&apos; surgeries happen
-          </Typography>
+        {/* where surgeries happen — the explainer sub-line dropped (the title says it) */}
+        <ChartSlot title={`Surgery · ${s.total.toLocaleString()}`}>
           <GappedSegmentBar
             segments={[
               {
@@ -747,61 +605,10 @@ const HospitalTab: React.FC<Props> = ({ clinical }) => {
               }
             ]}
           />
-          </>
-        )
+        </ChartSlot>
+      </ChartStack>
 
-        return (
-          <>
-            <SectionCard
-              title='Admissions Trend • Per Month'
-              // THE standard period control (user call 2026-09-06): pill 1Y|2Y|3Y|Custom +
-              // capped year From/To — the CoL/Eggs grammar (SickTrendCard verbatim).
-              action={
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, whiteSpace: 'nowrap', flexShrink: 0, '& > *': { flexShrink: 0 } }}>
-                  <ViewToggle
-                    height={CTRL_H}
-                    items={[
-                      { key: 'last_1y', label: '1Y' },
-                      { key: 'last_2y', label: '2Y' },
-                      { key: 'last_3y', label: '3Y' },
-                      { key: 'custom', label: 'Custom' }
-                    ]}
-                    value={trendRange}
-                    onChange={k => (k === 'custom' ? enterCustom() : setTrendRange(k as 'last_1y' | 'last_2y' | 'last_3y'))}
-                  />
-                  {trendRange === 'custom' && (
-                    <>
-                      <RangeSelect value={yearFrom} onPick={setYearFrom} items={yearItemsFor(years, yearTo, CAP, 'from')} anyLabel='From' />
-                      <Typography sx={{ color: skin.FAINT }}>–</Typography>
-                      <RangeSelect value={yearTo} onPick={setYearTo} items={yearItemsFor(years, yearFrom, CAP, 'to')} anyLabel='To' />
-                    </>
-                  )}
-                </Box>
-              }
-              titleMb={4}
-            >
-              {/* kit YearLinesChart (THE line standard, demo review 2026-09-04) — one line
-                  per calendar year, Jan–Dec axis; a dot tap opens that month's admissions */}
-              {trend.series.length ? (
-                <YearLinesChart series={trend.series} accent={skin.ACCENT_FILL} noun='admissions' height={280} onPoint={openMonth} />
-              ) : (
-                <EmptyState message='No admissions in this period' />
-              )}
-            </SectionCard>
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 4, alignItems: 'stretch' }}>
-              <SectionCard title='Length of Stay' titleMb={2}>
-                {losContent}
-              </SectionCard>
-              <SectionCard title={surgeryTitle} titleMb={2}>
-                {surgeryBody}
-              </SectionCard>
-            </Box>
-          </>
-        )
-      })()}
-
-      {/* Row 4 · the patients themselves — Admitted / Discharged / Mortality (user call
-          2026-09-02, replacing the Outcomes donut + by-hospital rollup) */}
+      {/* the patients themselves — Admitted / Discharged / Mortality */}
       <AdmissionsSection admissions={allAdmissions} onAnimal={aid => setRecordAid(aid)} />
 
       <SignalDrawer payload={drill} onClose={() => setDrill(null)} onAnimal={aid => setRecordAid(aid)} />
