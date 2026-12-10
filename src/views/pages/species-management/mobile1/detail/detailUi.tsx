@@ -4707,13 +4707,106 @@ export const CardListItem: React.FC<{ children: React.ReactNode; onClick?: () =>
   </Box>
 )
 
+/** Press behaviour for a tappable non-button element (Mobile V1 kit): role, focus, click
+ *  and Enter / Space — the PageHead back-square grammar. Empty when `fn` is unset. */
+export const pressProps = (fn?: () => void, stop?: boolean) =>
+  fn
+    ? {
+        role: 'button' as const,
+        tabIndex: 0,
+        onClick: (e: React.MouseEvent) => {
+          if (stop) e.stopPropagation()
+          fn()
+        },
+        onKeyDown: (e: React.KeyboardEvent) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            if (stop) e.stopPropagation()
+            fn()
+          }
+        }
+      }
+    : {}
+
+/* ── StatCell — THE stat cell (Mobile V1 kit): caps label 12/700 over the figure
+   (skin.FS_FIGURE / 700) in its ink; a cell that is not `live` prints in the dash ink and
+   never taps. One construct for SignalsGrid, ProfileStatsCard and the dashboard
+   StatusGrid — label style, figure style, zero → dash and press behaviour live here.
+   `mark` adds the check / alert mark on the label row; `note` (one line in the bad-tone
+   ink) shows only when the mark is 'alert'. `bare` = no own white fill / padding (cells
+   inside a padded card grid, e.g. ProfileStatsCard). ── */
+export type StatTone = 'critical' | 'neutral' | 'good' | 'warn'
+const statToneInk = (tone?: StatTone) =>
+  tone === 'neutral' ? skin.VALUE : tone === 'good' ? skin.LIST_GREEN : tone === 'warn' ? skin.strokeOf(skin.TONE_FILL.warn) : skin.CORAL
+
+export const StatCell: React.FC<{
+  label: React.ReactNode
+  value: React.ReactNode
+  /** false → the dash ink, no tap (a zero). Default true. */
+  live?: boolean
+  /** Ink of a live figure. Default VALUE. */
+  color?: string
+  /** Tap → drill (only while live). */
+  onOpen?: () => void
+  mark?: 'ok' | 'alert'
+  /** Why it is flagged — shown only with mark 'alert'. */
+  note?: React.ReactNode
+  bare?: boolean
+  sx?: object
+}> = ({ label, value, live = true, color, onOpen, mark, note, bare, sx }) => {
+  const tap = live && !!onOpen
+
+  return (
+    <Box
+      {...pressProps(tap ? onOpen : undefined)}
+      sx={{
+        minWidth: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '6px',
+        ...(!bare && { bgcolor: 'common.white', p: `${skin.CARD_PAD}px` }),
+        ...(tap && { cursor: 'pointer', ...skin.cardPressSx, '&:active': { backgroundColor: skin.ROW_HOVER } }),
+        ...sx
+      }}
+    >
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', minWidth: 0 }}>
+        <Typography sx={{ ...skin.subSx, fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', ...skin.ellipsisSx, display: 'block' }}>
+          {label}
+        </Typography>
+        {/* the mark is a FILL (tone fill); the note is TYPE (tone ink) */}
+        {mark && (
+          <Icon
+            icon={mark === 'ok' ? 'mdi:check-circle' : 'mdi:alert-circle'}
+            fontSize={20}
+            color={mark === 'ok' ? skin.TONE_FILL.good : skin.TONE_FILL.bad}
+            style={{ flexShrink: 0 }}
+          />
+        )}
+      </Box>
+      <Typography
+        sx={{
+          fontSize: `${skin.FS_FIGURE}px`,
+          fontWeight: 700,
+          lineHeight: 1.1,
+          fontVariantNumeric: 'tabular-nums',
+          color: live ? color ?? skin.VALUE : skin.DASH_INK,
+          ...skin.ellipsisSx,
+          display: 'block'
+        }}
+      >
+        {value}
+      </Typography>
+      {mark === 'alert' && note && <Typography sx={{ ...skin.subSx, fontWeight: 600, color: skin.TONE_TYPE.bad }}>{note}</Typography>}
+    </Box>
+  )
+}
+
 /* ── SignalsGrid — Mobile V1's stat strip: the SignalsBand anatomy (ONE white card,
    hairline dividers, caps label over the toned figure) folded into a 2-column grid so
    4–5 cells never squeeze at 390. An odd last cell spans the row. Label + figure only
-   (no explainer lines — the no-subtexts rule). Same cell shape as SignalsBand, so a
-   tab swaps the component name and keeps its data. ── */
+   (no explainer lines — the no-subtexts rule). Cells render through StatCell. ── */
 export const SignalsGrid: React.FC<{
-  cells: { key: string; label: string; count: number; display?: string; tone?: 'critical' | 'neutral' | 'good' | 'warn'; onOpen?: () => void }[]
+  cells: { key: string; label: string; count: number; display?: string; tone?: StatTone; onOpen?: () => void }[]
 }> = ({ cells }) => (
   <Box
     sx={{
@@ -4726,50 +4819,17 @@ export const SignalsGrid: React.FC<{
       backgroundColor: skin.HAIR
     }}
   >
-    {cells.map((cell, i) => {
-      const live = cell.count > 0
-      const spanLast = cells.length % 2 === 1 && i === cells.length - 1
-
-      return (
-        <Box
-          key={cell.key}
-          onClick={live ? cell.onOpen : undefined}
-          sx={{
-            gridColumn: spanLast ? '1 / -1' : undefined,
-            bgcolor: '#ffffff',
-            p: `${skin.CARD_PAD}px`,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '6px',
-            minWidth: 0,
-            ...(live && cell.onOpen && { cursor: 'pointer', ...skin.cardPressSx, '&:active': { backgroundColor: skin.ROW_HOVER } })
-          }}
-        >
-          <Typography sx={{ ...skin.subSx, fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', ...skin.ellipsisSx }}>
-            {cell.label}
-          </Typography>
-          <Typography
-            sx={{
-              fontSize: `${skin.FS_FIGURE}px`,
-              fontWeight: 700,
-              lineHeight: 1.1,
-              fontVariantNumeric: 'tabular-nums',
-              color: !live
-                ? skin.DASH_INK
-                : cell.tone === 'neutral'
-                  ? skin.VALUE
-                  : cell.tone === 'good'
-                    ? skin.LIST_GREEN
-                    : cell.tone === 'warn'
-                      ? skin.strokeOf(skin.TONE_FILL.warn)
-                      : skin.CORAL
-            }}
-          >
-            {cell.display ?? cell.count.toLocaleString()}
-          </Typography>
-        </Box>
-      )
-    })}
+    {cells.map((cell, i) => (
+      <StatCell
+        key={cell.key}
+        label={cell.label}
+        value={cell.display ?? cell.count.toLocaleString()}
+        live={cell.count > 0}
+        color={statToneInk(cell.tone)}
+        onOpen={cell.onOpen}
+        sx={cells.length % 2 === 1 && i === cells.length - 1 ? { gridColumn: '1 / -1' } : undefined}
+      />
+    ))}
   </Box>
 )
 

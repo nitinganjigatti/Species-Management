@@ -213,6 +213,10 @@ export const CARD_PAD = 12
 export const BAR_PAD = 16
 /** Gap between stacked cards / sections on the ground. */
 export const STACK_GAP = 12
+/** Inline gaps (px): GAP_SM between sibling controls / columns inside a card; GAP_XS
+ *  between a label and its line, or a hit-area bleed. */
+export const GAP_SM = 8
+export const GAP_XS = 4
 /** Radius — 8px max on every box; only true circles round. */
 export const RADIUS = 8
 /** Type scale (px) — floor 12, never 10. title 16 / body 14 / sub 12; card heading 16 medium. */

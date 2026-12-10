@@ -3,13 +3,14 @@
 // Mobile V1 kit (2026-12-10) — ProfileStatsCard: the head of a drilled-in ANIMAL page (the
 // egg FemalePage and the live-birth MotherPage share it — one construct, two callers).
 // ONE white card (the iPad call: identity + stats in one card): the animal's identity block
-// (kit AnimalIdCard) on top, a hairline, then the stat cells in a 2-column grid — caps label
-// 12 over the 22px figure in its semantic ink, a zero goes to the dash ink. Label + figure
-// only (no sub-lines). A cell with `onOpen` is tappable (44px+, card press).
+// (kit AnimalIdCard) on top, a hairline, then the stat cells in a 2-column grid. The
+// cells are the kit StatCell (caps label over the skin.FS_FIGURE figure in its semantic
+// ink, a zero in the dash ink). Label + figure only. A cell with `onOpen` is tappable.
 
 import React from 'react'
-import { Box, Typography } from '@mui/material'
+import { Box } from '@mui/material'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
+import { StatCell } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import { toneInk, type RecordTone } from 'src/views/pages/species-management/mobile1/kit/RecordHead'
 
 export interface ProfileStat {
@@ -38,38 +39,17 @@ export const ProfileStatsCard: React.FC<{ identity: React.ReactNode; cells: Prof
     >
       {cells.map(cell => {
         const n = cell.count ?? (typeof cell.value === 'number' ? cell.value : Number(cell.value) || 0)
-        const live = n > 0
 
         return (
-          <Box
+          <StatCell
             key={cell.key}
-            role={cell.onOpen && live ? 'button' : undefined}
-            onClick={cell.onOpen && live ? cell.onOpen : undefined}
-            sx={{
-              minWidth: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '4px',
-              ...(cell.onOpen && live && { cursor: 'pointer', ...skin.cardPressSx })
-            }}
-          >
-            <Typography sx={{ ...skin.subSx, fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', ...skin.ellipsisSx, display: 'block' }}>
-              {cell.label}
-            </Typography>
-            <Typography
-              sx={{
-                fontSize: `${skin.FS_FIGURE}px`,
-                fontWeight: 700,
-                lineHeight: 1.1,
-                fontVariantNumeric: 'tabular-nums',
-                color: live ? toneInk(cell.tone) : skin.DASH_INK,
-                ...skin.ellipsisSx,
-                display: 'block'
-              }}
-            >
-              {typeof cell.value === 'number' ? cell.value.toLocaleString() : cell.value}
-            </Typography>
-          </Box>
+            bare
+            label={cell.label}
+            value={typeof cell.value === 'number' ? cell.value.toLocaleString() : cell.value}
+            live={n > 0}
+            color={toneInk(cell.tone)}
+            onOpen={cell.onOpen}
+          />
         )
       })}
     </Box>

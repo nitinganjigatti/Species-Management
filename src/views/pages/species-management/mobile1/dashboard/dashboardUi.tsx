@@ -5,7 +5,7 @@ import Typography from '@mui/material/Typography'
 import { useTheme } from '@mui/material/styles'
 import Icon from 'src/@core/components/icon'
 import ReactApexcharts from 'src/@core/components/react-apexcharts'
-import { SectionCard, useTone, thinScrollbarSx } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import { SectionCard, StatCell, useTone, thinScrollbarSx } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import { BarColumns, RankRows, SliceKey, Slices, fmt } from 'src/views/pages/species-management/mobile1/marks'
 import type { DashboardData, DashboardAlert } from 'src/types/species-management/dashboard'
@@ -868,30 +868,7 @@ export function StatusGrid({ checks }: { checks: StatusCheck[] }) {
       }}
     >
       {checks.map(c => (
-        <Box
-          key={c.key}
-          role={c.onOpen ? 'button' : undefined}
-          onClick={c.onOpen}
-          sx={{
-            bgcolor: 'common.white',
-            p: `${skin.CARD_PAD}px`,
-            minWidth: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '6px',
-            ...(c.onOpen && { cursor: 'pointer', ...skin.cardPressSx, '&:active': { backgroundColor: skin.ROW_HOVER } })
-          }}
-        >
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', minWidth: 0 }}>
-            <Typography sx={{ ...skin.subSx, fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', ...skin.ellipsisSx }}>{c.label}</Typography>
-            {/* the mark is a FILL (tone fill); any finding line is TYPE (tone ink) */}
-            <Icon icon={c.ok ? 'mdi:check-circle' : 'mdi:alert-circle'} fontSize={20} color={c.ok ? skin.TONE_FILL.good : skin.TONE_FILL.bad} style={{ flexShrink: 0 }} />
-          </Box>
-          <Typography sx={{ fontSize: `${skin.FS_FIGURE}px`, fontWeight: 700, lineHeight: 1.1, color: skin.VALUE, fontVariantNumeric: 'tabular-nums', ...skin.ellipsisSx }}>
-            {c.value}
-          </Typography>
-          {!c.ok && c.note && <Typography sx={{ ...skin.subSx, fontWeight: 600, color: skin.TONE_TYPE.bad }}>{c.note}</Typography>}
-        </Box>
+        <StatCell key={c.key} label={c.label} value={c.value} onOpen={c.onOpen} mark={c.ok ? 'ok' : 'alert'} note={c.note} />
       ))}
     </Box>
   )
