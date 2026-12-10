@@ -19,6 +19,7 @@ import React from 'react'
 import { Box, Typography } from '@mui/material'
 import Icon from 'src/@core/components/icon'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
+import { pressProps } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 
 export type RecordTone = 'neutral' | 'good' | 'critical' | 'warn' | 'accent' | 'muted'
 
@@ -108,8 +109,8 @@ export const LinkText: React.FC<{ onClick: () => void; children: React.ReactNode
       whiteSpace: 'nowrap',
       fontVariantNumeric: 'tabular-nums',
       // inline padding grows the hit area to ~44px tall without moving the line box
-      py: '12px',
-      my: '-12px'
+      py: `${skin.CARD_PAD}px`,
+      my: `-${skin.CARD_PAD}px`
     }}
   >
     {children}
@@ -137,14 +138,13 @@ export const CountRows: React.FC<{
     {rows.map((r, i) => (
       <Box
         key={r.key}
-        role={r.onClick ? 'button' : undefined}
-        onClick={r.onClick}
+        {...pressProps(r.onClick)}
         sx={{
           display: 'flex',
           alignItems: 'center',
           gap: `${skin.CARD_PAD}px`,
           minHeight: skin.TAP,
-          py: '8px',
+          py: `${skin.GAP_SM}px`,
           borderTop: i === 0 ? 'none' : `1px solid ${skin.HAIR}`,
           ...(r.onClick && { cursor: 'pointer', ...skin.cardPressSx })
         }}

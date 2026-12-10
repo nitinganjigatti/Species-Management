@@ -15,7 +15,7 @@ import React from 'react'
 import { Box, Typography } from '@mui/material'
 import Icon from 'src/@core/components/icon'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
-import { CardListItem, IconSquare } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import { CardListItem, IconSquare, pressProps } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 
 /** Alias of skin.FS_FIGURE (the value lives once, in the skin). */
 export const FIGURE_FS = skin.FS_FIGURE
@@ -46,7 +46,7 @@ export const SplitCells: React.FC<{ cells: SplitCell[]; columns?: number; size?:
   const lg = size === 'lg'
 
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: '8px', rowGap: lg ? '12px' : '8px' }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: `${skin.GAP_SM}px`, rowGap: lg ? `${skin.CARD_PAD}px` : `${skin.GAP_SM}px` }}>
       {cells.map(c => {
         const live = isLive(c.value)
         const tap = live && !!c.onClick
@@ -54,21 +54,13 @@ export const SplitCells: React.FC<{ cells: SplitCell[]; columns?: number; size?:
         return (
           <Box
             key={c.key}
-            role={tap ? 'button' : undefined}
-            onClick={
-              tap
-                ? e => {
-                    e.stopPropagation()
-                    c.onClick?.()
-                  }
-                : undefined
-            }
+            {...pressProps(tap ? c.onClick : undefined, true)}
             sx={{
               minWidth: 0,
               ...(tap && {
                 minHeight: skin.TAP,
-                mx: '-4px',
-                px: '4px',
+                mx: `-${skin.GAP_XS}px`,
+                px: `${skin.GAP_XS}px`,
                 borderRadius: `${skin.RADIUS}px`,
                 cursor: 'pointer',
                 ...skin.cardPressSx,
@@ -136,7 +128,7 @@ export const FigureCard: React.FC<{
   return (
     <CardListItem onClick={onClick} sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.CARD_PAD}px`, ...sx }}>
       <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: `${skin.CARD_PAD}px`, minWidth: 0 }}>
-        <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' }}>
+        <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: `${skin.GAP_XS}px`, alignItems: 'flex-start' }}>
           {head ?? (
             <Typography sx={{ ...skin.cardHeadingSx, ...skin.ellipsisSx, display: 'block', maxWidth: '100%' }}>{title}</Typography>
           )}
@@ -160,7 +152,7 @@ export const FigureCard: React.FC<{
             >
               {figure}
             </Typography>
-            {figureSub != null && <Typography sx={{ ...skin.subSx, mt: '4px', whiteSpace: 'nowrap' }}>{figureSub}</Typography>}
+            {figureSub != null && <Typography sx={{ ...skin.subSx, mt: `${skin.GAP_XS}px`, whiteSpace: 'nowrap' }}>{figureSub}</Typography>}
           </Box>
         )}
         {showChevron && (
@@ -181,8 +173,8 @@ export const ChipControls: React.FC<{ children?: React.ReactNode; onFilter?: () 
   onFilter,
   filterCount = 0
 }) => (
-  <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-    <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>{children}</Box>
+  <Box sx={{ display: 'flex', alignItems: 'center', gap: `${skin.GAP_SM}px`, minWidth: 0 }}>
+    <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: `${skin.GAP_SM}px` }}>{children}</Box>
     {onFilter && (
       <IconSquare
         icon='mage:filter'
