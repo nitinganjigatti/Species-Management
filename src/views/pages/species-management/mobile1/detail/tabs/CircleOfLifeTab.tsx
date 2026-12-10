@@ -1,12 +1,10 @@
 'use client'
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { Box, Button, Checkbox, Divider, IconButton, TextField, Typography } from '@mui/material'
-import { alpha, useTheme } from '@mui/material/styles'
-import Icon from 'src/@core/components/icon'
+import { Box, Typography } from '@mui/material'
+import { useTheme } from '@mui/material/styles'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import { BarColumns, FactRows, Slices } from 'src/views/pages/species-management/mobile1/marks'
-import FilterButtonWithNotification from 'src/views/utility/FilterButtonWithNotification'
 import SpeciesFilterSheet from 'src/views/pages/species-management/mobile1/SpeciesFilterSheet'
 import type {
   CircleSubTab,
@@ -17,7 +15,6 @@ import type {
   SpeciesLifecycle
 } from 'src/types/species-management/detail'
 import {
-  SearchPill,
   idTypeLabel,
   AnimalCell,
   AnimalIdCard,
@@ -39,10 +36,6 @@ import {
   synthAnimalIdentity,
   TabRail,
   YearLinesChart,
-  sheetPaperSx,
-  SHEET_PX,
-  SheetDrawer,
-  PeriodDropChip,
   OptionSheet
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import type { ListRow, SheetView, YearSeries } from 'src/views/pages/species-management/mobile1/detail/detailUi'
@@ -124,54 +117,7 @@ const GENDER_OPTS = [
   { key: 'female', label: 'Female' },
   { key: 'unsexed', label: 'Unsexed' }
 ]
-export const GenderFilter: React.FC<{ selected: string[]; onChange: (s: string[]) => void }> = ({ selected, onChange }) => {
-  const [open, setOpen] = useState(false)
-  // all three ticked = no filter (cleared), as before
-  const apply = (next: string[]) => onChange(next.length >= GENDER_OPTS.length ? [] : next)
-  const labelText = !selected.length
-    ? 'Gender'
-    : `Gender-${GENDER_OPTS.filter(o => selected.includes(o.key)).map(o => o.label.charAt(0)).join(' & ')}`
-
-  return (
-    <>
-      <Button
-        variant='outlined'
-        onClick={() => setOpen(true)}
-        endIcon={<Icon icon='mdi:chevron-down' />}
-        sx={{
-          height: CTRL_H,
-          px: 3,
-          textTransform: 'none',
-          fontSize: '15px',
-          fontWeight: 500,
-          borderRadius: '999px',
-          whiteSpace: 'nowrap',
-          flexShrink: 0,
-          color: selected.length ? skin.LIST_GREEN : skin.INK2,
-          bgcolor: selected.length ? skin.mixOverWhite(skin.LIST_GREEN, 0.1) : '#ffffff',
-          borderColor: selected.length ? skin.mixOverWhite(skin.LIST_GREEN, 0.28) : skin.DROPDOWN_BORDER,
-          '&:hover': {
-            borderColor: selected.length ? skin.mixOverWhite(skin.LIST_GREEN, 0.4) : skin.DROPDOWN_BORDER_HOVER,
-            bgcolor: selected.length ? skin.mixOverWhite(skin.LIST_GREEN, 0.13) : skin.ROW_HOVER
-          }
-        }}
-      >
-        {labelText}
-      </Button>
-      <OptionSheet<string>
-        multiple
-        open={open}
-        onClose={() => setOpen(false)}
-        title='Gender'
-        options={GENDER_OPTS.map(o => ({ value: o.key, label: o.label }))}
-        value={selected}
-        onChange={apply}
-      />
-    </>
-  )
-}
-
-/** Mobile V1 Gender drop chip — the GenderFilter's model (Male / Female / Unsexed, multi;
+/** Mobile V1 Gender drop chip — Male / Female / Unsexed (multi;
  *  all three ticked = cleared) on the kit DropChip + OptionSheet, for a ChipControls row. */
 export const GenderChip: React.FC<{ selected: string[]; onChange: (s: string[]) => void }> = ({ selected, onChange }) => {
   const [open, setOpen] = useState(false)
@@ -198,104 +144,12 @@ export const GenderChip: React.FC<{ selected: string[]; onChange: (s: string[]) 
   )
 }
 
-// "Other Filters" drawer — Site / Enclosure / (Cause or Breed) facets built from the events.
+/** "Other Filters" facets — Site / Enclosure / (Cause or Breed) built from the events. */
 export interface FacetDef {
   key: string
   label: string
   options: { value: string; count: number }[]
 }
-export const MoreFiltersDrawer: React.FC<{
-  open: boolean
-  onClose: () => void
-  facets: FacetDef[]
-  selected: Record<string, string[]>
-  onApply: (sel: Record<string, string[]>) => void
-}> = ({ open, onClose, facets, selected, onApply }) => {
-  const theme = useTheme() as any
-  const cc = theme.palette.customColors as Record<string, string>
-  const [draft, setDraft] = useState<Record<string, string[]>>(selected)
-  const [q, setQ] = useState<Record<string, string>>({})
-  useEffect(() => {
-    if (open) setDraft(selected)
-  }, [open, selected])
-
-  const toggle = (key: string, val: string) =>
-    setDraft(d => {
-      const cur = d[key] || []
-
-      return { ...d, [key]: cur.includes(val) ? cur.filter(v => v !== val) : [...cur, val] }
-    })
-  const count = facets.reduce((n, f) => n + (draft[f.key]?.length || 0), 0)
-
-  return (
-    <SheetDrawer open={open} onClose={onClose} slotProps={{ paper: { sx: sheetPaperSx('sm') } }}>
-      <Box sx={{ px: SHEET_PX, py: 4, display: 'flex', flexDirection: 'column', height: '100%' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-          <Typography variant='subtitle1' sx={{ fontWeight: 600, color: cc.OnSurfaceVariant }}>
-            Other Filters
-          </Typography>
-          <IconButton size='small' onClick={onClose}>
-            <Icon icon='mdi:close' />
-          </IconButton>
-        </Box>
-
-        <Box sx={{ flex: 1, overflowY: 'auto', mr: -2, pr: 2 }}>
-          {facets.map(f => {
-            const query = (q[f.key] || '').toLowerCase()
-            const opts = query ? f.options.filter(o => o.value.toLowerCase().includes(query)) : f.options
-
-            return (
-              <Box key={f.key} sx={{ mb: 3 }}>
-                <Typography variant='caption' sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: skin.TRACK_CAPS, color: cc.OnSurfaceVariant }}>
-                  {f.label}
-                </Typography>
-                {f.options.length > 8 && (
-                  <TextField
-                    size='small'
-                    fullWidth
-                    placeholder={`Search ${f.label.toLowerCase()}…`}
-                    value={q[f.key] || ''}
-                    onChange={e => setQ(s => ({ ...s, [f.key]: e.target.value }))}
-                    sx={{ mt: 1 }}
-                    InputProps={{ startAdornment: <Icon icon='mdi:magnify' fontSize='1.15rem' style={{ marginRight: 6, color: cc.neutralSecondary }} /> }}
-                  />
-                )}
-                <Box sx={{ mt: 0.5, maxHeight: 220, overflowY: 'auto' }}>
-                  {opts.slice(0, 100).map(o => (
-                    <Box
-                      key={o.value}
-                      onClick={() => toggle(f.key, o.value)}
-                      sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.25, cursor: 'pointer' }}
-                    >
-                      <Checkbox checked={(draft[f.key] || []).includes(o.value)} size='small' sx={{ p: 0.5 }} />
-                      <Typography variant='body2' sx={{ flex: 1, color: cc.OnSurfaceVariant }} noWrap>
-                        {o.value}
-                      </Typography>
-                      <Typography variant='caption' sx={{ color: cc.neutralSecondary }}>
-                        {o.count}
-                      </Typography>
-                    </Box>
-                  ))}
-                </Box>
-                <Divider sx={{ mt: 1.5 }} />
-              </Box>
-            )
-          })}
-        </Box>
-
-        <Box sx={{ display: 'flex', gap: 2, pt: 2 }}>
-          <Button fullWidth variant='outlined' onClick={() => setDraft({})} sx={{ textTransform: 'none' }}>
-            Clear
-          </Button>
-          <Button fullWidth variant='contained' onClick={() => { onApply(draft); onClose() }} sx={{ textTransform: 'none' }}>
-            Apply{count ? ` (${count})` : ''}
-          </Button>
-        </Box>
-      </Box>
-    </SheetDrawer>
-  )
-}
-
 /** "YYYY-MM" → "Jan '46" (the prototype's month labels on the trend charts). */
 const fmtYm = (k: string) => {
   const mm = /^(\d{4})-(\d{2})$/.exec(k)
@@ -759,95 +613,6 @@ const AgeAtDeathBody: React.FC<{ deaths: LifecycleDeath[] }> = ({ deaths }) => {
       />
 
       <ListSheet view={sheet} onClose={() => setSheet(null)} />
-    </Box>
-  )
-}
-
-/* ── PeriodBand — THE control band for Overview + Circle of Life (split-card V3 + squared
-   light-green segmented toggle V6, picked 2026-08-25). One component so the tabs never drift.
-   Left zone: PERIOD · Quick/By-month·year toggle · All-time preset (quick mode); the
-   Years/Months row grows inside the left zone only. Full-height divider. Right zone
-   (never moves): Gender · Other Filters. ── */
-export const PeriodBand: React.FC<{
-  periodMode: 'quick' | 'range'
-  onModeChange: (m: 'quick' | 'range') => void
-  range: RangeSelection
-  onRangeChange: (r: RangeSelection) => void
-  genders: string[]
-  onGendersChange: (g: string[]) => void
-  extraCount: number
-  onOpenFilters: () => void
-  yearFrom: number | null
-  yearTo: number | null
-  monthFrom: number | null
-  monthTo: number | null
-  onWindowPatch: (patch: { yearFrom?: number | null; yearTo?: number | null; monthFrom?: number | null; monthTo?: number | null }) => void
-  yearItems: { value: number; label: string }[]
-  monthItems: { value: number; label: string }[]
-  /** Override the period control (CoL passes the 1Y/2Y/3Y/Custom tabs); default = the
-   *  Overview preset dropdown. */
-  period?: React.ReactNode
-}> = ({
-  periodMode,
-  onModeChange,
-  range,
-  onRangeChange,
-  genders,
-  onGendersChange,
-  extraCount,
-  onOpenFilters,
-  yearFrom,
-  yearTo,
-  monthFrom,
-  monthTo,
-  onWindowPatch,
-  yearItems,
-  monthItems,
-  period
-}) => {
-  const theme = useTheme() as any
-  return (
-    <Box
-      sx={{
-        borderRadius: skin.CARD_RADIUS,
-        border: `1px solid ${skin.HAIR}`,
-        boxShadow: 'none',
-        bgcolor: '#ffffff',
-        p: 3,
-        '& .MuiInputBase-root': { height: CTRL_H },
-        '& .MuiSelect-select': { display: 'flex', alignItems: 'center', py: 0, fontSize: '0.875rem' },
-        '& .MuiOutlinedInput-input': { py: 0, fontSize: '0.875rem' }
-      }}
-    >
-      {/* ONE row, three filters (2026-08-27): All-time preset + Gender side by side on
-          the left, Other Filters right-aligned. No toggle, no lead label, no divider —
-          the Years/Months (by month/year) mode is retired. */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 2, md: 2.5 } }}>
-        {period ?? <PeriodDropChip value={range} onChange={onRangeChange} defaultPreset='last_3y' />}
-        <GenderFilter selected={genders} onChange={onGendersChange} />
-        <Box sx={{ flex: 1 }} />
-        <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}>
-          <FilterButtonWithNotification
-            label='Other Filters'
-            onClick={onOpenFilters}
-            appliedFiltersCount={extraCount || undefined}
-            sx={{
-              height: CTRL_H,
-              px: 3,
-              whiteSpace: 'nowrap',
-              flexShrink: 0,
-              borderRadius: '999px',
-              border: `1px solid ${extraCount ? skin.mixOverWhite(skin.LIST_GREEN, 0.28) : skin.HAIR}`,
-              color: extraCount ? skin.LIST_GREEN : skin.INK2,
-              fontSize: '15px',
-              fontWeight: 500,
-              bgcolor: extraCount ? skin.mixOverWhite(skin.LIST_GREEN, 0.1) : '#ffffff',
-              '&:hover': { bgcolor: extraCount ? skin.mixOverWhite(skin.LIST_GREEN, 0.13) : skin.ROW_HOVER }
-            }}
-          />
-        </Box>
-      </Box>
-
     </Box>
   )
 }

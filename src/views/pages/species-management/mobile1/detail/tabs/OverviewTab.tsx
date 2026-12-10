@@ -2,26 +2,21 @@
 
 import React from 'react'
 import { Box, Typography, useMediaQuery } from '@mui/material'
-import { alpha, useTheme } from '@mui/material/styles'
+import { useTheme } from '@mui/material/styles'
 import Icon from 'src/@core/components/icon'
 import ReactApexcharts from 'src/@core/components/react-apexcharts'
-import FilterButtonWithNotification from 'src/views/utility/FilterButtonWithNotification'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
-import { SectionCard, EmptyState } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import { SectionCard, EmptyState, ListHeaderCard } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import {
   SexDonut,
   ProportionChart,
   type CompositionSegment
 } from 'src/views/pages/species-management/mobile1/dashboard/dashboardUi'
 import { BarColumns, RankRows } from 'src/views/pages/species-management/mobile1/marks'
-import type { RangeSelection } from 'src/views/pages/species-management/mobile1/dashboard/DashboardDateRange'
-import {
-  GenderFilter,
-  PeriodBand,
-  makeMatcher,
-  CTRL_H,
-  type FacetDef
-} from 'src/views/pages/species-management/mobile1/detail/tabs/CircleOfLifeTab'
+import type { RangePreset, RangeSelection } from 'src/views/pages/species-management/mobile1/dashboard/DashboardDateRange'
+import { GenderChip, makeMatcher, type FacetDef } from 'src/views/pages/species-management/mobile1/detail/tabs/CircleOfLifeTab'
+import { TrendPeriodChip, type PeriodKey } from 'src/views/pages/species-management/mobile1/kit/TrendPeriodChip'
+import { ChipControls } from 'src/views/pages/species-management/mobile1/kit/FigureCard'
 import SpeciesFilterSheet from 'src/views/pages/species-management/mobile1/SpeciesFilterSheet'
 import { EMPTY_ANALYSIS, type AnalysisFilter } from 'src/views/pages/species-management/mobile1/list/speciesListing.utils'
 import type {
@@ -44,7 +39,6 @@ interface OverviewTabProps {
   onTabChange: (tab: SpeciesDetailTab) => void
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const num = (v: unknown): number => (typeof v === 'number' && isFinite(v) ? v : Number(v) || 0)
 const gKey = (g?: string) => (g === 'male' ? 'male' : g === 'female' ? 'female' : 'unsexed')
 
@@ -53,19 +47,14 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ header, housing, births, deat
   const cc = theme.palette.customColors as Record<string, string>
   const go = (t: SpeciesDetailTab) => () => onTabChange(t)
 
-  // Period / gender / "Other Filters" — the same control band as Circle of Life.
-  const [range, setRange] = React.useState<RangeSelection>({ preset: 'all', start: null, end: null })
+  // Period / gender / "Other Filters" — the same controls as Circle of Life (kit
+  // TrendPeriodChip 1Y | 2Y | 3Y | Custom years + Gender chip + the filter square).
+  const [range, setRange] = React.useState<RangeSelection>({ preset: 'last_3y', start: null, end: null })
   const [analysis, setAnalysis] = React.useState<AnalysisFilter>(EMPTY_ANALYSIS)
   const [periodMode, setPeriodMode] = React.useState<'quick' | 'range'>('quick')
   const [genders, setGenders] = React.useState<string[]>([])
   const [extra, setExtra] = React.useState<Record<string, string[]>>({})
   const [filterOpen, setFilterOpen] = React.useState(false)
-
-  const switchMode = (m: 'quick' | 'range') => {
-    if (m === 'quick') setAnalysis(EMPTY_ANALYSIS)
-    else setRange({ preset: 'all', start: null, end: null })
-    setPeriodMode(m)
-  }
 
   const ViewLink: React.FC<{ tab: SpeciesDetailTab; label: string }> = ({ tab, label }) => (
     <Box
@@ -184,8 +173,24 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ header, housing, births, deat
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lifecycle, births, deaths, range, analysis, genders, extra, hasEvents])
 
-  const yearItems = years.map(y => ({ value: y, label: String(y) }))
-  const monthItems = MONTHS.map((m, i) => ({ value: i + 1, label: m }))
+  // Custom years (capped at 5): picking Custom clears the preset window; the chip fills the
+  // From / To draft itself, so a still-empty pick falls back to the latest five years here.
+  const latestYear = years[0]
+  const periodKey: PeriodKey = periodMode === 'range' ? 'custom' : ((range.preset as PeriodKey) ?? 'last_3y')
+  const onPeriod = (k: PeriodKey) => {
+    if (k === 'custom') {
+      setRange({ preset: 'all', start: null, end: null })
+      setPeriodMode('range')
+      if (analysis.yearFrom == null && analysis.yearTo == null && latestYear != null) {
+        const from = Math.max(years[years.length - 1] ?? latestYear, latestYear - 4)
+        setAnalysis(a => ({ ...a, yearFrom: from, yearTo: latestYear, monthFrom: null, monthTo: null }))
+      }
+    } else {
+      setAnalysis(EMPTY_ANALYSIS)
+      setPeriodMode('quick')
+      setRange({ preset: k as RangePreset, start: null, end: null })
+    }
+  }
 
   // Severity rides the meter's FILL (CC: tone as mark, never tone as type).
   const alertRows = alerts
@@ -226,24 +231,24 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ header, housing, births, deat
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      {/* Control band — shared PeriodBand (split-card layout + squared light-green toggle). */}
-      <PeriodBand
-        periodMode={periodMode}
-        onModeChange={switchMode}
-        range={range}
-        onRangeChange={setRange}
-        genders={genders}
-        onGendersChange={setGenders}
-        extraCount={extraCount}
-        onOpenFilters={() => setFilterOpen(true)}
-        yearFrom={analysis.yearFrom}
-        yearTo={analysis.yearTo}
-        monthFrom={analysis.monthFrom}
-        monthTo={analysis.monthTo}
-        onWindowPatch={patch => setAnalysis(a => ({ ...a, ...patch }))}
-        yearItems={yearItems}
-        monthItems={monthItems}
-      />
+      {/* Controls — ONE white card, ONE row: Period + Gender drop chips, Other Filters square. */}
+      <ListHeaderCard>
+        <ChipControls onFilter={() => setFilterOpen(true)} filterCount={extraCount}>
+          <TrendPeriodChip
+            fill
+            value={periodKey}
+            onChange={onPeriod}
+            yearFrom={analysis.yearFrom}
+            yearTo={analysis.yearTo}
+            onFrom={v => setAnalysis(a => ({ ...a, yearFrom: v }))}
+            onTo={v => setAnalysis(a => ({ ...a, yearTo: v }))}
+            years={years}
+            cap={5}
+            defaultKey='last_3y'
+          />
+          <GenderChip selected={genders} onChange={setGenders} />
+        </ChipControls>
+      </ListHeaderCard>
 
       {/* Row 1 — Births (green) · Deaths (orange). Orientation-driven like the list
           rail: stacked full-width in portrait, side-by-side in landscape. */}
