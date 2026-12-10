@@ -505,8 +505,16 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
         figureColor={figureColor}
         onClick={open}
         details={<SplitCells cells={classCells(row)} />}
-        // the Closing verdict keeps its inset teal panel (now the whole card)
-        sx={closing ? { backgroundColor: skin.mixOverWhite('#afefeb', 0.3) } : undefined}
+        // the Closing verdict keeps its teal panel (now the whole card): theme antzInfoLight
+        // (#AFEFEB @ 30%) laid over the card's white — the same flattened tint, no hex here
+        sx={
+          closing
+            ? {
+                backgroundColor: 'common.white',
+                backgroundImage: (t: any) => `linear-gradient(${t.palette.customColors.antzInfoLight}, ${t.palette.customColors.antzInfoLight})`
+              }
+            : undefined
+        }
       />
     )
   }
