@@ -1,41 +1,46 @@
 'use client'
 
+// Eggs tab. Mobile V1 phone pass (2026-12-10): PageHead (season + site scope) → SignalsGrid →
+// ChartSlot laying chart (kit TrendPeriodChip, in-card scroll) → discard reasons (kit
+// CountRows) → females as kit FigureCards (Card Settings = the old column picker). Female
+// page: PageHead back + kit ProfileStatsCard (shared with the Live Birth mother page) + egg
+// FigureCards (kit RecordHead with the egg mark) + rhythm ChartSlot; egg sheet on phone scale.
+
 import React, { useMemo, useState } from 'react'
-import { Box, Typography, useMediaQuery } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
-import type { GridColDef, GridRenderCellParams } from '@mui/x-data-grid'
 import type { SpeciesEgg, SpeciesEggs } from 'src/types/species-management/detail'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import {
   AnimalIdCard,
   HeroPhotoContext,
   synthAnimalIdentity,
-  ControlsRow,
-  DetailTable,
+  CardList,
+  ChartSlot,
+  chartScrollWidth,
   EmptyState,
-  SearchPill,
-  SectionCard,
-  Sheet,
-  SheetEmpty,
-  SheetHeader,
-  SheetSection,
-  SHEET_PX,
+  IconSquare,
+  ListControls,
+  ListHeaderCard,
   sheetPaperSx,
-  StatusChip,
+  SignalsGrid,
   PillSelect,
   TrendAreaChart,
-  ViewToggle,
   YearLinesChart,
   ListSheet,
   SheetDrawer,
   ColumnSettingsSheet,
-  thinScrollbarSx,
   TabRail
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import Icon from 'src/@core/components/icon'
-import { CTRL_H, RangeSelect, yearItemsFor } from 'src/views/pages/species-management/mobile1/detail/tabs/CircleOfLifeTab'
+import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
+import { FactRows } from 'src/views/pages/species-management/mobile1/marks'
+import { FigureCard } from 'src/views/pages/species-management/mobile1/kit/FigureCard'
+import { CountRows, factLine, RecordHead, ToneText } from 'src/views/pages/species-management/mobile1/kit/RecordHead'
+import { PageHead } from 'src/views/pages/species-management/mobile1/kit/PageHead'
+import { ProfileStatsCard } from 'src/views/pages/species-management/mobile1/kit/ProfileStatsCard'
+import { TrendPeriodChip } from 'src/views/pages/species-management/mobile1/kit/TrendPeriodChip'
 import type { ColumnPref, ListRow, SheetView, YearSeries } from 'src/views/pages/species-management/mobile1/detail/detailUi'
-import SignalsBand from 'src/views/pages/species-management/mobile1/detail/tabs/medical/SignalsBand'
 import { SiteFilterControl } from 'src/views/pages/species-management/mobile1/detail/tabs/MedicalTab'
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
 import { getFemaleDetail } from 'src/lib/api/species-management/breeding-eggs'
@@ -44,19 +49,6 @@ import type { EggDetail, EggStatus, FemaleDetail, FemaleRow, SpeciesFunnel } fro
 const cc = (theme: any) => theme.palette.customColors as Record<string, string>
 
 /* ============================================================ breeding analytics (top zone) */
-
-/** Clutch-bar sparkline: one bar per clutch, height = egg count ("egg count per clutch"). */
-const ClutchBars: React.FC<{ sizes: number[] }> = ({ sizes }) => {
-  const max = Math.max(1, ...sizes)
-
-  return (
-    <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: '3px', height: 22 }}>
-      {sizes.map((s, i) => (
-        <Box key={i} sx={{ width: 6, borderRadius: '1px 1px 0 0', bgcolor: skin.ACCENT_FILL, opacity: 0.85, height: `${Math.max(14, (s / max) * 100)}%` }} />
-      ))}
-    </Box>
-  )
-}
 
 // Per-egg fate wording in the clutch list (dots + legend stay retired — text only).
 const FATE_LABEL: Record<string, string> = {
@@ -176,7 +168,6 @@ const EggGlyph: React.FC<{ fill: string; plate: string; hatched?: boolean; size?
 /** The FEMALE PAGE (in-tab, replaces the retired drawer). White grammar (mockup _1_1). */
 const FemalePage: React.FC<{ speciesId: number; className?: string; row: FemaleRow; onBack: () => void }> = ({ speciesId, className, row, onBack }) => {
   const theme = useTheme() as any
-  const c = cc(theme)
   const heroPhoto = React.useContext(HeroPhotoContext)
   const [detail, setDetail] = useState<FemaleDetail | null>(null)
   const [openEgg, setOpenEgg] = useState<EggDetail | null>(null)
@@ -273,102 +264,31 @@ const FemalePage: React.FC<{ speciesId: number; className?: string; row: FemaleR
   )
   const tabTable = useSortableTable(tabData, { field: 'laidMs', sort: 'desc' }, 10)
 
-  const eggColumns: GridColDef[] = useMemo(
-    () => [
-      {
-        minWidth: 210,
-        field: 'aeid',
-        headerName: 'Egg',
-        renderCell: (p: any) => {
-          const e = p.row as EggDetail
-          const l = look[e.status]
+  /* Phone egg card (Mobile V1 2026-12-10, kit FigureCard + RecordHead): the egg mark + AEID
+     lead (UEID the quiet line under it); incubating eggs carry the day as the key figure;
+     laid date · clutch on one quiet line; the status's own detail (hatch date, discard
+     date · reason, discard request, awaiting allocation) on the second. No column labels. */
+  const eggDetailLine = (e: EggDetail): React.ReactNode =>
+    e.status === 'hatched'
+      ? `Hatched ${fmtD(e.hatchDate)}`
+      : e.status === 'discarded'
+        ? factLine([fmtD(e.discardDate), e.discardReason])
+        : e.status === 'to_be_discarded'
+          ? e.discardReason
+          : e.status === 'received'
+            ? 'Fresh · awaiting allocation'
+            : null
 
-          return (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
-              <EggGlyph fill={l.glyph} plate={l.plate} hatched={e.status === 'hatched'} size={40} />
-              <Box sx={{ minWidth: 0 }}>
-                <Typography sx={{ fontSize: '15px', fontWeight: 700, color: skin.CARD_ID_INK, fontVariantNumeric: 'tabular-nums' }}>{e.aeid}</Typography>
-                <Typography sx={{ fontSize: '14px', color: skin.FAINT, fontVariantNumeric: 'tabular-nums' }}>UEID : {e.ueid}</Typography>
-              </Box>
-            </Box>
-          )
-        }
-      },
-      {
-        minWidth: 150,
-        field: 'clutch',
-        headerName: 'Clutch',
-        renderCell: (p: any) => (
-          <Typography sx={{ fontSize: '15px', fontWeight: 500, color: p.row.clutchId ? skin.INK2 : skin.DASH_INK, fontVariantNumeric: 'tabular-nums' }}>
-            {p.row.clutch}
-          </Typography>
-        )
-      },
-      {
-        minWidth: 140,
-        field: 'laidMs',
-        headerName: 'Laid',
-        renderCell: (p: any) => (
-          <Typography sx={{ fontSize: '15px', fontWeight: 500, color: skin.INK2, fontVariantNumeric: 'tabular-nums' }}>{fmtD((p.row as EggDetail).laidDate)}</Typography>
-        )
-      },
-      {
-        flex: 1,
-        minWidth: 250,
-        field: 'detail',
-        headerName: 'Detail',
-        sortable: false,
-        renderCell: (p: any) => {
-          const e = p.row as EggDetail
-          const last = e.weighings[e.weighings.length - 1]
-          // NOTHING beyond antz (user call 2026-09-10): the module has no corridor /
-          // on-track verdicts — days in incubation only (weight lives in the sheet's log).
-          if (e.status === 'incubating') {
-            return (
-              <Typography sx={{ fontSize: '15px', color: skin.INK2, fontVariantNumeric: 'tabular-nums' }}>
-                Day {e.dayNow} of {e.incubationDays}
-              </Typography>
-            )
-          }
-          if (e.status === 'discarded') {
-            return (
-              <Box sx={{ minWidth: 0 }}>
-                <Typography sx={{ fontSize: '15px', color: skin.INK2, fontVariantNumeric: 'tabular-nums' }}>{fmtD(e.discardDate)}</Typography>
-                <Typography sx={{ fontSize: '14px', color: skin.FAINT }}>{e.discardReason}</Typography>
-              </Box>
-            )
-          }
-          const text =
-            e.status === 'hatched' ? fmtD(e.hatchDate) : e.status === 'to_be_discarded' ? e.discardReason : 'Fresh · awaiting allocation'
-
-          return (
-            <Typography sx={{ fontSize: '15px', color: skin.INK2, fontVariantNumeric: 'tabular-nums', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {text}
-            </Typography>
-          )
-        }
-      }
-    ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  )
+  const rhythmMinW = populatedMonths >= 3 ? chartScrollWidth(12) : undefined
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      {/* identity + season verdicts as ONE card (user call 2026-09-10): the kit
-          AnimalIdCard — THE animal-card rule, never hand-rolled — with the verdict
-          cells riding the same white card behind a hairline. Every figure derives
-          from the ONE eggDetails list so the band can never disagree with the rows. */}
-      <SectionCard>
-        {/* back row INSIDE the card — the "‹ Species" page-header grammar (user call) */}
-        <Box
-          onClick={onBack}
-          sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, mb: 4, cursor: 'pointer', ...skin.cardPressSx }}
-        >
-          <Icon icon='mdi:chevron-left' fontSize='1.5rem' color={skin.ACCENT_INK} />
-          <Typography sx={{ fontSize: 17, fontWeight: 700, color: skin.ACCENT_INK }}>Go Back</Typography>
-        </Box>
-        <Box sx={{ pb: 4, borderBottom: `1px solid ${skin.HAIR}` }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
+      <PageHead title='Female' onBack={onBack} />
+
+      {/* identity + season figures as ONE card (user call 2026-09-10) — kit ProfileStatsCard,
+          shared with the Live Birth mother page; every figure derives from eggDetails */}
+      <ProfileStatsCard
+        identity={
           <AnimalIdCard
             identifiers={femaleIdentifiers}
             enclosure={detail?.enclosure}
@@ -379,123 +299,94 @@ const FemalePage: React.FC<{ speciesId: number; className?: string; row: FemaleR
             photo={synthAnimalIdentity(row.antzId).hasPhoto ? heroPhoto?.src : undefined}
             photoPos={heroPhoto?.bgPos}
           />
-        </Box>
-        <Box sx={{ display: 'flex', minWidth: 0, pt: 4 }}>
-          {[
-              { label: 'Eggs', value: detail ? `${eggs.length}` : `${row.eggs}`, ink: skin.VALUE },
-              { label: 'Fertile', value: detail ? `${detail.fertile}` : `${row.fertile}`, ink: skin.VALUE },
-              {
-                label: 'Hatched',
-                value: detail ? `${eggs.filter(e => e.status === 'hatched').length}` : `${row.hatched}`,
-                ink: skin.LIST_GREEN
-              },
-              { label: 'In incubation', value: `${live.length}`, ink: skin.ACCENT_INK }
-            ].map((cell, i) => (
-              <Box key={cell.label} sx={{ flex: 1, pl: i > 0 ? 5 : 0, pr: 5, py: 2, minWidth: 0, borderLeft: i > 0 ? `1px solid ${skin.HAIR}` : 'none' }}>
-                <Typography sx={{ fontSize: 14, fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: skin.FAINT, whiteSpace: 'nowrap' }}>
-                  {cell.label}
-                </Typography>
-                <Typography sx={{ fontSize: 24, fontWeight: 700, color: cell.ink, mt: 1, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-                  {cell.value}
-                </Typography>
-              </Box>
-            ))}
-        </Box>
-      </SectionCard>
-
-      {/* ONE eggs section (user call 2026-09-10): title + count on top, lifecycle
-          sub-tabs WITH counts below (no All tab — the antz egg-list grammar), and the
-          eggs as a TABLE (the long grouped list read as too much). Row tap → egg sheet. */}
-      <SectionCard
-        titleMb={3}
-        title={
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, width: '100%', minWidth: 0 }}>
-            <Typography sx={{ fontSize: '20px', fontWeight: 600, color: skin.INK }}>Eggs · {eggs.length}</Typography>
-            {eggTabs.length > 0 && (
-              <TabRail
-                tabs={eggTabs.map(t => ({ key: t.status, label: t.label, count: t.n }))}
-                value={activeEggTab}
-                onChange={k => setEggTab(k as EggStatus)}
-              />
-            )}
-          </Box>
         }
-      >
-        {detail ? (
-          tabTable.total ? (
-            <DetailTable
-              columns={eggColumns}
-              rows={tabTable.rows}
-              total={tabTable.total}
-              paginationModel={tabTable.paginationModel}
-              setPaginationModel={tabTable.setPaginationModel}
-              sortModel={tabTable.sortModel}
-              handleSortModel={tabTable.handleSortModel}
-              onRowClick={(p: any) => setOpenEgg(p.row as EggDetail)}
-            />
-          ) : (
-            <EmptyState message='No eggs here' />
-          )
-        ) : (
-          <EmptyState message='Loading…' />
-        )}
-      </SectionCard>
+        cells={[
+          { key: 'eggs', label: 'Eggs', value: detail ? eggs.length : row.eggs },
+          { key: 'fertile', label: 'Fertile', value: detail ? detail.fertile : row.fertile },
+          { key: 'hatched', label: 'Hatched', value: detail ? eggs.filter(e => e.status === 'hatched').length : row.hatched, tone: 'good' },
+          { key: 'live', label: 'In Incubation', value: live.length, tone: 'accent' }
+        ]}
+      />
 
-      {/* rhythm — kit YearLinesChart with THE standard 1Y|2Y|3Y|Custom window (user
-          call 2026-09-10), year-per-line for every season she laid; sparse guard at 3 */}
-      <SectionCard
-        title='Monthly Laying Rhythm'
-        titleMb={3}
-        action={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, whiteSpace: 'nowrap', '& > *': { flexShrink: 0 } }}>
-            <ViewToggle
-              height={CTRL_H}
-              items={[
-                { key: 'last_1y', label: '1Y' },
-                { key: 'last_2y', label: '2Y' },
-                { key: 'last_3y', label: '3Y' },
-                { key: 'custom', label: 'Custom' }
-              ]}
-              value={rPeriodMode === 'range' ? 'custom' : rPreset}
-              onChange={k => {
-                if (k === 'custom') enterRCustom()
-                else {
-                  setRPeriodMode('quick')
-                  setRPreset(k as 'last_1y' | 'last_2y' | 'last_3y')
+      {/* ONE eggs list: lifecycle rail WITH counts (no All — the antz egg-list grammar),
+          each egg its own card; card tap → the egg sheet */}
+      <ListHeaderCard
+        title='Eggs'
+        count={eggs.length}
+        tabs={
+          eggTabs.length > 0 ? (
+            <TabRail
+              tabs={eggTabs.map(t => ({ key: t.status, label: t.label, count: t.n }))}
+              value={activeEggTab as EggStatus}
+              onChange={k => setEggTab(k as EggStatus)}
+              inset={skin.CARD_PAD}
+            />
+          ) : undefined
+        }
+      />
+      <CardList empty={detail ? 'No eggs here' : 'Loading…'}>
+        {detail &&
+          tabTable.rows.map(e => {
+            const l = look[e.status]
+
+            return (
+              <FigureCard
+                key={e.aeid}
+                head={
+                  <RecordHead
+                    leading={<EggGlyph fill={l.glyph} plate={l.plate} hatched={e.status === 'hatched'} size={40} />}
+                    title={e.aeid}
+                    sub={`UEID : ${e.ueid}`}
+                  />
                 }
-              }}
-            />
-            {rPeriodMode === 'range' && (
-              <>
-                <RangeSelect value={rFrom} onPick={setRFrom} items={yearItemsFor(rYears, rTo, R_CAP, 'from')} anyLabel='From' />
-                <Typography sx={{ color: c.neutralSecondary }}>–</Typography>
-                <RangeSelect value={rTo} onPick={setRTo} items={yearItemsFor(rYears, rFrom, R_CAP, 'to')} anyLabel='To' />
-              </>
-            )}
-          </Box>
+                lines={[factLine([`Laid ${fmtD(e.laidDate)}`, e.clutchId ? `Clutch ${e.clutchId}` : 'No clutch']), eggDetailLine(e)]}
+                figure={e.status === 'incubating' ? `Day ${e.dayNow}` : undefined}
+                figureSub={e.status === 'incubating' ? `of ${e.incubationDays}` : undefined}
+                onClick={() => setOpenEgg(e)}
+              />
+            )
+          })}
+      </CardList>
+      {detail && <CardPager total={tabTable.total} paginationModel={tabTable.paginationModel} onChange={tabTable.setPaginationModel} scrollTop={false} />}
+
+      {/* rhythm — kit YearLinesChart with THE standard window (now a TrendPeriodChip in the
+          card's title row), one line per season she laid; sparse guard at 3 → month rows */}
+      <ChartSlot
+        title='Monthly Laying Rhythm'
+        action={
+          <TrendPeriodChip
+            value={rPeriodMode === 'range' ? 'custom' : rPreset}
+            onChange={k => {
+              if (k === 'custom') enterRCustom()
+              else {
+                setRPeriodMode('quick')
+                setRPreset(k)
+              }
+            }}
+            yearFrom={rFrom}
+            yearTo={rTo}
+            onFrom={setRFrom}
+            onTo={setRTo}
+            years={rYears}
+            cap={R_CAP}
+          />
         }
+        minWidth={rhythmMinW}
       >
         {detail ? (
           populatedMonths >= 3 ? (
             <YearLinesChart series={visibleRhythm} accent={skin.ACCENT_FILL} noun='eggs' height={220} />
           ) : (
-            <Box>
-              {visibleRhythm.flatMap(sr =>
-                sr.values.map((v, m) =>
-                  v > 0 ? (
-                    <Box key={`${sr.year}-${m}`} sx={{ display: 'flex', justifyContent: 'space-between', py: 2, borderBottom: `1px solid ${skin.ROW_LINE}` }}>
-                      <Typography sx={{ fontSize: 15, color: skin.MUTED }}>{MONTH_FULL[m]} {sr.year}</Typography>
-                      <Typography sx={{ fontSize: 15, fontWeight: 700, color: skin.VALUE, fontVariantNumeric: 'tabular-nums' }}>{v}</Typography>
-                    </Box>
-                  ) : null
-                )
+            <FactRows
+              rows={visibleRhythm.flatMap(sr =>
+                sr.values.flatMap((v, m) => (v > 0 ? [{ label: `${MONTH_FULL[m]} ${sr.year}`, value: v.toLocaleString() }] : []))
               )}
-            </Box>
+            />
           )
         ) : (
           <EmptyState message='Loading…' />
         )}
-      </SectionCard>
+      </ChartSlot>
 
       <EggSheet egg={openEgg} onClose={() => setOpenEgg(null)} />
     </Box>
@@ -516,7 +407,10 @@ const EggSheet: React.FC<{ egg: EggDetail | null; onClose: () => void }> = ({ eg
   const last = egg?.weighings[egg.weighings.length - 1]
   const lossPct = egg && last ? Math.round(((last.grams - egg.initialWeight) / egg.initialWeight) * 1000) / 10 : 0
 
-  const capsSx = { fontSize: 14, fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: skin.FAINT } as const
+  // Mobile V1 (2026-12-10): the sheet keeps its anatomy (dark banner hero inset card →
+  // details → weight chart + log → outcome plate) on the phone scale — 16 gutter, 12 inside
+  // boxes, 8px corners, type 20 / 16 / 14 / 12, the banner's three cells stay one row.
+  const capsSx = { ...skin.subSx, fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase' } as const
 
   /* the three status stats ride the DARK BANNER as species-banner cells (user call
      2026-09-10 — the mint tiles read grey/dead): black-wash cells, hairline splits,
@@ -525,7 +419,7 @@ const EggSheet: React.FC<{ egg: EggDetail | null; onClose: () => void }> = ({ eg
     label: string
     value: React.ReactNode
   }
-  const of = (t: string) => <Box component='span' sx={{ fontSize: '14.5px', fontWeight: 500, color: skin.HERO_MUTE }}>{t}</Box>
+  const of = (t: string) => <Box component='span' sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 500, color: skin.HERO_MUTE }}>{t}</Box>
   const CELL_INKS = [skin.BANNER_YELLOW, skin.BANNER_TEAL, skin.BANNER_GREEN]
   const pctInline = of(`${lossPct > 0 ? '+' : ''}${lossPct}%`)
   const heroCells = (e: EggDetail, lastW?: { grams: number; date: string; day: number }): HeroCell[] => {
@@ -564,24 +458,36 @@ const EggSheet: React.FC<{ egg: EggDetail | null; onClose: () => void }> = ({ eg
   }
 
   const fact = (k: string, v: React.ReactNode) => (
-    <Box sx={{ display: 'flex', gap: 3, py: 2, borderBottom: `1px solid ${skin.ROW_LINE}`, fontSize: 15, minWidth: 0 }}>
-      <Typography sx={{ width: 118, flexShrink: 0, color: skin.FAINT, fontSize: 15 }}>{k}</Typography>
-      <Typography sx={{ color: skin.INK2, fontWeight: 500, fontSize: 15, fontVariantNumeric: 'tabular-nums', minWidth: 0 }}>{v}</Typography>
+    <Box sx={{ display: 'flex', gap: `${skin.CARD_PAD}px`, py: '10px', borderBottom: `1px solid ${skin.ROW_LINE}`, minWidth: 0 }}>
+      <Typography sx={{ ...skin.bodySx, width: 112, flexShrink: 0, color: skin.FAINT }}>{k}</Typography>
+      <Typography sx={{ ...skin.bodySx, fontWeight: 500, fontVariantNumeric: 'tabular-nums', minWidth: 0, overflowWrap: 'anywhere' }}>{v}</Typography>
     </Box>
   )
 
   const chipSx = (bg: string, ink: string) => ({
     display: 'inline-flex',
     alignItems: 'center',
-    height: 30,
-    px: 3,
-    borderRadius: '999px',
-    fontSize: 14,
+    height: 28,
+    px: '10px',
+    borderRadius: `${skin.RADIUS}px`,
+    fontSize: `${skin.FS_SUB}px`,
     fontWeight: 600,
     whiteSpace: 'nowrap' as const,
     bgcolor: bg,
     color: ink
   })
+
+  // outcome / next plate — structural emphasis on a tone plate (one shape for every status)
+  const plate = (bg: string, eyebrow: string, title: React.ReactNode, sub?: React.ReactNode, extra?: React.ReactNode) => (
+    <Box sx={{ mt: `${skin.BAR_PAD}px`, borderRadius: `${skin.RADIUS}px`, bgcolor: bg, p: `${skin.CARD_PAD}px`, display: 'flex', flexDirection: 'column', gap: `${skin.CARD_PAD}px` }}>
+      <Box>
+        <Typography sx={{ ...capsSx, color: skin.ON_SURFACE, opacity: 0.75 }}>{eyebrow}</Typography>
+        <Typography sx={{ ...skin.cardHeadingSx, fontWeight: 700, mt: '4px', fontVariantNumeric: 'tabular-nums' }}>{title}</Typography>
+        {sub && <Typography sx={{ ...skin.bodySx, color: skin.MUTED, mt: '2px', fontVariantNumeric: 'tabular-nums' }}>{sub}</Typography>}
+      </Box>
+      {extra}
+    </Box>
+  )
 
   const shownWeights = egg ? (showAllWeights ? [...egg.weighings].reverse() : [...egg.weighings].reverse().slice(0, 3)) : []
 
@@ -590,49 +496,48 @@ const EggSheet: React.FC<{ egg: EggDetail | null; onClose: () => void }> = ({ eg
       {egg && look && (
         <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
           {/* ── dark banner hero as an INSET card (user call 2026-09-10 — never
-              edge-to-edge) carrying identity + the three status stats as species-banner
-              cells (the mint tiles read grey/dead) ── */}
-          <Box sx={{ px: 7, pt: 4, flexShrink: 0 }}>
-            <Box sx={{ background: skin.BANNER_GRAD, borderRadius: '16px', p: 5 }}>
-              <Box sx={{ display: 'flex', gap: 4.5, alignItems: 'flex-start' }}>
-                <EggGlyph fill={look.glyph} plate={look.plate} hatched={egg.status === 'hatched'} size={84} glass />
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ fontSize: 27, fontWeight: 700, color: skin.HERO_ON, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{egg.aeid}</Typography>
-                  <Typography sx={{ fontSize: 15, color: skin.HERO_MUTE, mt: 1, fontVariantNumeric: 'tabular-nums' }}>
+              edge-to-edge): identity row (glyph · AEID / UEID / updated · close), the status
+              chips under it, then the three status stats as species-banner cells ── */}
+          <Box sx={{ px: `${skin.BAR_PAD}px`, pt: `${skin.CARD_PAD}px`, flexShrink: 0 }}>
+            <Box sx={{ background: skin.BANNER_GRAD, borderRadius: `${skin.RADIUS}px`, p: `${skin.CARD_PAD}px` }}>
+              <Box sx={{ display: 'flex', gap: `${skin.CARD_PAD}px`, alignItems: 'flex-start' }}>
+                <EggGlyph fill={look.glyph} plate={look.plate} hatched={egg.status === 'hatched'} size={56} glass />
+                <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <Typography sx={{ fontSize: `${skin.FS_HEADER}px`, fontWeight: 700, color: skin.HERO_ON, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>
+                    {egg.aeid}
+                  </Typography>
+                  <Typography sx={{ ...skin.bodySx, color: skin.HERO_MUTE, mt: '2px', fontVariantNumeric: 'tabular-nums' }}>
                     <Box component='span' sx={{ color: skin.HERO_SOFT, fontWeight: 600 }}>UEID :</Box> {egg.ueid}
                   </Typography>
-                  <Typography sx={{ fontSize: '13.5px', color: skin.HERO_MUTE, mt: 2 }}><Box component='span' sx={{ display: 'inline-flex', alignItems: 'center', columnGap: '6px' }}>
-                      <span>Last updated {fmtD(last?.date || egg.collectedDate)}</span>
-                      {last?.time && (
-                        <>
-                          <Box component='span' sx={{ fontSize: 17, lineHeight: 1 }}>•</Box>
-                          <span>{last.time}</span>
-                        </>
-                      )}
-                    </Box></Typography>
+                  <Typography sx={{ ...skin.subSx, color: skin.HERO_MUTE, mt: '4px' }}>
+                    Last updated {fmtD(last?.date || egg.collectedDate)}
+                    {last?.time ? ` · ${last.time}` : ''}
+                  </Typography>
                 </Box>
-                <Box sx={{ ml: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2.5, flexShrink: 0 }}>
-                  <Box
-                    onClick={onClose}
-                    sx={{ width: 38, height: 38, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: skin.HERO_GLASS, color: skin.HERO_ON, cursor: 'pointer', fontSize: 15 }}
-                  >
-                    ✕
-                  </Box>
-                  <Box sx={{ display: 'flex', gap: 2 }}>
-                    <Box sx={chipSx(look.plate, look.ink)}>{look.label}</Box>
-                    {egg.condition && egg.condition !== look.label && <Box sx={chipSx(skin.HERO_GLASS, skin.HERO_SOFT)}>{egg.condition}</Box>}
+                <Box
+                  role='button'
+                  aria-label='Close'
+                  onClick={onClose}
+                  sx={{ width: skin.TAP, height: skin.TAP, mt: '-6px', mr: '-6px', borderRadius: '50%', display: 'grid', placeItems: 'center', color: skin.HERO_ON, cursor: 'pointer', flexShrink: 0 }}
+                >
+                  <Box sx={{ width: 32, height: 32, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: skin.HERO_GLASS }}>
+                    <Icon icon='mdi:close' fontSize={18} />
                   </Box>
                 </Box>
               </Box>
+              <Box sx={{ display: 'flex', gap: '8px', flexWrap: 'wrap', mt: `${skin.CARD_PAD}px` }}>
+                <Box sx={chipSx(look.plate, look.ink)}>{look.label}</Box>
+                {egg.condition && egg.condition !== look.label && <Box sx={chipSx(skin.HERO_GLASS, skin.HERO_SOFT)}>{egg.condition}</Box>}
+              </Box>
 
               {/* the stats as banner cells — black wash, hairline splits, yellow · teal · green */}
-              <Box sx={{ display: 'flex', mt: 4, borderRadius: '12px', overflow: 'hidden' }}>
+              <Box sx={{ display: 'flex', mt: `${skin.CARD_PAD}px`, borderRadius: `${skin.RADIUS}px`, overflow: 'hidden' }}>
                 {heroCells(egg, last).map((cell, i) => (
-                  <Box key={cell.label} sx={{ flex: 1, bgcolor: skin.BANNER_CELL, px: 4, py: 3, minWidth: 0, borderLeft: i > 0 ? `1px solid ${skin.BANNER_CELL_HAIR}` : 'none' }}>
-                    <Typography sx={{ fontSize: '13.5px', fontWeight: 600, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: skin.HERO_MUTE, whiteSpace: 'nowrap' }}>
+                  <Box key={cell.label} sx={{ flex: 1, bgcolor: skin.BANNER_CELL, px: '8px', py: '8px', minWidth: 0, borderLeft: i > 0 ? `1px solid ${skin.BANNER_CELL_HAIR}` : 'none' }}>
+                    <Typography sx={{ ...skin.subSx, fontWeight: 600, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: skin.HERO_MUTE, ...skin.ellipsisSx, display: 'block' }}>
                       {cell.label}
                     </Typography>
-                    <Typography sx={{ fontSize: 21, fontWeight: 700, color: CELL_INKS[i], mt: 0.75, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                    <Typography sx={{ fontSize: `${skin.FS_TITLE}px`, fontWeight: 700, color: CELL_INKS[i], mt: '2px', lineHeight: 1.3, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>
                       {cell.value}
                     </Typography>
                   </Box>
@@ -641,140 +546,112 @@ const EggSheet: React.FC<{ egg: EggDetail | null; onClose: () => void }> = ({ eg
             </Box>
           </Box>
 
-          <Box sx={{ flex: 1, overflowY: 'auto', px: 7, pb: 8, minHeight: 0 }}>
+          <Box sx={{ flex: 1, overflowY: 'auto', px: `${skin.BAR_PAD}px`, pb: `${skin.BAR_PAD * 2}px`, minHeight: 0 }}>
             {/* ── details (the antz left card: provenance, location, parents, initials) ── */}
-            <Box sx={{ py: 4, borderBottom: `1px solid ${skin.HAIR}` }}>
+            <Box sx={{ pt: `${skin.BAR_PAD}px` }}>
               <Typography sx={capsSx}>Details</Typography>
-              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, columnGap: 8, mt: 2 }}>
+              <Box sx={{ mt: '4px' }}>
                 {fact('Laid', fmtD(egg.laidDate))}
                 {fact('Collected', fmtD(egg.collectedDate))}
                 {fact('Clutch', egg.clutchId || 'No clutch')}
                 {fact('Site', egg.site || '—')}
                 {fact('Nursery', egg.nursery ? `${egg.nursery} · Incubator ${egg.incubator}` : 'Not allocated')}
                 {fact('Mother', egg.motherLabel)}
-                {fact(
-                  'Father',
-                  egg.probableFathers ? (
-                    <Box component='span' sx={{ color: skin.ACCENT_INK, fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 3 }}>
-                      Probable ({egg.probableFathers})
-                    </Box>
-                  ) : (
-                    egg.fatherLabel
-                  )
-                )}
+                {fact('Father', egg.probableFathers ? <ToneText tone='accent'>Probable ({egg.probableFathers})</ToneText> : egg.fatherLabel)}
                 {fact('Initial weight', `${egg.initialWeight} g`)}
                 {fact('Initial size', `${egg.lengthMm} mm × ${egg.widthMm} mm`)}
               </Box>
             </Box>
 
-            {/* ── weight — the antz "Egg weight" chart + log, NOTHING beyond antz
-                (user call 2026-09-10: no ideal-loss corridor, no verdicts); 3-point
-                sparse rule keeps one-dot charts away ── */}
+            {/* ── weight — the antz "Egg weight" chart + log, NOTHING beyond antz (no
+                corridor, no verdicts); 3-point sparse rule keeps one-dot charts away.
+                Log rows on the phone: date · time left, weight + change right. ── */}
             {egg.status !== 'received' && (
-              <Box sx={{ pt: 4 }}>
+              <Box sx={{ pt: `${skin.BAR_PAD}px` }}>
                 <Typography sx={capsSx}>
                   {egg.weighings.length >= 3
                     ? 'Egg weight'
                     : `Weight · ${egg.weighings.length} ${egg.weighings.length === 1 ? 'weighing' : 'weighings'} — the chart appears from the 3rd`}
                 </Typography>
                 {egg.weighings.length >= 3 && (
-                  <Box sx={{ mt: 2 }}>
+                  <Box sx={{ mt: '8px' }}>
                     <TrendAreaChart
                       values={egg.weighings.map(w => w.grams)}
                       labels={egg.weighings.map(w => `Day ${w.day}`)}
                       color={theme.palette.secondary.main}
                       name='Weight'
                       unit=' g'
-                      height={230}
+                      height={220}
                       scrollable
                     />
                   </Box>
                 )}
-                <Box sx={{ mt: 3, border: `1px solid ${skin.HAIR}`, borderRadius: '12px', overflow: 'hidden' }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', px: 4, py: 2.5, bgcolor: skin.TABLE_HEAD_BG }}>
-                    <Typography sx={{ width: 150, fontSize: '13.5px', fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: skin.TABLE_HEAD_INK }}>Date</Typography>
-                    <Typography sx={{ width: 100, fontSize: '13.5px', fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: skin.TABLE_HEAD_INK }}>Time</Typography>
-                    <Typography sx={{ ml: 'auto', mr: 10, fontSize: '13.5px', fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: skin.TABLE_HEAD_INK }}>Change</Typography>
-                    <Typography sx={{ fontSize: '13.5px', fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: skin.TABLE_HEAD_INK }}>Weight</Typography>
-                  </Box>
+                <Box sx={{ mt: `${skin.CARD_PAD}px`, border: `1px solid ${skin.HAIR}`, borderRadius: `${skin.RADIUS}px`, overflow: 'hidden' }}>
                   {shownWeights.map((w, i) => {
                     const idx = egg.weighings.findIndex(x => x.day === w.day)
                     const prev = idx > 0 ? egg.weighings[idx - 1] : undefined
                     const delta = prev ? Math.round((w.grams - prev.grams) * 10) / 10 : null
 
                     return (
-                      <Box key={w.day} sx={{ display: 'flex', alignItems: 'center', px: 4, py: 2.75, borderTop: i === 0 ? 'none' : `1px solid ${skin.ROW_LINE}` }}>
-                        <Typography sx={{ width: 150, fontSize: 15, fontWeight: 500, color: skin.INK2, fontVariantNumeric: 'tabular-nums' }}>{fmtD(w.date)}</Typography>
-                        <Typography sx={{ width: 100, fontSize: 15, color: skin.MUTED, fontVariantNumeric: 'tabular-nums' }}>{w.time}</Typography>
-                        <Typography sx={{ ml: 'auto', mr: 10, fontSize: 14, color: skin.FAINT, fontVariantNumeric: 'tabular-nums' }}>
-                          {delta == null ? '' : `${delta > 0 ? '+' : ''}${delta} g`}
+                      <Box
+                        key={w.day}
+                        sx={{ display: 'flex', alignItems: 'center', gap: `${skin.CARD_PAD}px`, minHeight: skin.TAP, px: `${skin.CARD_PAD}px`, py: '8px', borderTop: i === 0 ? 'none' : `1px solid ${skin.ROW_LINE}` }}
+                      >
+                        <Typography sx={{ ...skin.bodySx, fontWeight: 500, flex: 1, minWidth: 0, fontVariantNumeric: 'tabular-nums' }}>
+                          {fmtD(w.date)}
+                          {w.time && (
+                            <Box component='span' sx={{ color: skin.MUTED, fontWeight: 400 }}>
+                              {' · '}
+                              {w.time}
+                            </Box>
+                          )}
                         </Typography>
-                        <Typography sx={{ fontSize: 15, fontWeight: 700, color: skin.VALUE, fontVariantNumeric: 'tabular-nums' }}>{w.grams} g</Typography>
+                        <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
+                          <Typography sx={{ ...skin.bodySx, fontWeight: 700, color: skin.VALUE, fontVariantNumeric: 'tabular-nums' }}>{w.grams} g</Typography>
+                          {delta != null && (
+                            <Typography sx={{ ...skin.subSx, fontVariantNumeric: 'tabular-nums' }}>{`${delta > 0 ? '+' : ''}${delta} g`}</Typography>
+                          )}
+                        </Box>
                       </Box>
                     )
                   })}
                 </Box>
                 {egg.weighings.length > 3 && !showAllWeights && (
-                  <Typography
+                  <Box
+                    role='button'
                     onClick={() => setShowAllWeights(true)}
-                    sx={{ textAlign: 'center', pt: 3, fontSize: '14.5px', fontWeight: 600, color: skin.ACCENT_INK, cursor: 'pointer' }}
+                    sx={{ minHeight: skin.TAP, display: 'grid', placeItems: 'center', cursor: 'pointer' }}
                   >
-                    View all {egg.weighings.length} weighings ›
-                  </Typography>
-                )}
-              </Box>
-            )}
-
-            {/* ── outcome / next — structural emphasis on a tone plate ── */}
-            {egg.status === 'received' && (
-              <Box sx={{ mt: 4.5, borderRadius: '14px', bgcolor: skin.GROUND, px: 5, py: 4 }}>
-                <Typography sx={{ ...capsSx, color: skin.ON_SURFACE, opacity: 0.75 }}>Next</Typography>
-                <Typography sx={{ fontSize: 17, fontWeight: 700, color: skin.INK, mt: 1.5 }}>Awaiting allocation to incubation</Typography>
-                <Typography sx={{ fontSize: '14.5px', color: skin.MUTED, mt: 1 }}>The weight log starts with the first incubation weighing</Typography>
-              </Box>
-            )}
-            {egg.status === 'hatched' && (
-              <Box sx={{ mt: 4.5, borderRadius: '14px', bgcolor: skin.TONE_SOFT.good, px: 5, py: 4, display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography sx={{ ...capsSx, color: skin.ON_SURFACE, opacity: 0.75 }}>Outcome</Typography>
-                  <Typography sx={{ fontSize: 17, fontWeight: 700, color: skin.INK, mt: 1.5, fontVariantNumeric: 'tabular-nums' }}>
-                    Hatched {fmtD(egg.hatchDate)}
-                  </Typography>
-                  <Typography sx={{ fontSize: '14.5px', color: skin.MUTED, mt: 1, fontVariantNumeric: 'tabular-nums' }}>
-                    {egg.hatchWeight} g at hatch · {egg.hatchMethod}
-                  </Typography>
-                </Box>
-                {/* the hatchling as THE animal card (user call 2026-09-10 — never a bare id):
-                    equal halves, the card on a white plate, no divider */}
-                {egg.hatchlingId && (
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Box sx={{ bgcolor: '#ffffff', borderRadius: '12px', px: 4, py: 3 }}>
-                      <AnimalIdCard
-                        identifiers={synthAnimalIdentity(egg.hatchlingId).identifiers}
-                        enclosure={synthAnimalIdentity(egg.hatchlingId).enclosure}
-                        tag={synthAnimalIdentity(egg.hatchlingId).tag}
-                      />
-                    </Box>
+                    <Typography sx={{ ...skin.bodySx, fontWeight: 600, color: skin.ACCENT_INK }}>View all {egg.weighings.length} weighings ›</Typography>
                   </Box>
                 )}
               </Box>
             )}
-            {egg.status === 'to_be_discarded' && (
-              <Box sx={{ mt: 4.5, borderRadius: '14px', bgcolor: skin.TONE_SOFT.warn, px: 5, py: 4 }}>
-                <Typography sx={{ ...capsSx, color: skin.ON_SURFACE, opacity: 0.75 }}>Pending</Typography>
-                <Typography sx={{ fontSize: 17, fontWeight: 700, color: skin.INK, mt: 1.5 }}>Discard requested · {egg.discardReason}</Typography>
-                <Typography sx={{ fontSize: '14.5px', color: skin.MUTED, mt: 1 }}>Security check pending · Necropsy: sample to be taken</Typography>
-              </Box>
-            )}
-            {egg.status === 'discarded' && (
-              <Box sx={{ mt: 4.5, borderRadius: '14px', bgcolor: c.BgTeritary, px: 5, py: 4 }}>
-                <Typography sx={{ ...capsSx, color: skin.ON_SURFACE, opacity: 0.75 }}>Outcome</Typography>
-                <Typography sx={{ fontSize: 17, fontWeight: 700, color: skin.INK, mt: 1.5, fontVariantNumeric: 'tabular-nums' }}>
-                  Discarded {fmtD(egg.discardDate)} · {egg.discardReason}
-                </Typography>
-                <Typography sx={{ fontSize: '14.5px', color: skin.MUTED, mt: 1 }}>Batch {egg.discardBatch} · Sample taken</Typography>
-              </Box>
-            )}
+
+            {egg.status === 'received' &&
+              plate(skin.GROUND, 'Next', 'Awaiting allocation to incubation', 'The weight log starts with the first incubation weighing')}
+            {egg.status === 'hatched' &&
+              plate(
+                skin.TONE_SOFT.good,
+                'Outcome',
+                `Hatched ${fmtD(egg.hatchDate)}`,
+                `${egg.hatchWeight} g at hatch · ${egg.hatchMethod}`,
+                // the hatchling as THE animal card (user call 2026-09-10 — never a bare id)
+                egg.hatchlingId ? (
+                  <Box sx={{ bgcolor: 'common.white', borderRadius: `${skin.RADIUS}px`, p: `${skin.CARD_PAD}px` }}>
+                    <AnimalIdCard
+                      identifiers={synthAnimalIdentity(egg.hatchlingId).identifiers}
+                      enclosure={synthAnimalIdentity(egg.hatchlingId).enclosure}
+                      tag={synthAnimalIdentity(egg.hatchlingId).tag}
+                      size={75}
+                    />
+                  </Box>
+                ) : undefined
+              )}
+            {egg.status === 'to_be_discarded' &&
+              plate(skin.TONE_SOFT.warn, 'Pending', `Discard requested · ${egg.discardReason}`, 'Security check pending · Necropsy: sample to be taken')}
+            {egg.status === 'discarded' &&
+              plate(c.BgTeritary, 'Outcome', `Discarded ${fmtD(egg.discardDate)} · ${egg.discardReason}`, `Batch ${egg.discardBatch} · Sample taken`)}
           </Box>
         </Box>
       )}
@@ -793,8 +670,6 @@ const BreedingAnalytics: React.FC<{
   const theme = useTheme() as any
   const c = cc(theme)
 
-  // Portrait: roster tabs + site filter + search stack as two rows (Medical-tab pattern).
-  const portrait = useMediaQuery('(orientation: portrait)')
   const heroPhoto = React.useContext(HeroPhotoContext)
   const [openFemale, setOpenFemale] = useState<FemaleRow | null>(null)
   const [rosterTab, setRosterTabRaw] = useState<'all' | 'laid'>('all')
@@ -1002,20 +877,21 @@ const BreedingAnalytics: React.FC<{
     : { from: latestYear - (preset === 'last_1y' ? 0 : preset === 'last_2y' ? 1 : 2), to: latestYear }
   const visibleSeries = layingSeries.filter(sr => sr.year >= window.from && sr.year <= window.to)
 
-  const prevPill = (f: FemaleRow) => {
-    if (!f.laid) return <StatusChip label='No eggs this season' tone='neutral' />
-    if (f.prevHatchPct == null) return <StatusChip label='No eggs last season' tone='neutral' />
+  // Vs her last season — the same buckets the old chip used, as an inline toned fact.
+  const prevText = (f: FemaleRow): React.ReactNode => {
+    if (!f.laid) return 'No eggs this season'
+    if (f.prevHatchPct == null) return 'No eggs last season'
     const d = Math.round(f.hatchPct - f.prevHatchPct)
-    if (d >= 1) return <StatusChip label={`▲ ${d} pts`} tone='success' />
-    if (d <= -10) return <StatusChip label={`▼ ${-d} pts`} tone='error' />
-    if (d <= -1) return <StatusChip label={`▼ ${-d} pts`} tone='caution' />
+    if (d >= 1) return <ToneText tone='good'>▲ {d} pts vs last season</ToneText>
+    if (d <= -10) return <ToneText tone='critical'>▼ {-d} pts vs last season</ToneText>
+    if (d <= -1) return <ToneText tone='warn'>▼ {-d} pts vs last season</ToneText>
 
-    return <StatusChip label='Same as last season' tone='neutral' />
+    return 'Same as last season'
   }
 
   /* ---- what each drill sheet shows; every list sums back to the stat that opened it ---- */
   const trail = (txt: string, warn = false) => (
-    <Typography sx={{ fontSize: '15px', fontWeight: 700, color: warn ? c.Tertiary : c.OnSurfaceVariant, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+    <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 700, color: warn ? c.Tertiary : c.OnSurfaceVariant, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
       {txt}
     </Typography>
   )
@@ -1186,136 +1062,25 @@ const BreedingAnalytics: React.FC<{
     )
   }
 
-  /* data-column registry — the settings picker (EGG_COL_LABELS) decides which of
-     these ride beside the fixed Female card column, and in what order */
-  const eggColDefs: Record<string, GridColDef> = {
-    clutches: {
-      minWidth: 170,
-      flex: 1,
-      sortable: false,
-      field: 'clutches',
-      headerName: 'Clutches',
-      renderCell: (p: GridRenderCellParams) => (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <Typography sx={{ fontSize: '1rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{p.row.clutches}</Typography>
-          {p.row.clutchSizes.length > 0 && <ClutchBars sizes={p.row.clutchSizes} />}
-        </Box>
-      )
-    },
-    eggs: {
-      minWidth: 110,
-      flex: 0.7,
-      sortable: false,
-      field: 'eggs',
-      headerName: 'Eggs',
-      renderCell: (p: GridRenderCellParams) => (
-        <Typography sx={{ fontSize: '1rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{p.row.eggs}</Typography>
-      )
-    },
-    fertile: {
-      minWidth: 110,
-      flex: 0.7,
-      sortable: false,
-      field: 'fertile',
-      headerName: 'Fertile',
-      renderCell: (p: GridRenderCellParams) =>
-        p.row.eggs ? (
-          <Typography sx={{ fontSize: '1rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{p.row.fertile}</Typography>
-        ) : (
-          <Typography sx={{ fontSize: '1rem', color: c.neutralSecondary }}>—</Typography>
-        )
-    },
-    hatched: {
-      // hatch outcome = a COUNT pair, never a percentage (demo review 2026-09-04)
-      minWidth: 140,
-      flex: 0.9,
-      sortable: false,
-      field: 'hatched',
-      headerName: 'Hatched',
-      renderCell: (p: GridRenderCellParams) =>
-        p.row.eggs ? (
-          <Typography sx={{ fontSize: '1rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-            {p.row.hatched} of {p.row.eggs}
-          </Typography>
-        ) : (
-          <Typography sx={{ fontSize: '1rem', color: c.neutralSecondary }}>—</Typography>
-        )
-    },
-    prevHatchPct: {
-      minWidth: 190,
-      flex: 1,
-      sortable: false,
-      field: 'prevHatchPct',
-      headerName: 'Vs Her Last Season',
-      renderCell: (p: GridRenderCellParams) => prevPill(p.row)
-    },
-    site: {
-      minWidth: 160,
-      flex: 1,
-      sortable: false,
-      field: 'site',
-      headerName: 'Site',
-      renderCell: (p: GridRenderCellParams) => (
-        <Typography sx={{ fontSize: '1rem', color: p.row.site ? c.OnSurfaceVariant : c.neutralSecondary }}>{p.row.site || '—'}</Typography>
-      )
-    },
-    enclosure: {
-      minWidth: 170,
-      flex: 1,
-      sortable: false,
-      field: 'enclosure',
-      headerName: 'Enclosure',
-      renderCell: (p: GridRenderCellParams) => (
-        <Typography sx={{ fontSize: '1rem', color: p.row.enclosure ? c.OnSurfaceVariant : c.neutralSecondary }}>
-          {p.row.enclosure || '—'}
-        </Typography>
-      )
-    }
+  /* Phone female card (Mobile V1 2026-12-10, kit FigureCard): her AnimalIdCard leads, EGGS
+     is the key figure (when the Card Settings keep it on), the other picked fields ride two
+     quiet lines in the picked order — counts first (clutches · fertile · hatched x of y),
+     then vs-last-season, site, enclosure. Card Settings = the old column picker. */
+  const picked = colPrefs.filter(p => p.on).map(p => p.key)
+  const femaleLines = (f: FemaleRow): React.ReactNode[] => {
+    const counts: React.ReactNode[] = []
+    const rest: React.ReactNode[] = []
+    picked.forEach(k => {
+      if (k === 'clutches') counts.push(`${f.clutches} ${f.clutches === 1 ? 'clutch' : 'clutches'}`)
+      else if (k === 'fertile' && f.eggs) counts.push(`${f.fertile} fertile`)
+      else if (k === 'hatched' && f.eggs) counts.push(`${f.hatched} of ${f.eggs} hatched`)
+      else if (k === 'prevHatchPct') rest.push(prevText(f))
+      else if (k === 'site' && f.site) rest.push(f.site)
+      else if (k === 'enclosure' && f.enclosure) rest.push(f.enclosure)
+    })
+
+    return [factLine(counts), factLine(rest)]
   }
-
-  const femaleCols: GridColDef[] = [
-    {
-      minWidth: 380,
-      flex: 1,
-      sortable: false,
-      field: 'name',
-      headerName: 'Female',
-      renderCell: (p: GridRenderCellParams) => femaleCardCell(p.row as FemaleRow)
-    },
-    ...colPrefs.filter(p => p.on).map(p => eggColDefs[p.key]).filter(Boolean)
-  ]
-
-  /* roster tabs — vaccination statusTabs pattern: tabs in the card title slot, per-tab underline */
-  const rosterTabs = (
-    // Never wraps: one row, overflow scrolls (the kit's underline-tab pattern).
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap', overflowX: 'auto', ...thinScrollbarSx(theme) }}>
-      {/* TWO tabs only (user call 2026-09-06): All Females | Laid — the laid-nothing and
-          clutch-bucket tabs retired; clutch segmentation moved to the PillSelect filter. */}
-      {[
-        { key: 'all' as const, label: 'All Females', n: scopedFemales.length, accent: theme.palette.primary.dark },
-        { key: 'laid' as const, label: 'Laid', n: scoped.laidFemales, accent: theme.palette.primary.dark }
-      ].map(t => {
-        const active = rosterTab === t.key
-
-        return (
-          <Box
-            key={t.key}
-            onClick={() => setRosterTab(t.key)}
-            role='tab'
-            aria-selected={active}
-            sx={{ display: 'flex', alignItems: 'center', gap: 1.25, py: 0.5, flexShrink: 0, borderBottom: '2.5px solid', borderColor: active ? t.accent : 'transparent', cursor: 'pointer', transition: 'all 0.15s ease', '&:hover': { borderColor: active ? t.accent : c.OutlineVariant } }}
-          >
-            <Typography variant='body1' sx={{ fontWeight: 600, color: active ? t.accent : c.neutralSecondary, whiteSpace: 'nowrap' }}>
-              {t.label}
-            </Typography>
-            <Typography variant='body1' sx={{ fontWeight: 700, color: active ? t.accent : c.Outline, fontVariantNumeric: 'tabular-nums' }}>
-              {t.n.toLocaleString()}
-            </Typography>
-          </Box>
-        )
-      })}
-    </Box>
-  )
 
   /* ── the headline strip = the standard SignalsBand (demo review 2026-09-04): Laid ·
      Fertile · Hatched stay; the Fertility-% and Died-Developing stats are RETIRED; Avg
@@ -1376,216 +1141,162 @@ const BreedingAnalytics: React.FC<{
     return <FemalePage speciesId={s.speciesId} className={s.className} row={openFemale} onBack={() => setOpenFemale(null)} />
   }
 
+  /* Mobile V1 phone pass (2026-12-10). First screen = the season at a glance (Laid ·
+     Fertile · Hatched · Avg Egg Weight · Females, ONE SignalsGrid) under the screen's one
+     headline, whose row carries the SITE scope (it re-derives every number). The period
+     chip moves from the page strip onto the laying chart — it only ever windowed that
+     chart's year lines. Then: laying chart (scrolls inside its card), discard reasons as
+     count rows, the females as cards. Every figure / dot / reason still opens its sheet. */
+  const clutchCtl = (
+    <PillSelect
+      fill
+      title='Clutches'
+      value={clutchFilter}
+      onChange={v => setClutchFilter(v as 'all' | 'one' | 'twoPlus')}
+      items={[
+        { value: 'all', label: 'All Clutches' },
+        { value: 'one', label: '1 Clutch' },
+        { value: 'twoPlus', label: '2+ Clutches' }
+      ]}
+      set={clutchFilter !== 'all'}
+    />
+  )
+  // the roster's OWN site chip (table-local; the headline's site scopes the whole tab)
+  const rosterSiteCtl =
+    rosterSiteOpts.length > 1 ? (
+      <SiteFilterControl
+        fill
+        sites={rosterSiteOpts as any}
+        tracked={scopedFemales.length}
+        value={rosterSite}
+        onChange={setRosterSite}
+        overdueWord='overdue'
+        caption={(x: any) => `${x.n} females`}
+      />
+    ) : null
+
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      {/* ── ZONE 0 · page scope — the CoL strip grammar (user call 2026-09-06):
-          1Y|2Y|3Y|Custom left, site right, ONE white card. Site re-derives every
-          number below from the per-female rows. ── */}
-      <Box
-        sx={{
-          borderRadius: skin.CARD_RADIUS,
-          border: `1px solid ${skin.HAIR}`,
-          bgcolor: '#ffffff',
-          p: 3,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 2
-        }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, whiteSpace: 'nowrap', '& > *': { flexShrink: 0 } }}>
-          <ViewToggle
-            height={CTRL_H}
-            items={[
-              { key: 'last_1y', label: '1Y' },
-              { key: 'last_2y', label: '2Y' },
-              { key: 'last_3y', label: '3Y' },
-              { key: 'custom', label: 'Custom' }
-            ]}
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
+      <PageHead
+        title={`${seasonYear} Season`}
+        action={
+          siteOpts.length > 1 ? (
+            <SiteFilterControl
+              fill
+              sites={siteOpts as any}
+              tracked={s.totalFemales}
+              value={siteFilter}
+              onChange={pickSite}
+              overdueWord='overdue'
+              caption={(x: any) => `${x.n} females`}
+            />
+          ) : undefined
+        }
+      />
+
+      <SignalsGrid cells={bandCells} />
+
+      {/* seasonal laying — kit YearLinesChart (LINE, year-per-line, Jan–Dec); the month
+          sheet holds CURRENT-season data only, so prior-year dots stay quiet */}
+      <ChartSlot
+        title='Eggs Laid per Month'
+        action={
+          <TrendPeriodChip
             value={periodMode === 'range' ? 'custom' : preset}
             onChange={k => {
               if (k === 'custom') enterCustom()
               else {
                 setPeriodMode('quick')
-                setPreset(k as 'last_1y' | 'last_2y' | 'last_3y')
+                setPreset(k)
               }
             }}
+            yearFrom={yearFrom}
+            yearTo={yearTo}
+            onFrom={setYearFrom}
+            onTo={setYearTo}
+            years={seriesYears}
+            cap={CAP}
           />
-          {periodMode === 'range' && (
-            <>
-              <RangeSelect value={yearFrom} onPick={setYearFrom} items={yearItemsFor(seriesYears, yearTo, CAP, 'from')} anyLabel='From' />
-              <Typography sx={{ color: c.neutralSecondary }}>–</Typography>
-              <RangeSelect value={yearTo} onPick={setYearTo} items={yearItemsFor(seriesYears, yearFrom, CAP, 'to')} anyLabel='To' />
-            </>
-          )}
-        </Box>
-        <Box sx={{ flex: 1 }} />
-        {siteOpts.length > 1 && (
-          <SiteFilterControl
-            sites={siteOpts as any}
-            tracked={s.totalFemales}
-            value={siteFilter}
-            onChange={pickSite}
-            overdueWord='overdue'
-            caption={(x: any) => `${x.n} females`}
-          />
-        )}
-      </Box>
-
-      {/* ── ZONE 1 · the season at a glance — ONE white SignalsBand card ── */}
-      <SignalsBand cells={bandCells} />
-
-      {/* ── ZONE 2 · seasonal laying — kit YearLinesChart (LINE, year-per-line, Jan–Dec) ── */}
-      <SectionCard title='Eggs Laid — Month by Month' titleMb={3}>
+        }
+        minWidth={scoped.laid === 0 ? undefined : chartScrollWidth(12)}
+      >
         {scoped.laid === 0 ? (
           <EmptyState message='No eggs laid this season.' />
         ) : (
-          <>
-            <YearLinesChart
-              series={visibleSeries}
-              accent={skin.ACCENT_FILL}
-              noun='eggs'
-              // month sheet holds CURRENT-season data only — prior-year dots stay quiet
-              onPoint={(y, m) => y === seasonYear && scoped.monthly[m] > 0 && setSheet({ kind: 'month', m })}
-            />
-          </>
-        )}
-      </SectionCard>
-
-      {/* ── the losses: every discard reason as a tag — reason + egg count, nothing else ── */}
-      <SectionCard title='Why Eggs Were Discarded' titleMb={2}>
-        <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-          {discardReasons.map(d => (
-            <Box
-              key={d.reason}
-              onClick={() => setSheet({ kind: 'outcome', outcome: d.reason === 'Infertile on candling' ? 'infertile' : 'died' })}
-              sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 1.5,
-                px: 3,
-                py: 1.25,
-                borderRadius: '20px',
-                border: `1px solid ${c.OutlineVariant}`,
-                cursor: 'pointer',
-                transition: `all ${skin.DUR_FAST} ${skin.EASE}`,
-                '&:hover': { borderColor: theme.palette.primary.dark, backgroundColor: c.Surface }
-              }}
-            >
-              <Typography sx={{ fontSize: 15, fontWeight: 600, color: c.OnSurfaceVariant }}>{d.reason}</Typography>
-              <Typography sx={{ fontSize: 15, fontWeight: 800, color: theme.palette.primary.dark, fontVariantNumeric: 'tabular-nums' }}>
-                {d.eggs}
-              </Typography>
-            </Box>
-          ))}
-        </Box>
-      </SectionCard>
-
-      {/* ── per-female performance — tabbed table (vaccination pattern): tabs in the title,
-          site dropdown + search in the action slot. Landscape: one row. Portrait: tabs row,
-          then ONE scrolling controls row (the ControlsRow rule — never a wrapped second line). ── */}
-      {(() => {
-        // roster controls (user call 2026-09-07): clutch FILTER (kit PillSelect), the
-        // roster's OWN site dropdown (table-local — the page strip still scopes the
-        // whole tab), then the column-settings gear; search rides along.
-        const clutchCtl = (
-          <PillSelect
-            title='Clutches'
-            value={clutchFilter}
-            onChange={v => setClutchFilter(v as 'all' | 'one' | 'twoPlus')}
-            items={[
-              { value: 'all', label: 'All Clutches', icon: 'mdi:egg-outline' },
-              { value: 'one', label: '1 Clutch', icon: 'mdi:egg-outline' },
-              { value: 'twoPlus', label: '2+ Clutches', icon: 'mdi:egg-outline' }
-            ]}
+          <YearLinesChart
+            series={visibleSeries}
+            accent={skin.ACCENT_FILL}
+            noun='eggs'
+            height={240}
+            onPoint={(y, m) => y === seasonYear && scoped.monthly[m] > 0 && setSheet({ kind: 'month', m })}
           />
-        )
-        const rosterSiteCtl =
-          rosterSiteOpts.length > 1 ? (
-            <SiteFilterControl
-              sites={rosterSiteOpts as any}
-              tracked={scopedFemales.length}
-              value={rosterSite}
-              onChange={setRosterSite}
-              overdueWord='overdue'
-              caption={(x: any) => `${x.n} females`}
-            />
-          ) : null
-        // Settings — the column-picker trigger, always beside the filters (demo call rule)
-        const settingsBtn = (
-          <Box
-            onClick={() => setColsOpen(true)}
-            aria-label='Table columns'
-            sx={{
-              width: 44,
-              height: 44,
-              flexShrink: 0,
-              display: 'grid',
-              placeItems: 'center',
-              borderRadius: '50%',
-              bgcolor: '#ffffff',
-              border: `1px solid ${skin.HAIR}`,
-              cursor: 'pointer',
-              ...skin.cardPressSx,
-              '&:hover': { bgcolor: skin.ROW_HOVER }
-            }}
-          >
-            <Icon icon='mdi:cog-outline' fontSize='1.25rem' color={skin.INK2} />
-          </Box>
-        )
-        const searchCtl = <SearchPill elastic value={q} onChange={setQ} placeholder='Search females…' />
-        const stackedHeader = (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4, width: '100%', minWidth: 0 }}>
-            {/* portrait: tabs + gear on line one (Population grammar), controls scroll below */}
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
-              {rosterTabs}
-              {settingsBtn}
-            </Box>
-            <ControlsRow>
-              {searchCtl}
-              {clutchCtl}
-              {rosterSiteCtl}
-            </ControlsRow>
-          </Box>
-        )
+        )}
+      </ChartSlot>
 
-        return (
-      <SectionCard
-        title={portrait ? stackedHeader : rosterTabs}
-        action={
-          portrait ? undefined : (
-            <ControlsRow sx={{ width: 'auto', flex: '1 1 auto', justifyContent: 'flex-end', ml: 3, maxWidth: 640 }}>
-              {clutchCtl}
-              {rosterSiteCtl}
-              {settingsBtn}
-              {searchCtl}
-            </ControlsRow>
-          )
+      {/* the losses — every discard reason with its egg count (reason + count, nothing else) */}
+      {discardReasons.length > 0 && (
+        <ChartSlot title='Why Eggs Were Discarded'>
+          <CountRows
+            rows={discardReasons.map(d => ({
+              key: d.reason,
+              label: d.reason,
+              value: d.eggs,
+              onClick: () => setSheet({ kind: 'outcome', outcome: d.reason === 'Infertile on candling' ? 'infertile' : 'died' })
+            }))}
+          />
+        </ChartSlot>
+      )}
+
+      {/* per-female performance — All Females | Laid rail, ONE control row (search ·
+          clutches · roster site), Card Settings square; each female her own card */}
+      <ListHeaderCard
+        title='Females'
+        count={roster.length}
+        action={<IconSquare icon='mdi:cog-outline' onClick={() => setColsOpen(true)} ariaLabel='Card settings' />}
+        tabs={
+          <TabRail
+            tabs={[
+              { key: 'all', label: 'All Females', count: scopedFemales.length },
+              { key: 'laid', label: 'Laid', count: scoped.laidFemales }
+            ]}
+            value={rosterTab}
+            onChange={k => setRosterTab(k as 'all' | 'laid')}
+            equal
+            inset={skin.CARD_PAD}
+          />
         }
-        titleMb={2}
       >
-        <DetailTable
-          columns={femaleCols}
-          rows={femaleRows}
-          total={roster.length}
-          rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
-          stickyFields={['name']}
-          paginationModel={pm}
-          setPaginationModel={setPm}
-          onRowClick={(p: any) => setOpenFemale(p.row)}
-        />
-      </SectionCard>
-        )
-      })()}
+        <ListControls search={q} onSearch={setQ} searchPlaceholder='Search females…'>
+          {clutchCtl}
+          {rosterSiteCtl}
+        </ListControls>
+      </ListHeaderCard>
+
+      <CardList empty='No females match'>
+        {femaleRows.map(f => (
+          <FigureCard
+            key={f.antzId}
+            head={femaleCardCell(f)}
+            lines={femaleLines(f)}
+            figure={picked.includes('eggs') ? f.eggs.toLocaleString() : undefined}
+            figureSub={picked.includes('eggs') ? (f.eggs === 1 ? 'egg' : 'eggs') : undefined}
+            onClick={() => setOpenFemale(f)}
+          />
+        ))}
+      </CardList>
+      <CardPager total={roster.length} paginationModel={pm} onChange={setPm} scrollTop={false} />
 
       <ListSheet view={sheetView} onClose={() => setSheet(null)} />
 
-      {/* Settings — data columns (choose + order), saved per user (Population pattern) */}
+      {/* Card Settings — which fields ride the card (choose + order), saved per user */}
       <ColumnSettingsSheet
         open={colsOpen}
         onClose={() => setColsOpen(false)}
         labels={EGG_COL_LABELS}
         value={colPrefs}
         defaults={EGG_DEFAULT_COLS}
+        title='Card Settings'
+        noun='Fields'
         onApply={cols => applyColPrefs(cols)}
       />
     </Box>
@@ -1608,7 +1319,7 @@ const EggsTab: React.FC<{ eggs?: SpeciesEggs; breeding?: SpeciesFunnel | null }>
   if (!isEggLayer) return <EmptyState message='Eggs are tracked for egg-laying species only.' />
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       {breeding ? (
         <BreedingAnalytics breeding={breeding} avgEggWeight={avgEggWeight} eggRecords={eggs?.eggs} />
       ) : (
