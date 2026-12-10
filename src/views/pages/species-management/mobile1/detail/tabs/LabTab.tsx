@@ -8,26 +8,28 @@
  * standard pagination (footer only past 10 rows) → drill sheets ending in per-animal result
  * trends. Tests are THE primary cut. Every drill is the 2026-09-02 sheet anatomy (animal
  * cards → trend / request detail) — SignalDrawer + AnimalHealthRecord retired from this tab.
+ * Mobile V1 phone pass (2026-12-10): PageHead → SignalsGrid (Requests · Pending) → ChartSlot
+ * trend (kit TrendPeriodChip, scrolls in-card) → Recurring / All Tests as kit FigureCards;
+ * scope page = PageHead back + ListHeaderCard rails + ListControls; sheets list rows.
  */
 import React, { useMemo, useState } from 'react'
-import { Box, IconButton, TextField, Typography } from '@mui/material'
+import { Box } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
-import Icon from 'src/@core/components/icon'
 import type { SpeciesClinical } from 'src/lib/api/species-management/detail'
-import type { GridColDef } from '@mui/x-data-grid'
 import {
   AnimalCardRow,
   AnimalIdCard,
-  CellText,
-  FilterChip,
-  HeroPhotoContext,
-  TabRail,
-  synthAnimalIdentity,
-  DetailTable,
+  CardList,
+  CategoryFilter,
+  ChartSlot,
   EmptyState,
+  HeroPhotoContext,
+  ListControls,
+  ListHeaderCard,
+  PeriodDropChip,
   RowMetaText,
-  SectionCard,
   Sheet,
+  SheetDrawer,
   SheetEmpty,
   SheetHeader,
   SheetRow,
@@ -35,19 +37,21 @@ import {
   SheetTabs,
   sheetPaperSx,
   SHEET_PX,
-  SearchPill,
-  SheetDrawer,
+  SignalsGrid,
   StatusChip,
-  ViewToggle,
-  TrendAreaChart,
-  CategoryFilter,
-  PeriodDropChip
+  synthAnimalIdentity,
+  TabRail,
+  TrendAreaChart
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import {
   resolveRange,
   type RangeSelection
 } from 'src/views/pages/species-management/mobile1/dashboard/DashboardDateRange'
-import { CTRL_H, RangeSelect, yearItemsFor } from 'src/views/pages/species-management/mobile1/detail/tabs/CircleOfLifeTab'
+import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
+import { FigureCard } from 'src/views/pages/species-management/mobile1/kit/FigureCard'
+import { factLine, RecordHead, ToneText } from 'src/views/pages/species-management/mobile1/kit/RecordHead'
+import { PageHead } from 'src/views/pages/species-management/mobile1/kit/PageHead'
+import { TrendPeriodChip } from 'src/views/pages/species-management/mobile1/kit/TrendPeriodChip'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import SpeciesFilterSheet from 'src/views/pages/species-management/mobile1/SpeciesFilterSheet'
 import {
@@ -112,11 +116,6 @@ const fmtDMY = (iso: string): string => {
   return `${String(d.getDate()).padStart(2, '0')} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
 }
 
-/* Search pill = the kit SearchPill (2026-09-05); this wrapper keeps Lab's fixed 260px. */
-const LocalSearch: React.FC<{ value: string; onChange: (v: string) => void; placeholder: string }> = props => (
-  <SearchPill {...props} sx={{ width: 260, flexShrink: 0 }} />
-)
-
 /** "Since Feb 2025" — monitored-from meta line. */
 const fmtMY = (iso: string): string => {
   const d = new Date(iso)
@@ -162,43 +161,6 @@ const AnimalIdCell: React.FC<{ aid: string; name?: string; site?: string; enclos
   )
 }
 
-/* the REQUEST identity cell (user design 2026-09-02): lab icon chip left; request id on
- * top, lab name second, created-by · date third. */
-const RequestIdCell: React.FC<{ r: LabRequest }> = ({ r }) => {
-  const theme = useTheme() as any
-  const c = cc(theme)
-
-  return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
-      <Box
-        sx={{
-          width: 40,
-          height: 40,
-          flexShrink: 0,
-          borderRadius: '8px',
-          backgroundColor: c.displaybgPrimary,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center'
-        }}
-      >
-        <Icon icon='mdi:flask-outline' fontSize={20} color={c.OnPrimaryContainer} />
-      </Box>
-      <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
-        <Typography sx={{ fontSize: '1rem', fontWeight: 600, color: skin.CARD_ID_INK }} noWrap>
-          {r.id}
-        </Typography>
-        <Typography sx={{ fontSize: '0.9375rem', fontWeight: 500, color: c.OnSurfaceVariant }} noWrap>
-          {r.lab}
-        </Typography>
-        <Typography sx={{ fontSize: '0.9375rem', color: c.neutralSecondary }} noWrap>
-          {r.doctor} · {fmtDMY(r.date)}
-        </Typography>
-      </Box>
-    </Box>
-  )
-}
-
 type StatusFilter = 'all' | LabRequest['status']
 
 const ScopePage: React.FC<{
@@ -213,9 +175,6 @@ const ScopePage: React.FC<{
   onTrend?: (aid: string, test: string) => void
   onBack: () => void
 }> = ({ title, requests: universe, initialStatus, initialRange, initialExtra, onTrend, onBack }) => {
-  const theme = useTheme() as any
-  const c = cc(theme)
-  const heroPhoto = React.useContext(HeroPhotoContext)
   const [tab, setTab] = useState<'animals' | 'requests'>('animals')
   const [reqKind, setReqKind] = useState<'single' | 'pool'>('single')
   const [q, setQ] = useState('')
@@ -237,11 +196,6 @@ const ScopePage: React.FC<{
     setReqPm(p => ({ ...p, page: 0 }))
   }
 
-  const txt = (v: React.ReactNode, color?: string, weight = 500) => (
-    <CellText color={color} weight={weight}>
-      {v}
-    </CellText>
-  )
 
   /* status + period first (the scope), then site, then the sheet facets */
   const { from: rFrom, to: rTo } = resolveRange(range, new Date())
@@ -281,21 +235,6 @@ const ScopePage: React.FC<{
     ]
   })()
   const filterCount = statusSel.length + siteSel.length + testSel.length + labSel.length
-  const clearOf = (key: string, v: string) => () => setExtra(e => ({ ...e, [key]: (e[key] || []).filter(x => x !== v) }))
-  const periodLabel =
-    range.preset === 'all'
-      ? null
-      : range.preset === 'custom' && range.start
-      ? `Period: ${MONTHS[new Date(range.start).getMonth()]} ${new Date(range.start).getFullYear()}`
-      : `Period: ${String(range.preset).replace('last_', 'Last ').replace('y', ' year(s)')}`
-  const chips = [
-    ...(periodLabel ? [{ key: 'period', label: periodLabel, onClear: () => setRange({ preset: 'all', start: null, end: null }) }] : []),
-    ...statusSel.map(v => ({ key: `status-${v}`, label: `Status: ${v}`, onClear: clearOf('status', v) })),
-    ...siteSel.map(v => ({ key: `site-${v}`, label: `Site: ${v}`, onClear: clearOf('site', v) })),
-    ...testSel.map(v => ({ key: `test-${v}`, label: `Test: ${v}`, onClear: clearOf('test', v) })),
-    ...labSel.map(v => ({ key: `lab-${v}`, label: `Lab: ${v}`, onClear: clearOf('lab', v) }))
-  ]
-
   // Card location-line rule (user 2026-09-05): SITE while the VISIBLE list spans >1 site,
   // ENCLOSURE once a site filter narrows it (or all rows sit on one site) — so the check
   // reads the filtered items, not the universe.
@@ -354,184 +293,127 @@ const ScopePage: React.FC<{
       )
     : kindAll
 
-  const animalCols: GridColDef[] = [
-    { field: 'aid', headerName: 'Animal', flex: 1, minWidth: 380, sortable: false, renderCell: p => <AnimalIdCell {...p.row} showSite={multiSite} /> },
-    { field: 'requests', headerName: 'Requests', width: 140, align: 'right', headerAlign: 'right', sortable: false, renderCell: p => txt(p.row.requests, undefined, 700) },
-    { field: 'tests', headerName: 'Tests', width: 110, align: 'right', headerAlign: 'right', sortable: false, renderCell: p => txt(p.row.tests) },
-    { field: 'last', headerName: 'Last Request', width: 180, sortable: false, renderCell: p => txt(fmtDMY(p.row.last)) }
-  ]
-
-  const reqCardCol: GridColDef = { field: 'id', headerName: 'Request', flex: 1, minWidth: 340, sortable: false, renderCell: p => <RequestIdCell r={p.row} /> }
-  const testsCol: GridColDef = { field: 'tests', headerName: 'Tests', width: 100, align: 'right', headerAlign: 'right', sortable: false, renderCell: p => txt(p.row.tests.length) }
-  const statusCol: GridColDef = {
-    field: 'status',
-    headerName: 'Status',
-    width: 170,
-    sortable: false,
-    renderCell: p => <StatusChip label={STATUS_LABEL[p.row.status as LabRequest['status']]} tone={STATUS_TONE[p.row.status as LabRequest['status']]} />
+  /* Phone cards (Mobile V1 2026-12-10, kit FigureCard). Animal Wise: the minimal card leads,
+   * REQUESTS is the key figure, tests · last request ride one quiet line. Single requests:
+   * the animal leads (one animal per request), the status chip sits on the request line.
+   * Pool requests: the request leads (RecordHead), its member count is the figure. */
+  const openAnimal = (row: (typeof animalsAll)[number]) => {
+    const soloTest = testSel.length === 1 ? testSel[0] : null
+    if (soloTest && TEST_MEASURES[soloTest] && onTrend) onTrend(row.aid, soloTest)
+    else setAnimalSheet(row)
   }
-  /* Single = one animal per request → animal leads; Pool = one request, many animals →
-   * request leads with the member count. */
-  const singleCols: GridColDef[] = [
-    { field: 'aid', headerName: 'Animal', flex: 1, minWidth: 380, sortable: false, renderCell: p => <AnimalIdCell {...p.row} showSite={multiSite} /> },
-    reqCardCol,
-    testsCol,
-    statusCol
-  ]
-  const poolCols: GridColDef[] = [
-    reqCardCol,
-    { field: 'animals', headerName: 'Animals', width: 130, align: 'right', headerAlign: 'right', sortable: false, renderCell: p => txt(p.row.pool?.length ?? 1, undefined, 700) },
-    testsCol,
-    statusCol
-  ]
+  const statusChip = (r: LabRequest) => <StatusChip label={STATUS_LABEL[r.status]} tone={STATUS_TONE[r.status]} />
 
-  const filtersBtn = (
-    <Box
-      onClick={() => setSheetOpen(true)}
-      sx={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 1.5,
-        px: 3.5,
-        height: 44,
-        flexShrink: 0,
-        borderRadius: '999px',
-        bgcolor: '#ffffff',
-        border: `1px solid ${skin.DROPDOWN_BORDER}`,
-        cursor: 'pointer',
-        userSelect: 'none',
-        ...skin.cardPressSx,
-        '&:hover': { bgcolor: skin.ROW_HOVER }
-      }}
-    >
-      <Icon icon='mage:filter' fontSize='1.25rem' color={skin.INK2} />
-      <Typography sx={{ fontSize: '15px', fontWeight: 500, color: skin.INK2, whiteSpace: 'nowrap' }}>Filters</Typography>
-      {filterCount > 0 && (
-        <Box
-          sx={{
-            minWidth: 20,
-            height: 20,
-            px: 1,
-            borderRadius: '999px',
-            display: 'grid',
-            placeItems: 'center',
-            fontSize: '14px',
-            fontWeight: 700,
-            bgcolor: skin.ACCENT_FILL,
-            color: '#ffffff'
-          }}
-        >
-          {filterCount}
-        </Box>
-      )}
-    </Box>
-  )
+  // Filter badge = the sheet facets + the period chip (the old applied-chip row, now a count).
+  const badge = filterCount + (range.preset !== 'all' ? 1 : 0)
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      {/* header — back + scope title (the Vaccination inner-page grammar) */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-        <IconButton onClick={onBack} sx={{ width: 40, height: 40, borderRadius: '8px', border: `1px solid ${c.OutlineVariant}` }}>
-          <Icon icon='mdi:arrow-left' fontSize='1.25rem' />
-        </IconButton>
-        <Box sx={{ minWidth: 0 }}>
-          <Typography variant='h5' sx={{ fontWeight: 600 }} noWrap>
-            {title}
-          </Typography>
-          <Typography variant='body2' sx={{ color: c.neutralSecondary }}>
-            {requestsAll.length} requests • {animalsAll.length} animals
-          </Typography>
-        </Box>
-      </Box>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
+      {/* back + scope title (the inner-page grammar) */}
+      <PageHead title={title} onBack={onBack} />
 
-      <SectionCard
-        titleMb={3}
-        title={
-          <TabRail
-            tabs={[
-              { key: 'animals', label: 'Animal Wise', count: animalsAll.length },
-              { key: 'requests', label: 'Request Wise', count: requestsAll.length }
-            ]}
-            value={tab}
-            onChange={k => setTab(k as 'animals' | 'requests')}
-          />
-        }
-        action={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            {filtersBtn}
-            <LocalSearch
-              value={q}
-              onChange={v => {
-                setQ(v)
-                setAnimPm(p => ({ ...p, page: 0 }))
-                setReqPm(p => ({ ...p, page: 0 }))
-              }}
-              placeholder='Search animal or request…'
+      <ListHeaderCard
+        tabs={
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.CARD_PAD}px` }}>
+            <TabRail
+              tabs={[
+                { key: 'animals', label: 'Animal Wise', count: animalsAll.length },
+                { key: 'requests', label: 'Request Wise', count: requestsAll.length }
+              ]}
+              value={tab}
+              onChange={k => setTab(k as 'animals' | 'requests')}
+              equal
+              inset={skin.CARD_PAD}
             />
+            {/* Single | Pool — a pool is ONE request for several animals, one shared result */}
+            {tab === 'requests' && (
+              <TabRail
+                variant='pill'
+                equal
+                tabs={[
+                  { key: 'single', label: 'Single', count: singles.length },
+                  { key: 'pool', label: 'Pool', count: pools.length }
+                ]}
+                value={reqKind}
+                onChange={k => {
+                  setReqKind(k as typeof reqKind)
+                  setReqPm({ page: 0, pageSize: 10 })
+                }}
+              />
+            )}
           </Box>
         }
       >
-        {chips.length > 0 && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: 3 }}>
-            {chips.map(ch => (
-              <FilterChip key={ch.key} label={ch.label} onClear={ch.onClear} />
-            ))}
-          </Box>
-        )}
-        {tab === 'animals' ? (
-          animals.length ? (
-            <DetailTable
-              columns={animalCols}
-              rows={pageSlice(animals, animPm)}
-              total={animals.length}
-              paginationModel={animPm}
-              setPaginationModel={setAnimPm}
-              rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
-              onRowClick={(p: any) => {
-                const soloTest = testSel.length === 1 ? testSel[0] : null
-                if (soloTest && TEST_MEASURES[soloTest] && onTrend) onTrend(p.row.aid, soloTest)
-                else setAnimalSheet(p.row)
-              }}
-            />
-          ) : (
-            <EmptyState message='No animals match your search' />
-          )
-        ) : (
-          <>
-            {/* Single | Pool — a pool is ONE request for several animals, one shared
-                result. The kit ViewToggle (2026-09-05), keeping this toggle's square corners. */}
-            <ViewToggle
-              radius='10px'
-              sx={{ mb: 3 }}
-              items={[
-                { key: 'single', label: 'Single', count: singles.length },
-                { key: 'pool', label: 'Pool', count: pools.length }
-              ]}
-              value={reqKind}
-              onChange={k => {
-                setReqKind(k as typeof reqKind)
-                setReqPm({ page: 0, pageSize: 10 })
-              }}
-            />
-            {requests.length ? (
-              // Rows deliberately NOT wired — the real app's lab-request detail page owns this tap.
-              <DetailTable
-                columns={reqKind === 'single' ? singleCols : poolCols}
-                rows={pageSlice(requests, reqPm)}
-                total={requests.length}
-                paginationModel={reqPm}
-                setPaginationModel={setReqPm}
-                // 75px minimal-card block + breathing room (Population standard, 2026-09-05) —
-                // the Single view carries the card; Pool's 3-line RequestIdCell fits the same
-                // height, so the toggle never jumps.
-                rowHeight={128}
+        <ListControls
+          search={q}
+          onSearch={v => {
+            setQ(v)
+            resetPages()
+          }}
+          searchPlaceholder='Search animal or request…'
+          onFilter={() => setSheetOpen(true)}
+          filterCount={badge}
+        >
+          <PeriodDropChip
+            fill
+            value={range}
+            onChange={r => {
+              setRange(r)
+              resetPages()
+            }}
+          />
+        </ListControls>
+      </ListHeaderCard>
+
+      {tab === 'animals' ? (
+        <>
+          <CardList empty='No animals match your search'>
+            {pageSlice(animals, animPm).map(a => (
+              <FigureCard
+                key={a.id}
+                head={<AnimalIdCell {...a} showSite={multiSite} />}
+                lines={[factLine([`${a.tests.toLocaleString()} ${a.tests === 1 ? 'test' : 'tests'}`, fmtDMY(a.last)])]}
+                figure={a.requests.toLocaleString()}
+                figureSub={a.requests === 1 ? 'request' : 'requests'}
+                onClick={() => openAnimal(a)}
               />
-            ) : (
-              <EmptyState message={needle ? 'No requests match your search' : `No ${reqKind} requests in this scope`} />
+            ))}
+          </CardList>
+          <CardPager total={animals.length} paginationModel={animPm} onChange={setAnimPm} scrollTop={false} />
+        </>
+      ) : (
+        <>
+          {/* request cards are deliberately NOT tappable — the real app's lab-request
+              detail page owns that navigation */}
+          <CardList empty={needle ? 'No requests match your search' : `No ${reqKind} requests in this scope`}>
+            {pageSlice(requests, reqPm).map(r =>
+              reqKind === 'single' ? (
+                <FigureCard
+                  key={r.id}
+                  head={<AnimalIdCell {...r} showSite={multiSite} />}
+                  details={
+                    <RecordHead
+                      icon='mdi:flask-outline'
+                      title={r.id}
+                      sub={factLine([r.lab, `${r.tests.length} ${r.tests.length === 1 ? 'test' : 'tests'}`, fmtDMY(r.date)])}
+                      trailing={statusChip(r)}
+                    />
+                  }
+                />
+              ) : (
+                <FigureCard
+                  key={r.id}
+                  head={<RecordHead icon='mdi:flask-outline' title={r.id} sub={r.lab} trailing={statusChip(r)} />}
+                  lines={[factLine([r.doctor, fmtDMY(r.date), `${r.tests.length} ${r.tests.length === 1 ? 'test' : 'tests'}`])]}
+                  figure={(r.pool?.length ?? 1).toLocaleString()}
+                  figureSub='animals'
+                />
+              )
             )}
-          </>
-        )}
-      </SectionCard>
+          </CardList>
+          <CardPager total={requests.length} paginationModel={reqPm} onChange={setReqPm} scrollTop={false} />
+        </>
+      )}
 
       {/* Animal row tap → that animal's requests, one bottom sheet, read-only (no click). */}
       <SheetDrawer open={!!animalSheet} onClose={() => setAnimalSheet(null)} PaperProps={{ sx: sheetPaperSx('lg') }}>
@@ -572,6 +454,7 @@ const ScopePage: React.FC<{
           setExtra(sel)
           resetPages()
         }}
+        onClearAll={() => setRange({ preset: 'all', start: null, end: null })}
       />
     </Box>
   )
@@ -808,60 +691,7 @@ const LabTab: React.FC<Props> = ({ clinical }) => {
     if (prevCount > 0) deltaPct = Math.round(((reqTotal - prevCount) / prevCount) * 100)
   }
 
-  /* ── summary band cells — requests, then TEST counts by status (lab_strip_4 layout) ── */
-  const statCells: { key: string; count: number; label: string; pct?: number; onClick: () => void }[] = [
-    {
-      key: 'requests',
-      count: reqTotal,
-      label: 'Requests',
-      onClick: () => setScope({ status: 'all', range })
-    },
-    { key: 'pending', count: rollup.totals.pending, label: 'Pending', onClick: () => openStatus('pending') }
-  ]
-
-  /* ── act header — optional `action` renders at the row's right edge (e.g. date range) ── */
-  // Standard headline row (the Medical Overview grammar) — plain 20px/600 title, control
-  // at the right edge; the uppercase act-header treatment retired with the iPad 3 reskin.
-  const ActHeader: React.FC<{ title: string; action?: React.ReactNode }> = ({ title, action }) => (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, mt: 2 }}>
-      <Typography variant='subtitle1' sx={{ fontSize: '20px', fontWeight: 600, whiteSpace: 'nowrap', color: skin.INK }}>
-        {title}
-      </Typography>
-      {action && <Box sx={{ ml: 'auto' }}>{action}</Box>}
-    </Box>
-  )
-
-  /* ── tables — standard DetailTable columns; FULL row sets with the standard pagination
-   * (DetailTable shows the footer only past 10 rows). View-all caps retired (user 2026-09-02). */
-  const txt = (v: React.ReactNode, color?: string, weight = 500) => (
-    <CellText color={color} weight={weight}>
-      {v}
-    </CellText>
-  )
-
   const testAvg = allTests.length ? allTests.reduce((s2, t) => s2 + t.tests, 0) / allTests.length : 0
-  const testCols: GridColDef[] = [
-    {
-      minWidth: 180,
-      flex: 1,
-      sortable: false,
-      field: 'test',
-      headerName: 'Test',
-      // department as the quiet sub-line (repeat-table grammar) — the dept filter's context
-      renderCell: p => (
-        <Box sx={{ minWidth: 0 }}>
-          <CellText color={c.OnSurfaceVariant} weight={600}>
-            {p.row.test}
-          </CellText>
-          <Typography sx={{ fontSize: '0.9375rem', color: c.neutralSecondary }} noWrap>
-            {p.row.dept}
-          </Typography>
-        </Box>
-      )
-    },
-    { width: 175, sortable: false, field: 'animals', headerName: 'Unique Animals', renderCell: p => txt(p.row.animals) },
-    { width: 100, sortable: false, field: 'tests', headerName: 'Tests', renderCell: p => txt(p.row.tests, p.row.tests >= testAvg * 1.3 ? skin.CORAL : undefined, 700) }
-  ]
   const testRowsAll = allTests.map((t, i) => ({ ...t, id: i }))
   const testDepts = [...new Set(allTests.map(t => t.dept))].sort()
   const testsNeedle = testsQ.trim().toLowerCase()
@@ -869,87 +699,11 @@ const LabTab: React.FC<Props> = ({ clinical }) => {
     t => (!testsDept || t.dept === testsDept) && (!testsNeedle || t.test.toLowerCase().includes(testsNeedle))
   )
 
-
-  /* Frequently Repeated Tests — number columns right-aligned (stakeholder table rule),
-   * department as the quiet sub-line under the test name, dash for zero abnormal. */
-  const repeatCols: GridColDef[] = [
-    {
-      minWidth: 200,
-      flex: 1,
-      sortable: false,
-      field: 'test',
-      headerName: 'Test',
-      renderCell: p => (
-        <Box sx={{ minWidth: 0 }}>
-          <CellText color={c.OnSurfaceVariant} weight={600}>
-            {p.row.test}
-          </CellText>
-          <Typography sx={{ fontSize: '0.9375rem', color: c.neutralSecondary }} noWrap>
-            {p.row.dept}
-          </Typography>
-        </Box>
-      )
-    },
-    { width: 130, sortable: false, field: 'animals', headerName: 'Animals', align: 'right', headerAlign: 'right', renderCell: p => txt(p.row.animals, undefined, 700) },
-    { width: 110, sortable: false, field: 'tests', headerName: 'Tests', align: 'right', headerAlign: 'right', renderCell: p => txt(p.row.tests) },
-    {
-      width: 140,
-      sortable: false,
-      field: 'abnormal',
-      headerName: 'Abnormal',
-      align: 'right',
-      headerAlign: 'right',
-      renderCell: p => txt(p.row.abnormal || '—', p.row.abnormal ? skin.CORAL : skin.DASH_INK, 700)
-    },
-    { width: 170, sortable: false, field: 'last', headerName: 'Last Tested', renderCell: p => txt(fmtDMY(p.row.last)) }
-  ]
   const chronicNeedle = chronicQ.trim().toLowerCase()
   const repeatRowsAll = repeatTests.map((t, i) => ({ ...t, id: i }))
   const repeatRows = chronicNeedle
     ? repeatRowsAll.filter(r => r.test.toLowerCase().includes(chronicNeedle) || r.dept.toLowerCase().includes(chronicNeedle))
     : repeatRowsAll
-
-  /* Long-term Monitoring — test-wise chronic table: analyte sub-line under the test, the
-   * condition it classically monitors, then the control read (Out of Range = latest reading
-   * abnormal). Numbers right-aligned, dash for zero, coral only on the health column. */
-  const monitorCols: GridColDef[] = [
-    {
-      minWidth: 170,
-      flex: 1,
-      sortable: false,
-      field: 'test',
-      headerName: 'Test',
-      renderCell: p => (
-        <Box sx={{ minWidth: 0 }}>
-          <CellText color={c.OnSurfaceVariant} weight={600}>
-            {p.row.test}
-          </CellText>
-          <Typography sx={{ fontSize: '0.9375rem', color: c.neutralSecondary }} noWrap>
-            {p.row.measure ? `${p.row.measure.measure} · ${p.row.measure.unit}` : ''}
-          </Typography>
-        </Box>
-      )
-    },
-    {
-      minWidth: 220,
-      flex: 1.2,
-      sortable: false,
-      field: 'condition',
-      headerName: 'Condition Monitored',
-      renderCell: p => txt(p.row.condition)
-    },
-    { width: 130, sortable: false, field: 'animals', headerName: 'Animals', align: 'right', headerAlign: 'right', renderCell: p => txt(p.row.animals, undefined, 700) },
-    {
-      width: 155,
-      sortable: false,
-      field: 'outOfRange',
-      headerName: 'Out of Range',
-      align: 'right',
-      headerAlign: 'right',
-      renderCell: p => txt(p.row.outOfRange || '—', p.row.outOfRange ? skin.CORAL : skin.DASH_INK, 700)
-    },
-    { width: 110, sortable: false, field: 'tests', headerName: 'Tests', align: 'right', headerAlign: 'right', renderCell: p => txt(p.row.tests) }
-  ]
   const monitorRowsAll = monitorTests.map((t, i) => ({ ...t, id: i }))
   const monitorRows = chronicNeedle
     ? monitorRowsAll.filter(
@@ -959,10 +713,23 @@ const LabTab: React.FC<Props> = ({ clinical }) => {
           (r.measure?.measure ?? '').toLowerCase().includes(chronicNeedle)
       )
     : monitorRowsAll
+  const testsWord = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'test' : 'tests'}`
 
+  /* Mobile V1 phone pass (2026-12-10). First screen = the lab's pulse: requests raised in the
+     window and how many still wait (Pending) — ONE SignalsGrid (the two-status lifecycle,
+     nothing added); the vs-previous change rides inline in the Requests figure (it compares
+     the same window). Then the monthly trend (own 1Y|2Y|3Y|Custom chip, scrolls inside its
+     card), Recurring Tests and All Tests as card lists. The three act headers are dropped
+     (one headline per screen — each section is titled by its own header card). Every stat,
+     month, test and animal still opens the same page / sheet. */
+  const delta = deltaPct != null ? ` ${deltaPct > 0 ? '▲' : '▼'}${Math.abs(deltaPct)}%` : ''
+  const cells = [
+    { key: 'requests', label: 'Requests', count: reqTotal, display: `${reqTotal.toLocaleString()}${delta}`, tone: 'neutral' as const, onOpen: () => setScope({ status: 'all', range }) },
+    { key: 'pending', label: 'Pending', count: rollup.totals.pending, tone: 'neutral' as const, onOpen: () => openStatus('pending') }
+  ]
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       {scope && (
         <ScopePage
           key={`${scope.status}|${scope.range.preset}|${scope.range.start ?? ''}|${JSON.stringify(scope.extra ?? {})}`}
@@ -981,233 +748,146 @@ const LabTab: React.FC<Props> = ({ clinical }) => {
 
       {!scope && (
         <>
-      {/* ACT 1 • THE PULSE — act header carries the date range; the card stacks stats → chart
-          title + range tabs → chart (no separate strip; the page already opens with the dark
-          hero band, so the summary stays light and merged) */}
-      <ActHeader title='Lab Request Volume' action={<PeriodDropChip value={range} onChange={setRange} />} />
-      <SectionCard>
-        {/* summary stats — requests, then tests by status; numbers in the deep hero teal */}
-        <Box
-          sx={{
-            display: 'grid',
-            // Always one row — the summary is a single band, never a wrap.
-            gridTemplateColumns: 'repeat(2, 1fr)',
-            gap: 4,
-            pb: 5,
-            mb: 5,
-            borderBottom: `1px solid ${skin.HAIR}`
-          }}
-        >
-          {statCells.map((s, i) => (
-            <Box
-              key={s.key}
-              onClick={s.onClick}
-              sx={{
-                minWidth: 0,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '3px',
-                cursor: 'pointer',
-                borderLeft: i === 0 ? 'none' : `1px solid ${skin.HAIR}`,
-                pl: i === 0 ? 0 : 5,
-                '&:hover .lab-stat-lbl': { color: skin.INK }
-              }}
-            >
-              <Typography
-                className='lab-stat-lbl'
-                sx={{
-                  fontSize: '14px',
-                  fontWeight: 700,
-                  letterSpacing: skin.TRACK_CAPS,
-                  textTransform: 'uppercase',
-                  color: skin.FAINT,
-                  whiteSpace: 'nowrap',
-                  transition: 'color .15s ease'
-                }}
-              >
-                {s.label}
-              </Typography>
-              <Typography
-                sx={{
-                  fontSize: '24px',
-                  fontWeight: 800,
-                  lineHeight: 1.1,
-                  fontVariantNumeric: 'tabular-nums',
-                  color: s.count === 0 ? skin.DASH_INK : skin.VALUE
-                }}
-              >
-                {s.count.toLocaleString()}
-                {s.pct != null && (
-                  <Box component='span' sx={{ fontSize: '16px', fontWeight: 700, color: skin.ACCENT_INK, ml: 2 }}>
-                    {s.pct}%
-                  </Box>
-                )}
-              </Typography>
-            </Box>
-          ))}
-        </Box>
+          <PageHead title='Lab Overview' action={<PeriodDropChip value={range} onChange={setRange} />} />
 
-        {/* chart title + range tabs — below the stats, right above the plot they control */}
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 3, flexWrap: 'wrap', mb: 4 }}>
-          <Typography variant='subtitle1' sx={{ fontSize: '20px', fontWeight: 600 }}>
-            Lab requests raised per month
-            {deltaPct != null && (
-              <Box component='span' sx={{ fontSize: '15px', fontWeight: 700, color: skin.ACCENT_INK, ml: 3 }}>
-                {deltaPct > 0 ? '▲' : '▼'} {Math.abs(deltaPct)}% vs previous
-              </Box>
-            )}
-          </Typography>
-          {/* THE standard period control (user call 2026-09-06): pill 1Y|2Y|3Y|Custom +
-              capped year From/To — the CoL/SickTrendCard grammar. */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, whiteSpace: 'nowrap', flexShrink: 0, '& > *': { flexShrink: 0 } }}>
-            <ViewToggle
-              height={CTRL_H}
-              items={[
-                { key: 'last_1y', label: '1Y' },
-                { key: 'last_2y', label: '2Y' },
-                { key: 'last_3y', label: '3Y' },
-                { key: 'custom', label: 'Custom' }
-              ]}
-              value={trendRange}
-              onChange={k => (k === 'custom' ? enterCustom() : setTrendRange(k as 'last_1y' | 'last_2y' | 'last_3y'))}
-            />
-            {trendRange === 'custom' && (
-              <>
-                <RangeSelect value={yearFrom} onPick={setYearFrom} items={yearItemsFor(years, yearTo, CAP, 'from')} anyLabel='From' />
-                <Typography sx={{ color: skin.FAINT }}>–</Typography>
-                <RangeSelect value={yearTo} onPick={setYearTo} items={yearItemsFor(years, yearFrom, CAP, 'to')} anyLabel='To' />
-              </>
-            )}
-          </Box>
-        </Box>
+          <SignalsGrid cells={cells} />
 
-        <TrendAreaChart values={trend.values} labels={trend.labels} color={skin.ACCENT_FILL} name='Lab requests' height={230} onPointClick={openMonth} />
-      </SectionCard>
-
-      {/* RECURRING TESTS — one card, two underline sub-tabs (user call 2026-09-02):
-          Frequently Repeated (dense bursts = unresolved illness) | Long-term Monitoring
-          (year+ cadence = managed chronic case). Row → drill sheet → per-animal trend. */}
-      {(repeatTests.length > 0 || monitorTests.length > 0) && (
-        <>
-          <ActHeader title='Recurring Tests' />
-          <SectionCard
-            titleMb={3}
+          {/* month tap → the scope page pre-filtered to that month */}
+          <ChartSlot
+            title='Requests per Month'
             action={
-              <LocalSearch
-                value={chronicQ}
-                onChange={v => {
-                  setChronicQ(v)
-                  setRepeatPm(p => ({ ...p, page: 0 }))
-                  setMonitorPm(p => ({ ...p, page: 0 }))
-                }}
-                placeholder='Search tests…'
+              <TrendPeriodChip
+                value={trendRange}
+                onChange={k => (k === 'custom' ? enterCustom() : setTrendRange(k))}
+                yearFrom={yearFrom}
+                yearTo={yearTo}
+                onFrom={setYearFrom}
+                onTo={setYearTo}
+                years={years}
+                cap={CAP}
               />
-            }
-            title={
-              <Box sx={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {(
-                  [
-                    { key: 'repeat', label: 'Frequently Repeated', n: repeatTests.length },
-                    { key: 'monitor', label: 'Long-term Monitoring', n: monitorTests.length }
-                  ] as { key: 'repeat' | 'monitor'; label: string; n: number }[]
-                ).map(t => {
-                  const on = chronicTab === t.key
-
-                  return (
-                    <Box
-                      key={t.key}
-                      onClick={() => setChronicTab(t.key)}
-                      role='tab'
-                      aria-selected={on}
-                      sx={{
-                        py: 1.5,
-                        mb: '-1px',
-                        borderBottom: '2.5px solid',
-                        borderColor: on ? skin.ACCENT_FILL : 'transparent',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      <Typography variant='body1' sx={{ fontWeight: 600, whiteSpace: 'nowrap', color: on ? skin.ACCENT_INK : c.neutralSecondary }}>
-                        {t.label} ({t.n.toLocaleString()})
-                      </Typography>
-                    </Box>
-                  )
-                })}
-              </Box>
             }
           >
-            {chronicTab === 'repeat' ? (
-              repeatRows.length ? (
-                <DetailTable
-                  columns={repeatCols}
-                  rows={pageSlice(repeatRows, repeatPm)}
-                  total={repeatRows.length}
-                  paginationModel={repeatPm}
-                  setPaginationModel={setRepeatPm}
-                  onRowClick={(p: any) => openTestSheet(p.row.test)}
-                />
-              ) : (
-                <EmptyState message={chronicNeedle ? 'No tests match your search' : 'No frequently repeated tests in this period'} />
-              )
-            ) : monitorRows.length ? (
-              <DetailTable
-                columns={monitorCols}
-                rows={pageSlice(monitorRows, monitorPm)}
-                total={monitorRows.length}
-                paginationModel={monitorPm}
-                setPaginationModel={setMonitorPm}
-                onRowClick={(p: any) => setMonitorTest(p.row.test)}
-              />
-            ) : (
-              <EmptyState message={chronicNeedle ? 'No tests match your search' : 'No animals on long-term monitoring'} />
-            )}
-          </SectionCard>
-        </>
-      )}
+            <TrendAreaChart values={trend.values} labels={trend.labels} color={skin.ACCENT_FILL} name='Lab requests' height={230} onPointClick={openMonth} scrollable />
+          </ChartSlot>
 
-      {/* ALL TESTS — the primary cut (stakeholder 2026-07-30). Tests by Lab RETIRED and the
-          top-5 + View-all cap replaced by the standard pagination (user calls 2026-09-02). */}
-      <ActHeader title='Tests Done for This Species' />
-      <SectionCard
-        title='All Tests'
-        titleMb={2}
-        action={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            {/* department-wise filter (demo review 2026-09-04) beside the search */}
-            <CategoryFilter
-              options={testDepts}
-              value={testsDept}
-              onChange={v => {
-                setTestsDept(v)
-                setTestsPm(p => ({ ...p, page: 0 }))
-              }}
-              icon='mdi:flask-outline'
-              placeholder='All Departments'
-            />
-            <LocalSearch
-              value={testsQ}
-              onChange={v => {
+          {/* RECURRING TESTS — Frequently Repeated (dense bursts) | Long-term Monitoring
+              (year+ cadence); card → drill sheet → per-animal trend */}
+          {(repeatTests.length > 0 || monitorTests.length > 0) && (
+            <>
+              <ListHeaderCard
+                title='Recurring Tests'
+                tabs={
+                  <TabRail
+                    tabs={[
+                      { key: 'repeat', label: 'Frequently Repeated', count: repeatTests.length },
+                      { key: 'monitor', label: 'Long-term Monitoring', count: monitorTests.length }
+                    ]}
+                    value={chronicTab}
+                    onChange={k => setChronicTab(k as 'repeat' | 'monitor')}
+                    inset={skin.CARD_PAD}
+                  />
+                }
+              >
+                <ListControls
+                  search={chronicQ}
+                  onSearch={v => {
+                    setChronicQ(v)
+                    setRepeatPm(p => ({ ...p, page: 0 }))
+                    setMonitorPm(p => ({ ...p, page: 0 }))
+                  }}
+                  searchPlaceholder='Search tests…'
+                />
+              </ListHeaderCard>
+
+              {chronicTab === 'repeat' ? (
+                <>
+                  <CardList empty={chronicNeedle ? 'No tests match your search' : 'No frequently repeated tests in this period'}>
+                    {pageSlice(repeatRows, repeatPm).map(r => (
+                      <FigureCard
+                        key={r.id}
+                        title={r.test}
+                        lines={[
+                          r.dept,
+                          factLine([
+                            testsWord(r.tests),
+                            r.abnormal ? <ToneText tone='critical'>{r.abnormal.toLocaleString()} abnormal</ToneText> : null,
+                            `Last ${fmtDMY(r.last)}`
+                          ])
+                        ]}
+                        figure={r.animals.toLocaleString()}
+                        figureSub='animals'
+                        onClick={() => openTestSheet(r.test)}
+                      />
+                    ))}
+                  </CardList>
+                  <CardPager total={repeatRows.length} paginationModel={repeatPm} onChange={setRepeatPm} scrollTop={false} />
+                </>
+              ) : (
+                <>
+                  <CardList empty={chronicNeedle ? 'No tests match your search' : 'No animals on long-term monitoring'}>
+                    {pageSlice(monitorRows, monitorPm).map(r => (
+                      <FigureCard
+                        key={r.id}
+                        title={r.test}
+                        lines={[
+                          r.condition,
+                          factLine([
+                            r.measure ? `${r.measure.measure} · ${r.measure.unit}` : null,
+                            r.outOfRange ? <ToneText tone='critical'>{r.outOfRange.toLocaleString()} out of range</ToneText> : null,
+                            testsWord(r.tests)
+                          ])
+                        ]}
+                        figure={r.animals.toLocaleString()}
+                        figureSub='animals'
+                        onClick={() => setMonitorTest(r.test)}
+                      />
+                    ))}
+                  </CardList>
+                  <CardPager total={monitorRows.length} paginationModel={monitorPm} onChange={setMonitorPm} scrollTop={false} />
+                </>
+              )}
+            </>
+          )}
+
+          {/* ALL TESTS — the primary cut: department chip + search; tests the key figure
+              (coral when well above this species' average, the old cell's rule) */}
+          <ListHeaderCard title='All Tests' count={testRows.length}>
+            <ListControls
+              search={testsQ}
+              onSearch={v => {
                 setTestsQ(v)
                 setTestsPm(p => ({ ...p, page: 0 }))
               }}
-              placeholder='Search tests…'
-            />
-          </Box>
-        }
-      >
-        {testRows.length ? (
-          <DetailTable
-            columns={testCols}
-            rows={pageSlice(testRows, testsPm)}
-            total={testRows.length}
-            paginationModel={testsPm}
-            setPaginationModel={setTestsPm}
-            onRowClick={(p: any) => openTestSheet(p.row.test)}
-          />
-        ) : (
-          <EmptyState message='No tests match your search' />
-        )}
-      </SectionCard>
+              searchPlaceholder='Search tests…'
+            >
+              <CategoryFilter
+                fill
+                options={testDepts}
+                value={testsDept}
+                onChange={v => {
+                  setTestsDept(v)
+                  setTestsPm(p => ({ ...p, page: 0 }))
+                }}
+                placeholder='All Departments'
+                title='Department'
+              />
+            </ListControls>
+          </ListHeaderCard>
+          <CardList empty='No tests match your search'>
+            {pageSlice(testRows, testsPm).map(t => (
+              <FigureCard
+                key={t.id}
+                title={t.test}
+                lines={[factLine([t.dept, `${t.animals.toLocaleString()} ${t.animals === 1 ? 'animal' : 'animals'}`])]}
+                figure={t.tests.toLocaleString()}
+                figureColor={t.tests >= testAvg * 1.3 ? skin.CORAL : undefined}
+                figureSub='tests'
+                onClick={() => openTestSheet(t.test)}
+              />
+            ))}
+          </CardList>
+          <CardPager total={testRows.length} paginationModel={testsPm} onChange={setTestsPm} scrollTop={false} />
         </>
       )}
 
@@ -1248,36 +928,8 @@ const LabTab: React.FC<Props> = ({ clinical }) => {
 
             const requestRows = [...items].sort((a, b) => (a.date < b.date ? 1 : -1))
 
-            const animalCols: GridColDef[] = [
-              { field: 'aid', headerName: 'Animal', flex: 1, minWidth: 320, sortable: false, renderCell: p => <AnimalIdCell {...p.row} showSite={multiSite} /> },
-              { field: 'tests', headerName: 'Tests', width: 100, align: 'right', headerAlign: 'right', sortable: false, renderCell: p => txt(p.row.tests, undefined, 700) },
-              {
-                field: 'lastResult',
-                headerName: 'Last Result',
-                width: 160,
-                sortable: false,
-                renderCell: p =>
-                  p.row.lastResult ? (
-                    <StatusChip label={RESULT_LABEL[p.row.lastResult as LabTestResult]} tone={RESULT_TONE[p.row.lastResult as LabTestResult]} />
-                  ) : (
-                    <StatusChip label='Awaiting Result' tone='neutral' />
-                  )
-              },
-              { field: 'last', headerName: 'Last Tested', width: 170, sortable: false, renderCell: p => txt(fmtDMY(p.row.last)) }
-            ]
-            const requestCols: GridColDef[] = [
-              { field: 'id', headerName: 'Request', flex: 1, minWidth: 320, sortable: false, renderCell: p => <RequestIdCell r={p.row} /> },
-              { field: 'tests', headerName: 'Tests', width: 100, align: 'right', headerAlign: 'right', sortable: false, renderCell: p => txt(p.row.tests.length) },
-              {
-                field: 'status',
-                headerName: 'Status',
-                width: 160,
-                sortable: false,
-                renderCell: p => (
-                  <StatusChip label={STATUS_LABEL[p.row.status as LabRequest['status']]} tone={STATUS_TONE[p.row.status as LabRequest['status']]} />
-                )
-              }
-            ]
+            const resultChip = (r?: LabTestResult) =>
+              r ? <StatusChip label={RESULT_LABEL[r]} tone={RESULT_TONE[r]} /> : <StatusChip label='Awaiting Result' tone='neutral' />
 
             return (
               <Sheet>
@@ -1300,31 +952,56 @@ const LabTab: React.FC<Props> = ({ clinical }) => {
                   onPick={setTestSheetTab}
                 />
                 <Box sx={{ flex: 1, overflowY: 'auto', px: SHEET_PX, pb: 3, pt: 3 }}>
+                  {/* Phone: the sheet's list rows (AnimalCardRow / SheetRow — the sheet
+                      list standard) replace the in-sheet tables; same rows, same taps, the
+                      standard pager strip under them. */}
                   {testSheetTab === 'animals' ? (
-                    <DetailTable
-                      columns={animalCols}
-                      rows={pageSlice(animalRows, testAnimPm)}
-                      total={animalRows.length}
-                      paginationModel={testAnimPm}
-                      setPaginationModel={setTestAnimPm}
-                      rowHeight={128} // 75px minimal-card block + breathing room (Population standard, 2026-09-05)
-                      onRowClick={(p: any) => {
-                        const entry = animalTestEntry(p.row.aid, testSheet)
-                        if (entry) setTrendEntry(entry)
-                      }}
-                    />
+                    <>
+                      {pageSlice(animalRows, testAnimPm).map((a, i, arr) => (
+                        <AnimalCardRow
+                          key={a.aid}
+                          aid={a.aid}
+                          site={multiSite ? a.site : undefined}
+                          enclosure={multiSite ? '' : a.enclosure}
+                          name={a.name && a.name !== a.aid ? a.name : undefined}
+                          size={75}
+                          trailing={resultChip(a.lastResult)}
+                          meta={
+                            <>
+                              <RowMetaText strong>{a.tests} {a.tests === 1 ? 'time' : 'times'}</RowMetaText>
+                              <RowMetaText>{fmtDMY(a.last)}</RowMetaText>
+                            </>
+                          }
+                          chevron
+                          last={i === arr.length - 1}
+                          onClick={() => {
+                            const entry = animalTestEntry(a.aid, testSheet)
+                            if (entry) setTrendEntry(entry)
+                          }}
+                        />
+                      ))}
+                      <Box sx={{ mt: 3 }}>
+                        <CardPager total={animalRows.length} paginationModel={testAnimPm} onChange={setTestAnimPm} scrollTop={false} />
+                      </Box>
+                    </>
                   ) : (
                     // Rows deliberately NOT wired — the real app's lab-request detail page owns this tap.
-                    <DetailTable
-                      columns={requestCols}
-                      rows={pageSlice(requestRows, testReqPm)}
-                      total={requestRows.length}
-                      paginationModel={testReqPm}
-                      setPaginationModel={setTestReqPm}
-                      // matches the Animal Wise view's 128 (Population standard) so the tab
-                      // switch never jumps; the 3-line RequestIdCell fits comfortably.
-                      rowHeight={128}
-                    />
+                    <>
+                      {pageSlice(requestRows, testReqPm).map((r, i, arr) => (
+                        <SheetRow
+                          key={r.id}
+                          icon='mdi:flask-outline'
+                          title={r.id}
+                          caption={`${r.doctor} · ${r.lab}${r.pool ? ` · Pool of ${r.pool.length}` : ''} · ${r.tests.length} ${r.tests.length === 1 ? 'test' : 'tests'}`}
+                          when={fmtDMY(r.date)}
+                          trailing={<StatusChip label={STATUS_LABEL[r.status]} tone={STATUS_TONE[r.status]} />}
+                          last={i === arr.length - 1}
+                        />
+                      ))}
+                      <Box sx={{ mt: 3 }}>
+                        <CardPager total={requestRows.length} paginationModel={testReqPm} onChange={setTestReqPm} scrollTop={false} />
+                      </Box>
+                    </>
                   )}
                 </Box>
               </Sheet>
