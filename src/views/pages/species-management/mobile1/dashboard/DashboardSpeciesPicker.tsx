@@ -1,11 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import Box from '@mui/material/Box'
-import Typography from '@mui/material/Typography'
-import Icon from 'src/@core/components/icon'
-import * as skin from 'src/views/pages/species-management/mobile1/skin'
-import { OptionSheet } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import { DropChip, OptionSheet } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 
 export interface SpeciesOption {
   id: number
@@ -19,53 +15,22 @@ export interface SpeciesOption {
 export default function DashboardSpeciesPicker({
   options,
   value,
-  onChange
+  onChange,
+  fill
 }: {
   options: SpeciesOption[]
   value: number | null
   onChange: (id: number | null) => void
+  /** Shares its row (flex 1 1 auto) instead of sizing to its label. */
+  fill?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const selected = value != null ? options.find(o => o.id === value) ?? null : null
 
   return (
     <>
-      {/* Trigger keeps the pill-dropdown look (the Gender-pill grammar). */}
-      <Box
-        role='button'
-        aria-label='Species'
-        aria-haspopup='dialog'
-        tabIndex={0}
-        onClick={() => setOpen(true)}
-        onKeyDown={e => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            setOpen(true)
-          }
-        }}
-        sx={{
-          width: 260,
-          maxWidth: '100%',
-          height: skin.CONTROL_H,
-          boxSizing: 'border-box',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '4px',
-          pl: '14px',
-          pr: '8px',
-          bgcolor: 'background.paper',
-          borderRadius: '999px',
-          border: `1px solid ${skin.DROPDOWN_BORDER}`,
-          cursor: 'pointer',
-          userSelect: 'none',
-          transition: skin.phoneTransition(['border-color', 'background-color']),
-          '&:hover': { borderColor: skin.DROPDOWN_BORDER_HOVER, bgcolor: skin.ROW_HOVER }
-        }}
-      >
-        <Typography sx={{ fontSize: '15px', fontWeight: 500, color: skin.INK2, ...skin.ellipsisSx }}>{selected?.name ?? 'All species'}</Typography>
-        <Icon icon='mdi:chevron-down' fontSize='1.25rem' color={skin.INK2} style={{ flexShrink: 0 }} />
-      </Box>
+      {/* Trigger = the kit DropChip (Mobile V1): dark fill once a species is picked. */}
+      <DropChip label={selected?.name ?? 'All species'} set={selected != null} onClick={() => setOpen(true)} fill={fill} ariaLabel='Species' />
       <OptionSheet<number | null>
         open={open}
         onClose={() => setOpen(false)}

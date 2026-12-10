@@ -472,9 +472,11 @@ export function TaxonomyStatusStrip({ chips }: { chips: StatusChip[] }) {
   const theme = useTheme() as any
   const cc = theme.palette.customColors
 
+  // Mobile V1: 2 per row, 8px corners, 12 inside, 8 apart (phone tokens); value wraps to
+  // two lines rather than clipping a long IUCN / category name.
   return (
     <SectionCard title='Taxonomy & Status'>
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(3, 1fr)', lg: 'repeat(6, 1fr)' }, gap: 1.75 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }}>
         {chips.map(c => (
           <Box
             key={c.label}
@@ -482,21 +484,22 @@ export function TaxonomyStatusStrip({ chips }: { chips: StatusChip[] }) {
             sx={{
               display: 'flex',
               alignItems: 'center',
-              gap: 1.25,
-              p: '12px 14px',
-              borderRadius: '12px',
+              gap: '8px',
+              p: `${skin.CARD_PAD}px`,
+              minHeight: skin.TAP,
+              borderRadius: `${skin.RADIUS}px`,
               border: `1px solid ${skin.HAIR}`,
-              bgcolor: '#ffffff',
+              bgcolor: 'common.white',
               minWidth: 0,
               cursor: c.onClick ? 'pointer' : 'default',
-              ...(c.onClick && { ...skin.cardPressSx, '&:hover': { bgcolor: '#f6f7f6' } })
+              ...(c.onClick && skin.cardPressSx)
             }}
           >
             <Box
               sx={{
-                width: 34,
-                height: 34,
-                borderRadius: '10px',
+                width: 32,
+                height: 32,
+                borderRadius: `${skin.RADIUS}px`,
                 bgcolor: cc.Surface,
                 display: 'flex',
                 alignItems: 'center',
@@ -504,16 +507,22 @@ export function TaxonomyStatusStrip({ chips }: { chips: StatusChip[] }) {
                 flexShrink: 0
               }}
             >
-              <Icon icon={c.icon} fontSize='1.25rem' color={skin.ACCENT_INK} />
+              <Icon icon={c.icon} fontSize={20} color={skin.ACCENT_INK} />
             </Box>
             <Box sx={{ minWidth: 0 }}>
+              <Typography sx={{ ...skin.subSx, textTransform: 'uppercase', letterSpacing: skin.TRACK_CAPS, display: 'block' }}>{c.label}</Typography>
               <Typography
-                variant='caption'
-                sx={{ color: skin.FAINT, textTransform: 'uppercase', letterSpacing: skin.TRACK_CAPS, display: 'block', lineHeight: 1.3 }}
+                sx={{
+                  ...skin.bodySx,
+                  fontWeight: 600,
+                  color: skin.INK,
+                  display: '-webkit-box',
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                  overflowWrap: 'anywhere'
+                }}
               >
-                {c.label}
-              </Typography>
-              <Typography variant='subtitle2' sx={{ fontWeight: 600, color: skin.INK }} noWrap>
                 {c.value}
               </Typography>
             </Box>
@@ -776,6 +785,114 @@ export function BirthsDeathsTrend({ trend, onClick }: { trend: DashboardData['tr
       <SectionCard title='Deaths' onClick={onClick} action={chevron}>
         <ColumnBarChart values={trend.map(t => t.deaths)} labels={labels} color={theme.palette.customColors.Tertiary} name='Deaths' height={260} />
       </SectionCard>
+    </Box>
+  )
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   Mobile V1 dashboard pieces (2026-12-10) — moved out of Dashboard2View so the page
+   passes data only.
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+export interface VerdictStat {
+  label: string
+  value: string
+  /** 'green' = bright headline (totals & good news) · 'white' = neutral. Nothing hot on the dark ground. */
+  accent: 'green' | 'white'
+  caption?: string
+  icon?: string
+}
+
+/** THE verdict — the CC emerald hero ramp (the ONE dark surface in the language): 2 × 2 at
+ *  390, mint-white figures, hairline-on-dark dividers. The screen's one headline. */
+export function VerdictBand({ stats }: { stats: VerdictStat[] }) {
+  return (
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+        rowGap: `${skin.BAR_PAD}px`,
+        background: skin.HERO_RAMP,
+        borderRadius: skin.CARD_RADIUS,
+        boxShadow: skin.HERO_SHADOW,
+        py: `${skin.BAR_PAD}px`
+      }}
+    >
+      {stats.map((s, i) => (
+        <Box key={s.label} sx={{ px: `${skin.CARD_PAD}px`, borderLeft: i % 2 === 1 ? `1px solid ${skin.HERO_HAIR}` : 'none', minWidth: 0 }}>
+          <Typography
+            sx={{ ...skin.subSx, color: skin.HERO_MUTE, textTransform: 'uppercase', letterSpacing: skin.TRACK_CAPS, fontWeight: 500, ...skin.ellipsisSx, display: 'block', mb: '6px' }}
+          >
+            {s.label}
+          </Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+            {s.icon && <Icon icon={s.icon} fontSize={22} color={s.accent === 'green' ? skin.HERO_MINT : skin.HERO_SOFT} style={{ flexShrink: 0 }} />}
+            <Typography sx={{ fontSize: '26px', fontWeight: 700, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums', color: skin.HERO_ON, ...skin.ellipsisSx }}>
+              {s.value}
+            </Typography>
+          </Box>
+          {s.caption && (
+            <Typography sx={{ ...skin.subSx, color: skin.HERO_MUTE, display: 'block', mt: '6px', fontVariantNumeric: 'tabular-nums', ...skin.ellipsisSx }}>
+              {s.caption}
+            </Typography>
+          )}
+        </Box>
+      ))}
+    </Box>
+  )
+}
+
+export interface StatusCheck {
+  key: string
+  label: string
+  value: string
+  ok: boolean
+  /** Why it is flagged — shown ONLY when the check fails (a clear check is a silence). */
+  note?: string
+  onOpen?: () => void
+}
+
+/** Single-species health checks — the SignalsGrid anatomy (ONE white card, 2 × 2, hairline
+ *  dividers): caps label + the check / alert mark, the value, and the finding line only
+ *  when the check fails (tone ink). Each cell deep-links to its detail tab. */
+export function StatusGrid({ checks }: { checks: StatusCheck[] }) {
+  return (
+    <Box
+      sx={{
+        ...skin.cardSx,
+        overflow: 'hidden',
+        display: 'grid',
+        gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+        gap: '1px',
+        backgroundColor: skin.HAIR
+      }}
+    >
+      {checks.map(c => (
+        <Box
+          key={c.key}
+          role={c.onOpen ? 'button' : undefined}
+          onClick={c.onOpen}
+          sx={{
+            bgcolor: 'common.white',
+            p: `${skin.CARD_PAD}px`,
+            minWidth: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+            ...(c.onOpen && { cursor: 'pointer', ...skin.cardPressSx, '&:active': { backgroundColor: skin.ROW_HOVER } })
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', minWidth: 0 }}>
+            <Typography sx={{ ...skin.subSx, fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', ...skin.ellipsisSx }}>{c.label}</Typography>
+            {/* the mark is a FILL (tone fill); any finding line is TYPE (tone ink) */}
+            <Icon icon={c.ok ? 'mdi:check-circle' : 'mdi:alert-circle'} fontSize={20} color={c.ok ? skin.TONE_FILL.good : skin.TONE_FILL.bad} style={{ flexShrink: 0 }} />
+          </Box>
+          <Typography sx={{ fontSize: '22px', fontWeight: 700, lineHeight: 1.1, color: skin.VALUE, fontVariantNumeric: 'tabular-nums', ...skin.ellipsisSx }}>
+            {c.value}
+          </Typography>
+          {!c.ok && c.note && <Typography sx={{ ...skin.subSx, fontWeight: 600, color: skin.TONE_TYPE.bad }}>{c.note}</Typography>}
+        </Box>
+      ))}
     </Box>
   )
 }
