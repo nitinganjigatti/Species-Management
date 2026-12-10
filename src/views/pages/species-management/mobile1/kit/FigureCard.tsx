@@ -125,12 +125,13 @@ export const FigureCard: React.FC<{
   /** Under a hairline: the split / facts row (usually SplitCells). */
   details?: React.ReactNode
   onClick?: () => void
-  /** Trailing chevron (navigates to a sheet). Default: on when `onClick` is set. */
+  /** Trailing chevron. Default OFF — the figure owns the top-right and the whole card taps
+   *  (user call on SpeciesCard: no arrow). CountRows keep their chevron. */
   chevron?: boolean
   sx?: Record<string, unknown>
 }> = ({ title, head, lines = [], figure, figureColor, figureSub, details, onClick, chevron, sx }) => {
   const quiet = lines.filter(l => l != null && l !== false && l !== '')
-  const showChevron = chevron ?? !!onClick
+  const showChevron = chevron ?? false
 
   return (
     <CardListItem onClick={onClick} sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.CARD_PAD}px`, ...sx }}>
