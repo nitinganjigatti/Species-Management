@@ -3835,6 +3835,124 @@ export const SectionCard: React.FC<{
   )
 }
 
+/* ── ChartScroll — a chart too long for the phone width scrolls sideways INSIDE its own
+   card (Mobile V1 2026-12-10). The track bleeds to the card's edges (so the scrollbar
+   runs edge to edge) and the chart keeps `minWidth`; below that width it fills the card.
+   The page itself never scrolls sideways. Use inside ChartSlot / SectionCard only. ── */
+export const ChartScroll: React.FC<{
+  /** The chart's natural width in px (e.g. points × 56). Omit → plain full-width chart. */
+  minWidth?: number
+  children: React.ReactNode
+}> = ({ minWidth, children }) => {
+  const theme = useTheme()
+  if (!minWidth) return <Box sx={{ minWidth: 0 }}>{children}</Box>
+
+  return (
+    <Box
+      sx={{
+        mx: `-${skin.CARD_PAD}px`,
+        px: `${skin.CARD_PAD}px`,
+        pb: '4px',
+        overflowX: 'auto',
+        overflowY: 'hidden',
+        WebkitOverflowScrolling: 'touch',
+        overscrollBehaviorX: 'contain',
+        ...thinScrollbarSx(theme)
+      }}
+    >
+      <Box sx={{ minWidth, width: '100%' }}>{children}</Box>
+    </Box>
+  )
+}
+
+/** Per-point slot width for ChartScroll — the TrendAreaChart scrollable standard (56px). */
+export const CHART_POINT_W = 56
+
+/** ChartScroll width for `n` points: undefined when they fit a phone card (≤ `fit`). */
+export const chartScrollWidth = (n: number, fit = 6, slot = CHART_POINT_W) => (n > fit ? n * slot : undefined)
+
+/* ── ChartSlot — THE phone chart card (Mobile V1 2026-12-10). One graph at full width per
+   card. Sibling graphs of the SAME data (Births / Deaths over time, Requests / Results)
+   share ONE slot with a switcher: ≤3 views → underline tabs under the title (equal
+   cells); 4+ → a drop chip in the title row (OptionSheet). Graphs that tell different
+   stories are separate ChartSlots stacked in a ChartStack — never side by side.
+   `children` is either a node or a render function of the picked view key. `minWidth`
+   (or a per-view function) turns on the in-card sideways scroll (ChartScroll). ── */
+export function ChartSlot<K extends string = string>({
+  title,
+  action,
+  views,
+  value,
+  onChange,
+  minWidth,
+  children,
+  sx
+}: {
+  title?: React.ReactNode
+  /** Right side of the title row (a period/site chip, a count). Hidden when 4+ views take it. */
+  action?: React.ReactNode
+  views?: { key: K; label: string }[]
+  /** Controlled pick; omit to let the slot keep its own. */
+  value?: K
+  onChange?: (k: K) => void
+  minWidth?: number | ((k: K | undefined) => number | undefined)
+  children: React.ReactNode | ((k: K | undefined) => React.ReactNode)
+  sx?: object
+}) {
+  const [own, setOwn] = useState<K | undefined>(views?.[0]?.key)
+  const picked = value ?? own
+  const pick = (k: K) => {
+    if (value === undefined) setOwn(k)
+    onChange?.(k)
+  }
+  const many = (views?.length ?? 0) > 3
+  const tabs = views && views.length > 1 && !many
+  const width = typeof minWidth === 'function' ? minWidth(picked) : minWidth
+  const body = typeof children === 'function' ? (children as (k: K | undefined) => React.ReactNode)(picked) : children
+  const headAction =
+    many && views ? (
+      <PillSelect
+        value={picked as string}
+        items={views.map(v => ({ value: v.key, label: v.label }))}
+        onChange={v => pick(v as K)}
+        minWidth={0}
+        title={typeof title === 'string' ? title : 'Show'}
+      />
+    ) : (
+      action
+    )
+
+  return (
+    <Box sx={{ ...skin.phoneCardSx, display: 'flex', flexDirection: 'column', ...sx, minWidth: 0 }}>
+      {(title || headAction) && (
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', minWidth: 0, minHeight: skin.CHIP_H }}>
+          {typeof title === 'string' ? (
+            <Typography variant='subtitle1' sx={{ ...skin.cardHeadingSx, ...skin.ellipsisSx }}>
+              {title}
+            </Typography>
+          ) : (
+            title
+          )}
+          {headAction && <Box sx={{ flexShrink: 0, minWidth: 0, maxWidth: '60%' }}>{headAction}</Box>}
+        </Box>
+      )}
+      {tabs && views && (
+        <Box sx={{ mt: '4px' }}>
+          <TabRail tabs={views} value={picked as K} onChange={pick} equal />
+        </Box>
+      )}
+      <Box sx={{ mt: title || headAction || tabs ? '12px' : 0, minWidth: 0 }}>
+        <ChartScroll minWidth={width}>{body}</ChartScroll>
+      </Box>
+    </Box>
+  )
+}
+
+/** ChartStack — phone replacement for every side-by-side chart/block grid: one per row, 12 apart. */
+export const ChartStack: React.FC<{ children: React.ReactNode; sx?: object }> = ({ children, sx }) => (
+  <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px`, minWidth: 0, ...sx }}>{children}</Box>
+)
+
 /** A single label → value pair (used heavily across Profile / detail sections). */
 export const LabelValue: React.FC<{ label: string; value?: React.ReactNode; icon?: string }> = ({
   label,
