@@ -187,6 +187,9 @@ export const RED_LIST: { code: string; name: string; fill: string; outline?: str
   { code: 'NE', name: 'Not Evaluated', fill: '#ffffff', outline: '#c8c3ba' },
   { code: 'NC', name: 'Not Checked', fill: '#B7B7B7' }
 ]
+/** Regionally Extinct (RE) — the regional code the antz app's IUCN scale shows that the
+ *  global list lacks (published regional fill). */
+export const RED_LIST_RE_FILL = '#8f4a7c'
 
 /** card-press — CC's universal pressed feel (asymmetric on purpose). */
 export const cardPressSx = {

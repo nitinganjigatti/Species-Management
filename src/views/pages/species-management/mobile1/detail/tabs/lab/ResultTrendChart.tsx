@@ -11,6 +11,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react'
 import { Box, Typography } from '@mui/material'
+import { useTheme } from '@mui/material/styles'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import type { LabTestResult } from './lab'
 import type { TestMeasure } from './lab'
@@ -37,6 +38,7 @@ const ResultTrendChart: React.FC<{ points: TrendPoint[]; measure: TestMeasure; h
   measure,
   height = 220
 }) => {
+  const theme = useTheme()
   // container-measured width so the svg fills whatever card/sheet holds it
   const wrapRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -107,7 +109,7 @@ const ResultTrendChart: React.FC<{ points: TrendPoint[]; measure: TestMeasure; h
 
             return (
               <g key={`${p.date}-${i}`}>
-                <circle cx={x(i)} cy={y(p.value)} r={5} fill={bad ? skin.CORAL : skin.ACCENT_FILL} stroke='#ffffff' strokeWidth={2} />
+                <circle cx={x(i)} cy={y(p.value)} r={5} fill={bad ? skin.CORAL : skin.ACCENT_FILL} stroke={theme.palette.common.white} strokeWidth={2} />
                 <text
                   x={x(i)}
                   y={y(p.value) - 12}

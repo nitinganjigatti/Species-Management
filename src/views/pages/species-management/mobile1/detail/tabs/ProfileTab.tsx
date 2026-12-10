@@ -75,9 +75,9 @@ const useTints = (): Record<string, Tint> => {
   const cc = theme.palette.customColors as Record<string, string>
 
   return {
-    teal: { tile: cc.antzSecondaryBg, ink: skin.STROKE_OF['#00abab'] },
-    blue: { tile: skin.mixOverWhite(skin.BANNER_TAG_MALE, 0.12), ink: skin.STROKE_OF['#00afd6'] },
-    amber: { tile: skin.mixOverWhite(skin.TONE_FILL.warn, 0.13), ink: skin.STROKE_OF['#e4b819'] },
+    teal: { tile: cc.antzSecondaryBg, ink: skin.strokeOf(skin.SERIES[1]) },
+    blue: { tile: skin.mixOverWhite(skin.BANNER_TAG_MALE, 0.12), ink: skin.strokeOf(skin.BANNER_TAG_MALE) },
+    amber: { tile: skin.mixOverWhite(skin.TONE_FILL.warn, 0.13), ink: skin.strokeOf(skin.TONE_FILL.warn) },
     mint: { tile: skin.TONE_SOFT.good, ink: skin.ACCENT_INK },
     sage: { tile: skin.mixOverWhite(skin.TONE_FILL.neutral, 0.12), ink: skin.TONE_TYPE.neutral }
   }
@@ -268,18 +268,19 @@ const AttrTile: React.FC<{
 
 // skin.RED_LIST (the published fills) reordered to the mobile app's left-to-right
 // scale, plus the two regional codes the app shows that the standard list lacks.
+const RL = (code: string) => skin.RED_LIST.find(r => r.code === code)!
 const SCALE: { code: string; name: string; fill: string; outline?: string; darkText?: boolean }[] = [
-  { code: 'NA', name: 'Not Applicable', fill: '#B7B7B7' },
-  { code: 'DD', name: 'Data Deficient', fill: '#D1D1C6', darkText: true },
-  { code: 'NE', name: 'Not Evaluated', fill: '#ffffff', outline: '#c8c3ba', darkText: true },
-  { code: 'LC', name: 'Least Concern', fill: '#60C659' },
-  { code: 'NT', name: 'Near Threatened', fill: '#CCE226', darkText: true },
-  { code: 'VU', name: 'Vulnerable', fill: '#F9E814', darkText: true },
-  { code: 'EN', name: 'Endangered', fill: '#FC7F3F' },
-  { code: 'CR', name: 'Critically Endangered', fill: '#D81E05' },
-  { code: 'RE', name: 'Regionally Extinct', fill: '#8f4a7c' },
-  { code: 'EW', name: 'Extinct in the Wild', fill: '#542344' },
-  { code: 'EX', name: 'Extinct', fill: '#000000' }
+  { code: 'NA', name: 'Not Applicable', fill: RL('NC').fill },
+  { ...RL('DD'), darkText: true },
+  { ...RL('NE'), darkText: true },
+  RL('LC'),
+  { ...RL('NT'), darkText: true },
+  { ...RL('VU'), darkText: true },
+  RL('EN'),
+  RL('CR'),
+  { code: 'RE', name: 'Regionally Extinct', fill: skin.RED_LIST_RE_FILL },
+  RL('EW'),
+  RL('EX')
 ]
 
 // Bare on the card — no tint panel, no white strip under the verdict (user call 2026-09-07).
@@ -307,11 +308,11 @@ const IucnScale: React.FC<{ status?: string }> = ({ status }) => {
                 fontSize: `${skin.FS_SUB}px`,
                 fontWeight: 700,
                 bgcolor: c.fill,
-                color: c.darkText ? skin.MUTED : '#ffffff',
+                color: c.darkText ? skin.MUTED : 'common.white',
                 border: c.outline ? `1.5px solid ${c.outline}` : 'none',
                 opacity: cur ? 1 : 0.42,
                 ...(cur && {
-                  boxShadow: `0 0 0 1.5px #fff, 0 0 0 3px ${skin.ACCENT_INK}`,
+                  boxShadow: (t: any) => `0 0 0 1.5px ${t.palette.common.white}, 0 0 0 3px ${skin.ACCENT_INK}`,
                   '&::after': {
                     content: '""',
                     position: 'absolute',
@@ -321,7 +322,7 @@ const IucnScale: React.FC<{ status?: string }> = ({ status }) => {
                     height: '8px',
                     borderRadius: '50%',
                     bgcolor: skin.TONE_TYPE.bad,
-                    border: '2px solid #fff'
+                    border: (t: any) => `2px solid ${t.palette.common.white}`
                   }
                 })
               }}
@@ -381,10 +382,10 @@ const ProfileTab: React.FC<ProfileTabProps> = ({ profile, header }) => {
 
   // Key Attributes chip tints (the mockup's semantic hues, all token-derived).
   const chip = {
-    blue: { bg: skin.mixOverWhite(skin.BANNER_TAG_MALE, 0.16), ink: skin.STROKE_OF['#00afd6'] },
-    amber: { bg: skin.TONE_SOFT.warn, ink: skin.STROKE_OF['#e4b819'] },
+    blue: { bg: skin.mixOverWhite(skin.BANNER_TAG_MALE, 0.16), ink: skin.strokeOf(skin.BANNER_TAG_MALE) },
+    amber: { bg: skin.TONE_SOFT.warn, ink: skin.strokeOf(skin.TONE_FILL.warn) },
     green: { bg: skin.TONE_SOFT.good, ink: skin.ACCENT_INK },
-    orange: { bg: cc.BgTeritary, ink: skin.STROKE_OF['#fa6140'] },
+    orange: { bg: cc.BgTeritary, ink: skin.strokeOf(skin.BANNER_TAG_FEMALE) },
     red: { bg: skin.TONE_SOFT.bad, ink: skin.TONE_TYPE.bad }
   }
 
@@ -435,7 +436,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({ profile, header }) => {
                   minWidth: 0
                 }}
               >
-                <Box sx={{ width: 36, height: 36, flexShrink: 0, borderRadius: TILE_R, bgcolor: '#ffffff', display: 'grid', placeItems: 'center' }}>
+                <Box sx={{ width: 36, height: 36, flexShrink: 0, borderRadius: TILE_R, bgcolor: 'common.white', display: 'grid', placeItems: 'center' }}>
                   <Icon icon='mdi:skull' fontSize='1.2rem' color={skin.TONE_TYPE.bad} />
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
