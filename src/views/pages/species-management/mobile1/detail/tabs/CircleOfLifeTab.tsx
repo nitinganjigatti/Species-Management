@@ -330,7 +330,7 @@ const YearLinesBody: React.FC<{
   if (!cells.length) {
     return (
       <Box sx={{ minHeight: 200, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-        <Typography sx={{ fontSize: '56px', fontWeight: 600, lineHeight: 1, color: accent }}>0</Typography>
+        <Typography sx={{ fontSize: `${skin.FS_FIGURE}px`, fontWeight: 600, lineHeight: 1, color: accent }}>0</Typography>
         <Typography sx={{ ...skin.bodySx, color: 'customColors.neutralSecondary' }}>{empty}</Typography>
       </Box>
     )
@@ -370,7 +370,7 @@ const fmtD = (iso?: string) => {
 
 const trail = (txt: string) => (
   <Typography
-    sx={{ fontSize: '15px', fontWeight: 700, color: 'customColors.OnSurfaceVariant', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}
+    sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 700, color: 'customColors.OnSurfaceVariant', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}
   >
     {txt}
   </Typography>
@@ -815,7 +815,7 @@ export const RangeSelect: React.FC<{
           '&:hover': { borderColor: skin.DROPDOWN_BORDER_HOVER }
         }}
       >
-        <Typography sx={{ color: skin.INK2, fontSize: '15px', fontWeight: 500, whiteSpace: 'nowrap' }}>{current}</Typography>
+        <Typography sx={{ color: skin.INK2, fontSize: `${skin.FS_BODY}px`, fontWeight: 500, whiteSpace: 'nowrap' }}>{current}</Typography>
         <SelectChevron />
       </Box>
       <OptionSheet<number | null>
