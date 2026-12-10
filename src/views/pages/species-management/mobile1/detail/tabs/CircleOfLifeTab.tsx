@@ -58,8 +58,6 @@ import { CountRows, factLine, ToneText } from 'src/views/pages/species-managemen
 // with Age). Same data, same drills, same sheets.
 
 
-// Shared height for the period controls (toggle / dropdowns / gender filter) so they all align.
-export const CTRL_H = skin.CONTROL_H // 44 — ONE control height everywhere (user call 2026-09-02; was 48)
 // Shared height for the table-card header controls (view toggle + search) so they line up.
 const TABLE_CTRL_H = 44
 

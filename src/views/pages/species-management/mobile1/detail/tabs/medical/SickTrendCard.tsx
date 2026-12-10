@@ -12,8 +12,8 @@ import React, { useMemo, useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import type { SpeciesClinical, SpeciesPreventive } from 'src/lib/api/species-management/detail'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
-import { SectionCard, TrendAreaChart } from 'src/views/pages/species-management/mobile1/detail/detailUi'
-import PeriodControl from 'src/views/pages/species-management/mobile1/detail/PeriodControl'
+import { ChartSlot, TrendAreaChart } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import { TrendPeriodChip } from 'src/views/pages/species-management/mobile1/kit/TrendPeriodChip'
 import { computeSickTrend } from './signals'
 import SignalDrawer, { type SignalDrawerPayload } from './SignalDrawer'
 import AnimalHealthRecord from './AnimalHealthRecord'
@@ -70,25 +70,20 @@ const SickTrendCard: React.FC<{
 
   return (
     <>
-      <SectionCard
-        // Mobile V1 (390px): title on its own line, THE standard period control on the
-        // row beneath (pill 1Y|2Y|3Y|Custom; Custom adds the capped From/To row).
-        title={
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', minWidth: 0 }}>
-            <Typography sx={skin.cardHeadingSx}>Sick Animals Each Month</Typography>
-            <PeriodControl
-              value={trendRange}
-              onChange={k => (k === 'custom' ? enterCustom() : setTrendRange(k))}
-              yearFrom={yearFrom}
-              yearTo={yearTo}
-              onFrom={setYearFrom}
-              onTo={setYearTo}
-              years={years}
-              cap={CAP}
-            />
-          </Box>
+      <ChartSlot
+        title='Sick Animals Each Month'
+        action={
+          <TrendPeriodChip
+            value={trendRange}
+            onChange={k => (k === 'custom' ? enterCustom() : setTrendRange(k))}
+            yearFrom={yearFrom}
+            yearTo={yearTo}
+            onFrom={setYearFrom}
+            onTo={setYearTo}
+            years={years}
+            cap={CAP}
+          />
         }
-        titleMb={3}
       >
         {/* legend — the split is the point of the chart, so it reads before the plot */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: '4px 16px', flexWrap: 'wrap', mb: 2 }}>
@@ -125,7 +120,7 @@ const SickTrendCard: React.FC<{
             })
           }
         />
-      </SectionCard>
+      </ChartSlot>
 
       <SignalDrawer payload={drill} onClose={() => setDrill(null)} onAnimal={aid => setRecordAid(aid)} />
       <AnimalHealthRecord aid={recordAid} clinical={clinical} preventive={preventive} onClose={() => setRecordAid(null)} />

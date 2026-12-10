@@ -5,82 +5,16 @@
 // 2026-09-06) in the phone's dropdown grammar: ONE drop chip reading the window ("Last 1
 // year", "2021 – 2025") that opens the kit OptionSheet. A preset picks + closes; Custom opens
 // From and To as two inline rows of year chips under the row (no second sheet) and applies
-// on Done. Same keys and
-// semantics as PeriodControl (PeriodKey) — only the trigger changed, so it rides a ChartSlot
-// title row or a ChipControls row instead of a full-width pill + extra row.
+// on Done. THE one period control on the phone — it rides a ChartSlot title row, a
+// PageHead action or a ChipControls row.
 
 import React, { useEffect, useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
-import { DropChip, OptionSheet, SelectChevron } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import { DropChip, OptionSheet } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 
 /** The trend window keys — 1Y | 2Y | 3Y | Custom years. */
 export type PeriodKey = 'last_1y' | 'last_2y' | 'last_3y' | 'custom'
-
-/** Custom-range year options — the far end is CAPPED so a range never exceeds `cap` years. */
-export const yearItemsFor = (years: number[], anchor: number | null, cap: number, side: 'from' | 'to') =>
-  years
-    .filter(y => anchor == null || (side === 'from' ? y <= anchor && y >= anchor - (cap - 1) : y >= anchor && y <= anchor + (cap - 1)))
-    .map(y => ({ value: y, label: String(y) }))
-
-/** Compact year Select (From / To) — a pill trigger that opens the kit OptionSheet. */
-export const RangeSelect: React.FC<{
-  value: number | null
-  onPick: (v: number | null) => void
-  items: { value: number; label: string }[]
-  anyLabel: string
-}> = ({ value, onPick, items, anyLabel }) => {
-  const [open, setOpen] = useState(false)
-  const current = value == null ? anyLabel : items.find(i => i.value === value)?.label ?? String(value)
-
-  return (
-    <>
-      {/* Trigger keeps the pill-select look; the options open in the kit OptionSheet. */}
-      <Box
-        role='button'
-        aria-label={anyLabel}
-        aria-haspopup='dialog'
-        tabIndex={0}
-        onClick={() => setOpen(true)}
-        onKeyDown={e => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            setOpen(true)
-          }
-        }}
-        sx={{
-          height: skin.CONTROL_H,
-          minWidth: 84,
-          boxSizing: 'border-box',
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '4px',
-          pl: '14px',
-          pr: '8px',
-          bgcolor: skin.BOX_FILL,
-          borderRadius: '999px',
-          border: `1px solid ${skin.DROPDOWN_BORDER}`,
-          cursor: 'pointer',
-          userSelect: 'none',
-          transition: skin.phoneTransition(['border-color']),
-          '&:hover': { borderColor: skin.DROPDOWN_BORDER_HOVER }
-        }}
-      >
-        <Typography sx={{ color: skin.INK2, fontSize: `${skin.FS_BODY}px`, fontWeight: 500, whiteSpace: 'nowrap' }}>{current}</Typography>
-        <SelectChevron />
-      </Box>
-      <OptionSheet<number | null>
-        open={open}
-        onClose={() => setOpen(false)}
-        title={anyLabel}
-        options={[{ value: null, label: anyLabel, all: true }, ...items.map(i => ({ value: i.value as number | null, label: i.label }))]}
-        value={value}
-        onChange={onPick}
-      />
-    </>
-  )
-}
 
 const PRESET_LABEL: Record<Exclude<PeriodKey, 'custom'>, string> = {
   last_1y: 'Last 1 year',

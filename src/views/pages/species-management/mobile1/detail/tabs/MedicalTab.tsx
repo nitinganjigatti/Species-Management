@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { Box, IconButton, Typography } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 import type { GridColDef, GridRenderCellParams } from '@mui/x-data-grid'
 import Icon from 'src/@core/components/icon'
@@ -47,11 +47,13 @@ import {
   PeriodDropChip,
   SheetDrawer,
   TabRail,
-  YearLinesChart
+  YearLinesChart,
+  ChartSlot
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import type { YearSeries } from 'src/views/pages/species-management/mobile1/detail/detailUi'
-// THE standard period control, phone layout (pill row + Custom From|To row)
-import PeriodControl from 'src/views/pages/species-management/mobile1/detail/PeriodControl'
+// THE standard trend period control (one drop chip + OptionSheet)
+import { TrendPeriodChip } from 'src/views/pages/species-management/mobile1/kit/TrendPeriodChip'
+import { PageHead } from 'src/views/pages/species-management/mobile1/kit/PageHead'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
 // App-standard filter drawer (the hospital Add-Patient animal-picker filter) — reused as-is.
@@ -281,32 +283,6 @@ const groupByAnimal = (records: any[], dateKey: string, activeStatus: string): A
   }
 
   return [...m.values()]
-}
-
-/** Mobile V1: a screen/section headline (16/600) — replaces the 20px iPad headline. */
-const Headline: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx }}>{children}</Typography>
-)
-
-/** Mobile V1: back button + screen title for a drilled-in medicine/vaccine screen. */
-const BackHeader: React.FC<{ title: string; onBack: () => void; children?: React.ReactNode }> = ({ title, onBack, children }) => {
-  const c = cc(useTheme() as any)
-
-  return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
-      <IconButton
-        onClick={onBack}
-        aria-label='Back'
-        sx={{ width: skin.TAP, height: skin.TAP, flexShrink: 0, borderRadius: `${skin.RADIUS}px`, border: `1px solid ${c.OutlineVariant}` }}
-      >
-        <Icon icon='mdi:arrow-left' fontSize='1.25rem' />
-      </IconButton>
-      <Box sx={{ minWidth: 0, flex: 1 }}>
-        <Typography sx={{ ...skin.titleSx, ...skin.ellipsisSx, display: 'block' }}>{title}</Typography>
-        {children}
-      </Box>
-    </Box>
-  )
 }
 
 /** Per-animal side sheet: that animal's full clinical timeline (symptoms + assessments). */
@@ -664,10 +640,7 @@ const OverviewPanel: React.FC<{
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       {/* 1 · one plain title (the verdict headline retired, 2026-09-01 review) —
           the period control rides this row (Hospital pattern), not the tab bar. */}
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', minWidth: 0 }}>
-        <Headline>Medical Overview</Headline>
-        <PeriodDropChip value={range} onChange={onRange} />
-      </Box>
+      <PageHead title='Medical Overview' action={<PeriodDropChip value={range} onChange={onRange} />} />
 
       {/* 2 · the stat strip — Sick Right Now · Repeat Sick · Under Medication (demo
           review 2026-09-04: Undiagnosed → Under Medication = animals on an active
@@ -2125,7 +2098,7 @@ const PreventiveDetail: React.FC<{
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       {/* header */}
-      <BackHeader title={type.name} onBack={onBack}>
+      <PageHead title={type.name} onBack={onBack}>
         <Typography sx={{ ...skin.subSx, color: c.neutralSecondary }}>
           {type.coveragePct}% {w.coverageLabel.toLowerCase()} •{' '}
           <Box component='span' sx={{ color: type.overdue ? c.Tertiary : c.neutralSecondary, fontWeight: type.overdue ? 700 : 400 }}>
@@ -2133,30 +2106,27 @@ const PreventiveDetail: React.FC<{
           </Box>{' '}
           • {type.due} {w.dueWord}
         </Typography>
-      </BackHeader>
+      </PageHead>
 
       {/* Administered ONLY (2026-08-27 punch-list): the kit YearLinesChart (LINE, one line
           per year, Jan–Dec axis, standard tooltip — demo review 2026-09-04); overdue never
           rides the plot — it has its own section below (user call 2026-09-01). The period
           control is THE standard: pill 1Y|2Y|3Y|Custom + capped-5 year From/To. Dot tap →
           that year-month's schedule sheet (given + missed). */}
-      <SectionCard
-        title={
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', minWidth: 0 }}>
-            <Typography sx={skin.cardHeadingSx}>Doses Administered</Typography>
-            <PeriodControl
-              value={trendRange}
-              onChange={k => (k === 'custom' ? enterCustom() : setTrendRange(k))}
-              yearFrom={yearFrom}
-              yearTo={yearTo}
-              onFrom={setYearFrom}
-              onTo={setYearTo}
-              years={years}
-              cap={CAP}
-            />
-          </Box>
+      <ChartSlot
+        title='Doses Administered'
+        action={
+          <TrendPeriodChip
+            value={trendRange}
+            onChange={k => (k === 'custom' ? enterCustom() : setTrendRange(k))}
+            yearFrom={yearFrom}
+            yearTo={yearTo}
+            onFrom={setYearFrom}
+            onTo={setYearTo}
+            years={years}
+            cap={CAP}
+          />
         }
-        titleMb={3}
       >
         {doseSeries.length ? (
           <YearLinesChart
@@ -2169,7 +2139,7 @@ const PreventiveDetail: React.FC<{
         ) : (
           <EmptyState message='No doses administered in this period' />
         )}
-      </SectionCard>
+      </ChartSlot>
 
       {/* How Long Overdue (renamed from "Overdue by Age", user call 2026-09-06 — same
           aging-bucket data): animal-wise lateness buckets counted from today, as StatBand
@@ -2886,7 +2856,7 @@ const PrescriptionDetail: React.FC<{ med: RxMedicine; rx: RxProgram; onBack: () 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       {/* header */}
-      <BackHeader title={med.name} onBack={onBack} />
+      <PageHead title={med.name} onBack={onBack} />
 
       {/* Prescriptions total dropped here too (demo review 2026-09-04 stat rule). */}
       <SignalsGrid
@@ -2900,23 +2870,20 @@ const PrescriptionDetail: React.FC<{ med: RxMedicine; rx: RxProgram; onBack: () 
       {/* Administered ONLY (2026-08-27 punch-list pattern) — missed lives in the stat strip
           and the month drill, not in the plot. Kit YearLinesChart + THE standard period
           control (vaccine-detail mirror); dot tap → that year-month's dose sheet. */}
-      <SectionCard
-        title={
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', minWidth: 0 }}>
-            <Typography sx={skin.cardHeadingSx}>Doses Administered</Typography>
-            <PeriodControl
-              value={trendRange}
-              onChange={k => (k === 'custom' ? enterCustom() : setTrendRange(k))}
-              yearFrom={yearFrom}
-              yearTo={yearTo}
-              onFrom={setYearFrom}
-              onTo={setYearTo}
-              years={years}
-              cap={CAP}
-            />
-          </Box>
+      <ChartSlot
+        title='Doses Administered'
+        action={
+          <TrendPeriodChip
+            value={trendRange}
+            onChange={k => (k === 'custom' ? enterCustom() : setTrendRange(k))}
+            yearFrom={yearFrom}
+            yearTo={yearTo}
+            onFrom={setYearFrom}
+            onTo={setYearTo}
+            years={years}
+            cap={CAP}
+          />
         }
-        titleMb={3}
       >
         {doseSeries.length ? (
           <YearLinesChart
@@ -2929,7 +2896,7 @@ const PrescriptionDetail: React.FC<{ med: RxMedicine; rx: RxProgram; onBack: () 
         ) : (
           <EmptyState message='No doses administered in this period' />
         )}
-      </SectionCard>
+      </ChartSlot>
 
       {/* animal list (kit pass, the Population anatomy): ONE white header card = title +
           the ListControls row (Site drop chip · expand search); each animal its OWN card
@@ -3365,10 +3332,7 @@ const ClinicalMergedPanel: React.FC<{
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       {/* headline row — title left, period control right (the Medical Overview pattern;
           moved off the tab bar on user call 2026-09-02); wraps at 390 */}
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', minWidth: 0 }}>
-        <Headline>Clinical</Headline>
-        <PeriodDropChip value={range} onChange={onRange} />
-      </Box>
+      <PageHead title='Clinical' action={<PeriodDropChip value={range} onChange={onRange} />} />
 
       {/* the ONE list per sub-tab (2026-08-27 restructure) — kit pass, the Population
           anatomy: ONE white header card = the underline sub-tabs + the ListControls row
@@ -3458,10 +3422,10 @@ const ClinicalMergedPanel: React.FC<{
                       pb keeps clear air between the month axis and the status tabs. */}
                   {sheetSeries.typeTotal > 1 && (
                   <Box sx={{ px: SHEET_PX, pt: 4, pb: 4 }}>
-                    {/* Phone: title, then THE standard period control on its own row(s). */}
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 3, minWidth: 0 }}>
-                      <Typography sx={skin.cardHeadingSx}>Animals Affected by Month</Typography>
-                      <PeriodControl
+                    {/* Phone: title + THE standard period chip (kit TrendPeriodChip) on one row. */}
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: `${skin.CARD_PAD}px`, mb: `${skin.CARD_PAD}px`, minWidth: 0 }}>
+                      <Typography sx={{ ...skin.cardHeadingSx, ...skin.ellipsisSx }}>Animals Affected by Month</Typography>
+                      <TrendPeriodChip
                         value={sheetRange}
                         onChange={k => {
                           setSheetMonth(null)
