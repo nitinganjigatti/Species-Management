@@ -4,50 +4,55 @@
  * LIVE BIRTH tab (2026-09-11, locked chat wireframe): the mammal sibling of the Eggs tab.
  *
  * - ONE range control on top (1Y|2Y|3Y|Custom — the CoL grammar) governs EVERYTHING:
- *   the SignalsBand counts, the Birth Rhythm chart and both tables. Site filter beside it.
- * - SignalsBand: BORN · ALIVE · LOST · LITTERS — label + figure only (no sub-texts,
+ *   the stat counts, the Birth Rhythm chart and both lists. Site filter beside it.
+ * - Stat strip: BORN · ALIVE · LOST · LITTERS — label + figure only (no sub-texts,
  *   hard rule 2026-09-11); every live cell drills to its list.
- * - ONE table, two faces behind the kit ViewToggle (user call — undecided which wins):
+ * - ONE list, two faces behind a TabRail (user call — undecided which wins):
  *   Births (baby-animal rows: card · born · mother · father · litter) and Mothers
  *   (per-mother rollup: card · litters · born · alive · lost · last birth).
  * - Parentage grammar: plain id when known, `Probable (N)` when probable (tap → candidate
  *   sheet), `Unknown` otherwise — the antz offspring semantics, nothing beyond.
  * - Stillbirth/Abortion ride the Births view as lifecycle tabs (fetus records, not animals).
  * - Sheets are the standard white ListSheet — NO dark banner (user call 2026-09-11).
+ * Mobile V1 phone pass (2026-12-10): PageHead + ChipControls (kit TrendPeriodChip · site) →
+ * SignalsGrid → Birth Rhythm ChartSlot (in-card scroll) → ListHeaderCard rails + kit
+ * FigureCards; mother page = PageHead back + kit ProfileStatsCard + litter FigureCards.
  */
 
 import React, { useMemo, useState } from 'react'
-import { Box, Typography, useMediaQuery } from '@mui/material'
-import { useTheme } from '@mui/material/styles'
-import type { GridColDef, GridRenderCellParams } from '@mui/x-data-grid'
+import { Box, Typography } from '@mui/material'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import {
   AnimalIdCard,
   HeroPhotoContext,
   synthAnimalIdentity,
   genderTagOf,
-  ControlsRow,
-  DetailTable,
+  CardList,
+  ChartSlot,
+  chartScrollWidth,
   EmptyState,
-  SearchPill,
-  SectionCard,
+  IconSquare,
+  ListControls,
+  ListHeaderCard,
+  SignalsGrid,
   StatusChip,
-  ViewToggle,
   YearLinesChart,
   ListSheet,
   ColumnSettingsSheet,
   TabRail
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
-import Icon from 'src/@core/components/icon'
-import { CTRL_H, RangeSelect, yearItemsFor } from 'src/views/pages/species-management/mobile1/detail/tabs/CircleOfLifeTab'
+import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
+import { ChipControls, FigureCard } from 'src/views/pages/species-management/mobile1/kit/FigureCard'
+import { factLine, LinkText, RecordHead, ToneText } from 'src/views/pages/species-management/mobile1/kit/RecordHead'
+import { PageHead } from 'src/views/pages/species-management/mobile1/kit/PageHead'
+import { ParentRefText } from 'src/views/pages/species-management/mobile1/kit/ParentRef'
+import { ProfileStatsCard } from 'src/views/pages/species-management/mobile1/kit/ProfileStatsCard'
+import { TrendPeriodChip } from 'src/views/pages/species-management/mobile1/kit/TrendPeriodChip'
 import type { ColumnPref, ListRow, SheetView, YearSeries } from 'src/views/pages/species-management/mobile1/detail/detailUi'
-import SignalsBand from 'src/views/pages/species-management/mobile1/detail/tabs/medical/SignalsBand'
 import { SiteFilterControl } from 'src/views/pages/species-management/mobile1/detail/tabs/MedicalTab'
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
 import type { BabyRecord, FetusRec, LitterRec, LiveBirths, ParentRef } from 'src/lib/api/species-management/breeding-births'
 import type { AnimalRecord } from 'src/types/species-management/detail'
-
-const cc = (theme: any) => theme.palette.customColors as Record<string, string>
 
 const MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
@@ -209,8 +214,6 @@ interface MotherEvent {
 }
 
 const MotherPage: React.FC<{ data: LiveBirths; motherId: string; onBack: () => void }> = ({ data, motherId, onBack }) => {
-  const theme = useTheme() as any
-  const c = cc(theme)
   const heroPhoto = React.useContext(HeroPhotoContext)
   const byId = data.animalsById
   const rec = byId[motherId]
@@ -299,120 +302,15 @@ const MotherPage: React.FC<{ data: LiveBirths; motherId: string; onBack: () => v
     })
   }
 
-  const refCell = (ref: ParentRef, which: 'mother' | 'father') => {
-    if (ref.kind === 'known') {
-      const r = byId[ref.ids[0]]
-
-      return (
-        <Typography sx={{ fontSize: '1rem', fontWeight: 600, color: c.OnSurfaceVariant, fontVariantNumeric: 'tabular-nums' }}>
-          {r?.ring || r?.chip || ref.ids[0]}
-        </Typography>
-      )
-    }
-    if (ref.kind === 'probable') {
-      return (
-        <Typography
-          onClick={ev => {
-            ev.stopPropagation()
-            candidatesSheet(which, ref.ids)
-          }}
-          sx={{ fontSize: '1rem', fontWeight: 600, color: skin.ACCENT_INK, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer', whiteSpace: 'nowrap' }}
-        >
-          Probable ({ref.ids.length})
-        </Typography>
-      )
-    }
-
-    return <Typography sx={{ fontSize: '1rem', color: c.neutralSecondary }}>Unknown</Typography>
-  }
-
-  const cols: GridColDef[] = [
-    {
-      minWidth: 150,
-      flex: 1,
-      sortable: false,
-      field: 'litterCol',
-      headerName: 'Litter',
-      renderCell: (p: GridRenderCellParams) => (
-        <Typography sx={{ fontSize: '1rem', fontWeight: 600, color: c.OnSurfaceVariant, whiteSpace: 'nowrap' }}>
-          {(p.row as MotherEvent).litter ? `Litter of ${(p.row as MotherEvent).babies.length}` : 'Single birth'}
-        </Typography>
-      )
-    },
-    {
-      minWidth: 150,
-      flex: 1,
-      field: 'dateMs',
-      headerName: 'Date',
-      renderCell: (p: GridRenderCellParams) => (
-        <Typography sx={{ fontSize: '1rem', fontWeight: 500, color: c.OnSurfaceVariant, fontVariantNumeric: 'tabular-nums' }}>
-          {fmtD((p.row as MotherEvent).date)}
-        </Typography>
-      )
-    },
-    ...(multiSite
-      ? [
-          {
-            minWidth: 170,
-            flex: 1,
-            sortable: false,
-            field: 'site',
-            headerName: 'Site',
-            renderCell: (p: GridRenderCellParams) => (
-              <Typography sx={{ fontSize: '1rem', color: p.row.site ? c.OnSurfaceVariant : c.neutralSecondary }}>{p.row.site || '—'}</Typography>
-            )
-          } as GridColDef
-        ]
-      : []),
-    {
-      minWidth: 150,
-      flex: 1,
-      sortable: false,
-      field: 'fatherCol',
-      headerName: 'Father',
-      renderCell: (p: GridRenderCellParams) => refCell((p.row as MotherEvent).father, 'father')
-    },
-    // her own candidacy — PER EVENT (the whole point): rides only the probable rows
-    ...(activeTab === 'probable'
-      ? [
-          {
-            minWidth: 150,
-            flex: 1,
-            sortable: false,
-            field: 'motherCol',
-            headerName: 'Mother',
-            renderCell: (p: GridRenderCellParams) => refCell((p.row as MotherEvent).motherRef, 'mother')
-          } as GridColDef
-        ]
-      : []),
-    {
-      minWidth: 100,
-      flex: 0.6,
-      sortable: false,
-      field: 'bornCol',
-      headerName: 'Born',
-      renderCell: (p: GridRenderCellParams) => (
-        <Typography sx={{ fontSize: '1rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{(p.row as MotherEvent).babies.length}</Typography>
-      )
-    }
-  ]
-
-  const statCells = [
-    { label: 'Litters', value: confirmed.length, ink: skin.VALUE },
-    { label: 'Born', value: confirmedBabies.length, ink: skin.VALUE },
-    { label: 'Alive', value: confirmedBabies.filter(b => b.alive).length, ink: skin.LIST_GREEN },
-    { label: 'Probable', value: probable.length, ink: skin.ACCENT_INK }
-  ]
+  const labelOf = (aid: string) => byId[aid]?.ring || byId[aid]?.chip || aid
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      {/* identity + stats as ONE card — the egg FemalePage header verbatim */}
-      <SectionCard>
-        <Box onClick={onBack} sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, mb: 4, cursor: 'pointer', ...skin.cardPressSx }}>
-          <Icon icon='mdi:chevron-left' fontSize='1.5rem' color={skin.ACCENT_INK} />
-          <Typography sx={{ fontSize: 17, fontWeight: 700, color: skin.ACCENT_INK }}>Go Back</Typography>
-        </Box>
-        <Box sx={{ pb: 4, borderBottom: `1px solid ${skin.HAIR}` }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
+      <PageHead title='Mother' onBack={onBack} />
+
+      {/* identity + stats as ONE card — kit ProfileStatsCard (the egg FemalePage head) */}
+      <ProfileStatsCard
+        identity={
           <AnimalIdCard
             identifiers={realIdentifiers(motherId, rec?.ring || rec?.chip || undefined, rec?.idType)}
             enclosure={rec?.enclosure}
@@ -423,52 +321,57 @@ const MotherPage: React.FC<{ data: LiveBirths; motherId: string; onBack: () => v
             photo={synthAnimalIdentity(motherId).hasPhoto ? heroPhoto?.src : undefined}
             photoPos={heroPhoto?.bgPos}
           />
-        </Box>
-        <Box sx={{ display: 'flex', minWidth: 0, pt: 4 }}>
-          {statCells.map((cell, i) => (
-            <Box key={cell.label} sx={{ flex: 1, pl: i > 0 ? 5 : 0, pr: 5, py: 2, minWidth: 0, borderLeft: i > 0 ? `1px solid ${skin.HAIR}` : 'none' }}>
-              <Typography sx={{ fontSize: 14, fontWeight: 700, letterSpacing: skin.TRACK_CAPS, textTransform: 'uppercase', color: skin.FAINT, whiteSpace: 'nowrap' }}>
-                {cell.label}
-              </Typography>
-              <Typography sx={{ fontSize: 24, fontWeight: 700, color: cell.value > 0 ? cell.ink : skin.DASH_INK, mt: 1, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-                {cell.value}
-              </Typography>
-            </Box>
-          ))}
-        </Box>
-      </SectionCard>
-
-      {/* her birth events — Confirmed | Probable tabs over the standard table */}
-      <SectionCard
-        titleMb={3}
-        title={
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, width: '100%', minWidth: 0 }}>
-            <Typography sx={{ fontSize: '20px', fontWeight: 600, color: skin.INK }}>Litters · {events.length}</Typography>
-            {eventTabs.length > 0 && (
-              <TabRail
-                tabs={eventTabs.map(t => ({ key: t.key, label: t.label, count: t.n }))}
-                value={activeTab}
-                onChange={k => setTabRaw(k as 'confirmed' | 'probable')}
-              />
-            )}
-          </Box>
         }
-      >
-        {table.total ? (
-          <DetailTable
-            columns={cols}
-            rows={table.rows}
-            total={table.total}
-            paginationModel={table.paginationModel}
-            setPaginationModel={table.setPaginationModel}
-            sortModel={table.sortModel}
-            handleSortModel={table.handleSortModel}
-            onRowClick={(p: any) => openEventSheet(p.row as MotherEvent)}
+        cells={[
+          { key: 'litters', label: 'Litters', value: confirmed.length },
+          { key: 'born', label: 'Born', value: confirmedBabies.length },
+          { key: 'alive', label: 'Alive', value: confirmedBabies.filter(b => b.alive).length, tone: 'good' },
+          { key: 'probable', label: 'Probable', value: probable.length, tone: 'accent' }
+        ]}
+      />
+
+      {/* her birth events — Confirmed | Probable rail; each event its own card. Probability
+          is PER EVENT: a probable card names its own Probable (N) mother candidates */}
+      <ListHeaderCard
+        title='Litters'
+        count={events.length}
+        tabs={
+          eventTabs.length > 0 ? (
+            <TabRail
+              tabs={eventTabs.map(t => ({ key: t.key, label: t.label, count: t.n }))}
+              value={activeTab as 'confirmed' | 'probable'}
+              onChange={k => setTabRaw(k as 'confirmed' | 'probable')}
+              equal
+              inset={skin.CARD_PAD}
+            />
+          ) : undefined
+        }
+      />
+      <CardList empty='No births here'>
+        {table.rows.map(e => (
+          <FigureCard
+            key={e.key}
+            head={<RecordHead icon='mdi:baby-face-outline' title={e.litter ? `Litter of ${e.babies.length}` : 'Single birth'} sub={fmtD(e.date)} />}
+            lines={[
+              factLine([
+                multiSite ? e.site : null,
+                <>
+                  Father <ParentRefText parent={e.father} labelOf={labelOf} onProbable={ids => candidatesSheet('father', ids)} />
+                </>
+              ]),
+              activeTab === 'probable' ? (
+                <>
+                  Mother <ParentRefText parent={e.motherRef} labelOf={labelOf} onProbable={ids => candidatesSheet('mother', ids)} />
+                </>
+              ) : null
+            ]}
+            figure={e.babies.length.toLocaleString()}
+            figureSub='born'
+            onClick={() => openEventSheet(e)}
           />
-        ) : (
-          <EmptyState message='No births here' />
-        )}
-      </SectionCard>
+        ))}
+      </CardList>
+      <CardPager total={table.total} paginationModel={table.paginationModel} onChange={table.setPaginationModel} scrollTop={false} />
 
       <ListSheet view={localSheet} onClose={() => setLocalSheet(null)} />
     </Box>
@@ -478,9 +381,6 @@ const MotherPage: React.FC<{ data: LiveBirths; motherId: string; onBack: () => v
 /* ------------------------------------------------------------------ the tab */
 
 const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
-  const theme = useTheme() as any
-  const c = cc(theme)
-  const portrait = useMediaQuery('(orientation: portrait)')
   const heroPhoto = React.useContext(HeroPhotoContext)
 
   const babiesAll = useMemo(() => data?.babies ?? [], [data])
@@ -713,7 +613,7 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
    *  the stack's FIRST row (4 text rows); tap opens the candidate sheet. Unknown stays text. */
   const motherCardCell = (ref: ParentRef) => {
     if (ref.kind === 'unknown' || !ref.ids.length) {
-      return <Typography sx={{ fontSize: '1rem', color: c.neutralSecondary }}>Unknown</Typography>
+      return <Typography sx={{ ...skin.bodySx, color: skin.MUTED }}>Mother unknown</Typography>
     }
     const aid = ref.ids[0]
     const rec = byId[aid]
@@ -744,254 +644,56 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
     )
   }
 
-  /** Parentage grammar: id when known · `Probable (N)` when probable · `Unknown`. */
-  const parentCell = (ref: ParentRef, which: 'mother' | 'father') => {
-    if (ref.kind === 'known') {
-      const rec = byId[ref.ids[0]]
-      const label = rec?.ring || rec?.chip || ref.ids[0]
+  /* Phone cards (Mobile V1 2026-12-10, kit FigureCard): the AnimalIdCard leads every
+     animal record; the Card Settings picks (the old column picker) decide which facts ride
+     the two quiet lines, in order. Births: born · litter (tap → litter sheet) · site ·
+     enclosure / Mother · Father in the parentage grammar (kit ParentRefText — Probable (N)
+     taps to the candidates). Mothers: LITTERS is the key figure; born · alive · lost /
+     probable · last birth · site · enclosure. Fetal records lead with the code; the mother
+     rides as THE animal card under a hairline (user call 2026-09-11). */
+  const labelOf = (aid: string) => byId[aid]?.ring || byId[aid]?.chip || aid
+  const birthPicked = birthPrefs.filter(p => p.on).map(p => p.key)
+  const motherPicked = motherPrefs.filter(p => p.on).map(p => p.key)
 
-      return <Typography sx={{ fontSize: '1rem', fontWeight: 600, color: c.OnSurfaceVariant, fontVariantNumeric: 'tabular-nums' }}>{label}</Typography>
-    }
-    if (ref.kind === 'probable') {
-      return (
-        <Typography
-          onClick={e => {
-            e.stopPropagation()
-            setSheet({ kind: 'parents', which, ids: ref.ids })
-          }}
-          sx={{ fontSize: '1rem', fontWeight: 600, color: skin.ACCENT_INK, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer', whiteSpace: 'nowrap' }}
-        >
-          Probable ({ref.ids.length})
-        </Typography>
-      )
-    }
-
-    return <Typography sx={{ fontSize: '1rem', color: c.neutralSecondary }}>Unknown</Typography>
-  }
-
-  /* ── column registries ── */
-
-  const birthColDefs: Record<string, GridColDef> = {
-    born: {
-      minWidth: 150,
-      flex: 0.9,
-      field: 'bornMs',
-      headerName: 'Born',
-      renderCell: (p: GridRenderCellParams) => (
-        <Typography sx={{ fontSize: '1rem', fontWeight: 500, color: c.OnSurfaceVariant, fontVariantNumeric: 'tabular-nums' }}>{fmtD((p.row as BabyRecord).birthDate)}</Typography>
-      )
-    },
-    mother: {
-      minWidth: 150,
-      flex: 1,
-      sortable: false,
-      field: 'motherCol',
-      headerName: 'Mother',
-      renderCell: (p: GridRenderCellParams) => parentCell((p.row as BabyRecord).mother, 'mother')
-    },
-    father: {
-      minWidth: 150,
-      flex: 1,
-      sortable: false,
-      field: 'fatherCol',
-      headerName: 'Father',
-      renderCell: (p: GridRenderCellParams) => parentCell((p.row as BabyRecord).father, 'father')
-    },
-    litter: {
-      minWidth: 130,
-      flex: 0.8,
-      sortable: false,
-      field: 'litterCol',
-      headerName: 'Litter',
-      renderCell: (p: GridRenderCellParams) => {
-        const b = p.row as BabyRecord
-        // NO species-wide ordinal (user-caught 2026-09-11: "Litter 86" reads as her 86th) —
-        // antz litter_no is per-mother context only; here the litter shows as its SIZE.
+  const babyLines = (b: BabyRecord): React.ReactNode[] => {
+    const one: React.ReactNode[] = []
+    const two: React.ReactNode[] = []
+    birthPicked.forEach(k => {
+      if (k === 'born') one.push(fmtD(b.birthDate))
+      else if (k === 'litter') {
+        // the litter shows as its SIZE — never a species-wide ordinal (user-caught 2026-09-11)
         const l = b.litterId ? littersAll.find(x => x.litterId === b.litterId) : undefined
-        if (!l) return <Typography sx={{ fontSize: '1rem', color: c.neutralSecondary }}>—</Typography>
-
-        return (
-          <Typography
-            onClick={e => {
-              e.stopPropagation()
-              setSheet({ kind: 'litter', litterId: l.litterId })
-            }}
-            sx={{ fontSize: '1rem', fontWeight: 600, color: skin.ACCENT_INK, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}
-          >
-            Litter of {l.babyIds.length}
-          </Typography>
+        if (l) one.push(<LinkText onClick={() => setSheet({ kind: 'litter', litterId: l.litterId })}>Litter of {l.babyIds.length}</LinkText>)
+      } else if (k === 'site' && b.site) one.push(b.site)
+      else if (k === 'enclosure' && b.enclosure) one.push(b.enclosure)
+      else if (k === 'mother' || k === 'father')
+        two.push(
+          <>
+            {k === 'mother' ? 'Mother' : 'Father'}{' '}
+            <ParentRefText parent={b[k]} labelOf={labelOf} onProbable={ids => setSheet({ kind: 'parents', which: k, ids })} />
+          </>
         )
-      }
-    },
-    site: {
-      minWidth: 160,
-      flex: 1,
-      sortable: false,
-      field: 'site',
-      headerName: 'Site',
-      renderCell: (p: GridRenderCellParams) => (
-        <Typography sx={{ fontSize: '1rem', color: p.row.site ? c.OnSurfaceVariant : c.neutralSecondary }}>{p.row.site || '—'}</Typography>
-      )
-    },
-    enclosure: {
-      minWidth: 170,
-      flex: 1,
-      sortable: false,
-      field: 'enclosure',
-      headerName: 'Enclosure',
-      renderCell: (p: GridRenderCellParams) => (
-        <Typography sx={{ fontSize: '1rem', color: p.row.enclosure ? c.OnSurfaceVariant : c.neutralSecondary }}>{p.row.enclosure || '—'}</Typography>
-      )
-    }
+    })
+
+    return [factLine(one), factLine(two)]
   }
 
-  const babyCols: GridColDef[] = [
-    {
-      minWidth: 380,
-      flex: 1.4,
-      sortable: false,
-      field: 'animal',
-      headerName: 'Animal',
-      renderCell: (p: GridRenderCellParams) => {
-        const b = p.row as BabyRecord
+  type MotherRow = (typeof motherRows)[number]
+  const motherLines = (m: MotherRow): React.ReactNode[] => {
+    const one: React.ReactNode[] = []
+    const two: React.ReactNode[] = []
+    motherPicked.forEach(k => {
+      if (k === 'born') one.push(`${m.born} born`)
+      else if (k === 'alive') one.push(m.alive ? <ToneText tone='good'>{m.alive} alive</ToneText> : '0 alive')
+      else if (k === 'lost') one.push(`${m.lost} lost`)
+      else if (k === 'probable' && m.probable > 0) two.push(<ToneText tone='accent'>Probable {m.probable}</ToneText>)
+      else if (k === 'lastBirth' && m.lastBirth) two.push(`Last birth ${fmtD(m.lastBirth)}`)
+      else if (k === 'site' && m.site) two.push(m.site)
+      else if (k === 'enclosure' && m.enclosure) two.push(m.enclosure)
+    })
 
-        return animalCardCell(b.antzId, { name: b.name, site: b.site, enclosure: b.enclosure, sex: b.sex, multiSite: babiesMultiSite })
-      }
-    },
-    ...birthPrefs.filter(p => p.on).map(p => birthColDefs[p.key]).filter(Boolean)
-  ]
-
-  const fetalCols: GridColDef[] = [
-    {
-      minWidth: 170,
-      flex: 1,
-      sortable: false,
-      field: 'code',
-      headerName: 'Fetus',
-      renderCell: (p: GridRenderCellParams) => (
-        <Typography sx={{ fontSize: '1rem', fontWeight: 700, color: skin.CARD_ID_INK, fontVariantNumeric: 'tabular-nums' }}>{(p.row as FetusRec).code}</Typography>
-      )
-    },
-    {
-      minWidth: 160,
-      flex: 1,
-      field: 'discMs',
-      headerName: 'Discovered',
-      renderCell: (p: GridRenderCellParams) => (
-        <Typography sx={{ fontSize: '1rem', fontWeight: 500, color: c.OnSurfaceVariant, fontVariantNumeric: 'tabular-nums' }}>{fmtD((p.row as FetusRec).discovered)}</Typography>
-      )
-    },
-    {
-      minWidth: 360,
-      flex: 1.4,
-      sortable: false,
-      field: 'motherCol',
-      headerName: 'Mother',
-      renderCell: (p: GridRenderCellParams) => motherCardCell((p.row as FetusRec).mother)
-    },
-    {
-      minWidth: 180,
-      flex: 1,
-      sortable: false,
-      field: 'site',
-      headerName: 'Site',
-      renderCell: (p: GridRenderCellParams) => (
-        <Typography sx={{ fontSize: '1rem', color: p.row.site ? c.OnSurfaceVariant : c.neutralSecondary }}>{p.row.site || '—'}</Typography>
-      )
-    }
-  ]
-
-  const motherColDefs: Record<string, GridColDef> = {
-    litters: {
-      minWidth: 110,
-      flex: 0.7,
-      field: 'litters',
-      headerName: 'Litters',
-      renderCell: (p: GridRenderCellParams) => (
-        <Typography sx={{ fontSize: '1rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{p.row.litters}</Typography>
-      )
-    },
-    born: {
-      minWidth: 100,
-      flex: 0.7,
-      field: 'born',
-      headerName: 'Born',
-      renderCell: (p: GridRenderCellParams) => (
-        <Typography sx={{ fontSize: '1rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{p.row.born}</Typography>
-      )
-    },
-    alive: {
-      minWidth: 100,
-      flex: 0.7,
-      field: 'alive',
-      headerName: 'Alive',
-      renderCell: (p: GridRenderCellParams) => (
-        <Typography sx={{ fontSize: '1rem', fontWeight: 600, color: skin.LIST_GREEN, fontVariantNumeric: 'tabular-nums' }}>{p.row.alive}</Typography>
-      )
-    },
-    lost: {
-      minWidth: 100,
-      flex: 0.7,
-      field: 'lost',
-      headerName: 'Lost',
-      renderCell: (p: GridRenderCellParams) => (
-        <Typography sx={{ fontSize: '1rem', fontWeight: 600, color: p.row.lost > 0 ? c.OnSurfaceVariant : c.neutralSecondary, fontVariantNumeric: 'tabular-nums' }}>
-          {p.row.lost}
-        </Typography>
-      )
-    },
-    probable: {
-      // the COUNT of events she's a candidate on — the per-event truth lives on her page
-      minWidth: 120,
-      flex: 0.7,
-      field: 'probable',
-      headerName: 'Probable',
-      renderCell: (p: GridRenderCellParams) =>
-        p.row.probable > 0 ? (
-          <Typography sx={{ fontSize: '1rem', fontWeight: 600, color: skin.ACCENT_INK, fontVariantNumeric: 'tabular-nums' }}>{p.row.probable}</Typography>
-        ) : (
-          <Typography sx={{ fontSize: '1rem', color: c.neutralSecondary }}>—</Typography>
-        )
-    },
-    lastBirth: {
-      minWidth: 160,
-      flex: 1,
-      field: 'lastBirthMs',
-      headerName: 'Last Birth',
-      renderCell: (p: GridRenderCellParams) =>
-        p.row.lastBirth ? (
-          <Typography sx={{ fontSize: '1rem', fontWeight: 500, color: c.OnSurfaceVariant, fontVariantNumeric: 'tabular-nums' }}>{fmtD(p.row.lastBirth)}</Typography>
-        ) : (
-          <Typography sx={{ fontSize: '1rem', color: c.neutralSecondary }}>—</Typography>
-        )
-    },
-    site: birthColDefs.site,
-    enclosure: birthColDefs.enclosure
+    return [factLine(one), factLine(two)]
   }
-
-  const motherCols: GridColDef[] = [
-    {
-      minWidth: 380,
-      flex: 1.4,
-      sortable: false,
-      field: 'animal',
-      headerName: 'Mother',
-      renderCell: (p: GridRenderCellParams) =>
-        // NO probable marker on aggregated mother rows (user call 2026-09-11): probability
-        // is per BIRTH EVENT — a row spanning 8 litters can't carry one marker. The truth
-        // lives one tap in: the row's births sheet titles "Probable (N)" (clickable).
-        animalCardCell(p.row.antzId, {
-          name: p.row.name,
-          site: p.row.site,
-          enclosure: p.row.enclosure,
-          sex: 'female',
-          multiSite: mothersMultiSite,
-          identifier: p.row.identifier,
-          idType: p.row.idType
-        })
-    },
-    ...motherPrefs.filter(p => p.on).map(p => motherColDefs[p.key]).filter(Boolean)
-  ]
 
   /* ── sheets — the standard white ListSheet for every drill ── */
 
@@ -1072,208 +774,169 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
     { key: 'litters', label: 'Litters', count: scopedLitters.length, tone: 'neutral' as const, onOpen: () => setSheet({ kind: 'litters' }) }
   ]
 
-  /* ── table section header: view toggle (+ tabs in births view) ── */
-  const viewToggle = (
-    <ViewToggle
-      height={CTRL_H}
-      items={[
-        { key: 'mothers', label: `Mothers · ${motherRows.length}` },
-        { key: 'births', label: `Births · ${scopedBabies.length}` }
-      ]}
-      value={view}
-      onChange={k => setView(k as 'births' | 'mothers')}
-    />
-  )
-  const settingsBtn = (
-    <Box
-      onClick={() => setColsOpen(true)}
-      aria-label='Table columns'
-      sx={{
-        width: 44,
-        height: 44,
-        flexShrink: 0,
-        display: 'grid',
-        placeItems: 'center',
-        borderRadius: '50%',
-        bgcolor: '#ffffff',
-        border: `1px solid ${skin.HAIR}`,
-        cursor: 'pointer',
-        ...skin.cardPressSx,
-        '&:hover': { bgcolor: skin.ROW_HOVER }
-      }}
-    >
-      <Icon icon='mdi:cog-outline' fontSize='1.25rem' color={skin.INK2} />
-    </Box>
-  )
-  const searchCtl = <SearchPill elastic value={q} onChange={setQ} placeholder={view === 'births' ? 'Search animals…' : 'Search mothers…'} />
-
-  const tableHeader = (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, width: '100%', minWidth: 0 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
-        {viewToggle}
-        {portrait && settingsBtn}
-      </Box>
-      {portrait && <ControlsRow>{searchCtl}</ControlsRow>}
-      {view === 'births' && birthTabs.length > 0 && (
-        <TabRail
-          tabs={birthTabs.map(t => ({ key: t.key, label: t.label, count: t.n }))}
-          value={activeBirthTab}
-          onChange={k => setBirthTab(k as BirthTabKey)}
-        />
-      )}
-    </Box>
-  )
-
   if (!data) return <EmptyState message='Loading…' />
   if (!babiesAll.length) return <EmptyState message='No live births recorded for this species.' />
 
-  // her full page replaces the tab body; Back restores the tables exactly as left
+  // her full page replaces the tab body; Back restores the lists exactly as left
   if (openMother) return <MotherPage data={data} motherId={openMother} onBack={() => setOpenMother(null)} />
 
+  /* Mobile V1 phone pass (2026-12-10). First screen = what the window produced: Born ·
+     Alive · Lost · Litters (ONE SignalsGrid) under the screen's one headline card, whose
+     chip row holds the page scope — the window (governs every number; 3Y default) and the
+     site. Then the birth rhythm (scrolls inside its card) and ONE list with two faces
+     (Mothers | Births rail; Births adds the lifecycle pill rail), each record its own card. */
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      {/* ── ZONE 0 · page scope: the range governs EVERY number below; site beside it ── */}
-      <Box
-        sx={{
-          borderRadius: skin.CARD_RADIUS,
-          border: `1px solid ${skin.HAIR}`,
-          bgcolor: '#ffffff',
-          p: 3,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 2
-        }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, whiteSpace: 'nowrap', '& > *': { flexShrink: 0 } }}>
-          <ViewToggle
-            height={CTRL_H}
-            items={[
-              { key: 'last_1y', label: '1Y' },
-              { key: 'last_2y', label: '2Y' },
-              { key: 'last_3y', label: '3Y' },
-              { key: 'custom', label: 'Custom' }
-            ]}
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
+      <PageHead title='Live Births'>
+        <ChipControls>
+          <TrendPeriodChip
+            fill
+            defaultKey='last_3y'
             value={periodMode === 'range' ? 'custom' : preset}
             onChange={k => {
               if (k === 'custom') enterCustom()
               else {
                 setPeriodMode('quick')
-                setPreset(k as 'last_1y' | 'last_2y' | 'last_3y')
+                setPreset(k)
               }
             }}
+            yearFrom={yearFrom}
+            yearTo={yearTo}
+            onFrom={setYearFrom}
+            onTo={setYearTo}
+            years={years}
+            cap={CAP}
           />
-          {periodMode === 'range' && (
-            <>
-              <RangeSelect value={yearFrom} onPick={setYearFrom} items={yearItemsFor(years, yearTo, CAP, 'from')} anyLabel='From' />
-              <Typography sx={{ color: c.neutralSecondary }}>–</Typography>
-              <RangeSelect value={yearTo} onPick={setYearTo} items={yearItemsFor(years, yearFrom, CAP, 'to')} anyLabel='To' />
-            </>
+          {siteOpts.length > 1 && (
+            <SiteFilterControl
+              fill
+              sites={siteOpts as any}
+              tracked={babiesAll.length}
+              value={siteFilter}
+              onChange={v => setSiteFilter(v)}
+              overdueWord='overdue'
+              caption={(x: any) => `${x.n} births`}
+            />
           )}
-        </Box>
-        <Box sx={{ flex: 1 }} />
-        {siteOpts.length > 1 && (
-          <SiteFilterControl
-            sites={siteOpts as any}
-            tracked={babiesAll.length}
-            value={siteFilter}
-            onChange={v => setSiteFilter(v)}
-            overdueWord='overdue'
-            caption={(x: any) => `${x.n} births`}
-          />
-        )}
-      </Box>
+        </ChipControls>
+      </PageHead>
 
-      {/* ── ZONE 1 · the window at a glance ── */}
-      <SignalsBand cells={bandCells} />
+      <SignalsGrid cells={bandCells} />
 
-      {/* ── ZONE 2 · rhythm — kit YearLinesChart, every point drills to its month ── */}
-      <SectionCard title='Birth Rhythm' titleMb={3}>
+      {/* rhythm — kit YearLinesChart, every point drills to its month */}
+      <ChartSlot title='Birth Rhythm' minWidth={visibleRhythm.length ? chartScrollWidth(12) : undefined}>
         {visibleRhythm.length ? (
           <YearLinesChart
             series={visibleRhythm}
             accent={skin.ACCENT_FILL}
             noun='births'
+            height={240}
             onPoint={(y, m) => {
-              const sr = visibleRhythm.find(s => s.year === y)
+              const sr = visibleRhythm.find(x => x.year === y)
               if (sr && sr.values[m] > 0) setSheet({ kind: 'month', y, m })
             }}
           />
         ) : (
           <EmptyState message='No births in this window.' />
         )}
-      </SectionCard>
+      </ChartSlot>
 
-      {/* ── ZONE 3 · ONE table, two faces (Births | Mothers) ── */}
-      <SectionCard
-        title={tableHeader}
-        titleMb={2}
-        action={
-          portrait ? undefined : (
-            <ControlsRow sx={{ width: 'auto', flex: '1 1 auto', justifyContent: 'flex-end', ml: 3, maxWidth: 560 }}>
-              {searchCtl}
-              {settingsBtn}
-            </ControlsRow>
-          )
+      {/* ONE list, two faces — Mothers leads (user call 2026-09-11) */}
+      <ListHeaderCard
+        title='Mothers & Births'
+        action={<IconSquare icon='mdi:cog-outline' onClick={() => setColsOpen(true)} ariaLabel='Card settings' />}
+        tabs={
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.CARD_PAD}px` }}>
+            <TabRail
+              tabs={[
+                { key: 'mothers', label: 'Mothers', count: motherRows.length },
+                { key: 'births', label: 'Births', count: scopedBabies.length }
+              ]}
+              value={view}
+              onChange={k => setView(k as 'births' | 'mothers')}
+              equal
+              inset={skin.CARD_PAD}
+            />
+            {view === 'births' && birthTabs.length > 0 && (
+              <TabRail
+                variant='pill'
+                tabs={birthTabs.map(t => ({ key: t.key, label: t.label, count: t.n }))}
+                value={activeBirthTab as BirthTabKey}
+                onChange={k => setBirthTab(k as BirthTabKey)}
+              />
+            )}
+          </Box>
         }
       >
-        {view === 'births' ? (
-          fetalMode ? (
-            fetalTable.total ? (
-              <DetailTable
-                columns={fetalCols}
-                rows={fetalTable.rows}
-                total={fetalTable.total}
-                rowHeight={128}
-                paginationModel={fetalTable.paginationModel}
-                setPaginationModel={fetalTable.setPaginationModel}
-                sortModel={fetalTable.sortModel}
-                handleSortModel={fetalTable.handleSortModel}
+        <ListControls search={q} onSearch={setQ} searchPlaceholder={view === 'births' ? 'Search animals…' : 'Search mothers…'} />
+      </ListHeaderCard>
+
+      {view === 'mothers' ? (
+        <>
+          <CardList empty='No mothers in this window.'>
+            {motherTable.rows.map(m => (
+              <FigureCard
+                key={m.antzId}
+                // NO probable marker on aggregated mother cards (user call 2026-09-11):
+                // probability is per BIRTH EVENT — it lives one tap in, on her page
+                head={animalCardCell(m.antzId, {
+                  name: m.name,
+                  site: m.site,
+                  enclosure: m.enclosure,
+                  sex: 'female',
+                  multiSite: mothersMultiSite,
+                  identifier: m.identifier,
+                  idType: m.idType
+                })}
+                lines={motherLines(m)}
+                figure={motherPicked.includes('litters') ? m.litters.toLocaleString() : undefined}
+                figureSub={motherPicked.includes('litters') ? (m.litters === 1 ? 'litter' : 'litters') : undefined}
+                onClick={() => setOpenMother(m.antzId)}
               />
-            ) : (
-              <EmptyState message='Nothing here.' />
-            )
-          ) : babyTable.total ? (
-            <DetailTable
-              columns={babyCols}
-              rows={babyTable.rows}
-              total={babyTable.total}
-              rowHeight={128}
-              stickyFields={['animal']}
-              paginationModel={babyTable.paginationModel}
-              setPaginationModel={babyTable.setPaginationModel}
-              sortModel={babyTable.sortModel}
-              handleSortModel={babyTable.handleSortModel}
-            />
-          ) : (
-            <EmptyState message='No births match.' />
-          )
-        ) : motherTable.total ? (
-          <DetailTable
-            columns={motherCols}
-            rows={motherTable.rows}
-            total={motherTable.total}
-            rowHeight={128}
-            stickyFields={['animal']}
-            paginationModel={motherTable.paginationModel}
-            setPaginationModel={motherTable.setPaginationModel}
-            sortModel={motherTable.sortModel}
-            handleSortModel={motherTable.handleSortModel}
-            onRowClick={(p: any) => setOpenMother(p.row.antzId)}
-          />
-        ) : (
-          <EmptyState message='No mothers in this window.' />
-        )}
-      </SectionCard>
+            ))}
+          </CardList>
+          <CardPager total={motherTable.total} paginationModel={motherTable.paginationModel} onChange={motherTable.setPaginationModel} scrollTop={false} />
+        </>
+      ) : fetalMode ? (
+        <>
+          <CardList empty='Nothing here.'>
+            {fetalTable.rows.map(f => (
+              <FigureCard
+                key={f.code}
+                head={<RecordHead icon='mdi:baby-face-outline' title={f.code} sub={fmtD(f.discovered)} />}
+                lines={[f.site]}
+                details={motherCardCell(f.mother)}
+              />
+            ))}
+          </CardList>
+          <CardPager total={fetalTable.total} paginationModel={fetalTable.paginationModel} onChange={fetalTable.setPaginationModel} scrollTop={false} />
+        </>
+      ) : (
+        <>
+          <CardList empty='No births match.'>
+            {babyTable.rows.map(b => (
+              <FigureCard
+                key={b.antzId}
+                head={animalCardCell(b.antzId, { name: b.name, site: b.site, enclosure: b.enclosure, sex: b.sex, multiSite: babiesMultiSite })}
+                lines={babyLines(b)}
+              />
+            ))}
+          </CardList>
+          <CardPager total={babyTable.total} paginationModel={babyTable.paginationModel} onChange={babyTable.setPaginationModel} scrollTop={false} />
+        </>
+      )}
 
       <ListSheet view={sheetView} onClose={() => setSheet(null)} />
 
-      {/* Settings — data columns per view (choose + order), saved per user */}
+      {/* Card Settings — fields per face (choose + order), saved per user */}
       <ColumnSettingsSheet
         open={colsOpen}
         onClose={() => setColsOpen(false)}
         labels={view === 'births' ? BIRTH_COL_LABELS : MOTHER_COL_LABELS}
         value={view === 'births' ? birthPrefs : motherPrefs}
         defaults={view === 'births' ? BIRTH_DEFAULT_COLS : MOTHER_DEFAULT_COLS}
+        title='Card Settings'
+        noun='Fields'
         onApply={cols => {
           if (view === 'births') {
             setBirthPrefs(cols)

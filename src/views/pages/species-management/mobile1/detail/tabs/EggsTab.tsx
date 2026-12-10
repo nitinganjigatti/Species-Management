@@ -160,7 +160,7 @@ const EggGlyph: React.FC<{ fill: string; plate: string; hatched?: boolean; size?
   >
     <svg width={size * 0.5} height={size * 0.6} viewBox='0 0 22 26'>
       <path d='M11 1C6 1 1 10 1 16.5 1 21.7 5.5 25 11 25s10-3.3 10-8.5C21 10 16 1 11 1z' fill={fill} />
-      {hatched && <path d='M4 12.5l3 2 3-3 4 4 4-2.5' stroke='#fff' strokeWidth='2' fill='none' />}
+      {hatched && <path d='M4 12.5l3 2 3-3 4 4 4-2.5' stroke={skin.CHIP_INK_ON} strokeWidth='2' fill='none' />}
     </svg>
   </Box>
 )
