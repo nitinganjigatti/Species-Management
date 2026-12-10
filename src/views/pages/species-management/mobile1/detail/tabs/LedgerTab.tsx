@@ -21,30 +21,39 @@
 // removable FilterChips — a statement row adds its DAY as a chip. TRANSFERS
 // (synthesized in ledger.ts) surface only under a site scope: one site = directional
 // Transfer In/Out (counted), several = neutral "Transfer" (boundary-crossing counts).
+//
+// Mobile V1 phone pass (2026-12-10): Ledger | Reconciliation = underline tabs in ONE white
+// header card with the control row under them (Duration drop chip + filter square; Event +
+// Site in the sheet, counted on the badge — no chip row). Statement rows → kit FigureCard
+// (event chip + date/context lines, the animals figure signed + toned by direction).
+// Reconciliation → one card per line, Closing Stock (the verdict) FIRST, each with the
+// M · F · UD · ID · G split as tappable kit SplitCells (same drills, same counts).
 
-import React, { forwardRef, useMemo, useState } from 'react'
-import { Box, TextField, Typography } from '@mui/material'
+import React, { useMemo, useState } from 'react'
+import { Box, Typography } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
-import type { GridColDef } from '@mui/x-data-grid'
 import DatePicker from 'react-datepicker'
 import DatePickerWrapper from 'src/@core/styles/libs/react-datepicker'
-import Icon from 'src/@core/components/icon'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import type { AnimalRecord } from 'src/types/species-management/detail'
 import {
   AnimalCardRow,
-  CellText,
-  DetailTable,
+  CardList,
   DrillSheet,
-  EmptyState,
+  DropChip,
   FilterChip,
+  IconSquare,
+  ListHeaderCard,
+  OptionSheet,
   RowMetaText,
-  SectionCard,
   SHEET_PX,
   SheetSearch,
   TabRail,
   synthAnimalIdentity
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
+import { ChipControls, FigureCard, SplitCells } from 'src/views/pages/species-management/mobile1/kit/FigureCard'
+import type { SplitCell } from 'src/views/pages/species-management/mobile1/kit/FigureCard'
 import type { AnimalCardId, AnimalTagKind } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
 import SpeciesFilterSheet from 'src/views/pages/species-management/mobile1/SpeciesFilterSheet'
@@ -148,74 +157,6 @@ const EventChip: React.FC<{ kind: LedgerEventKind; count?: number }> = ({ kind, 
   )
 }
 
-/* ── reconciliation count pill — tappable, 8px radius (user calls 2026-09-03) ── */
-
-/* Chip color carries the KIND of number: green = addition · orange = reduction ·
- * grey = stock baseline (Opening). The ONE exception is the VERDICT treatment
- * (user direction 2026-09-04): Closing Stock wears SOLID slate-navy chips with white
- * figures on a light navy row wash — navy is the system's identity/verdict ink, the
- * only strong hue with no add/reduce meaning, so the row shouts without lying. */
-const CountPill: React.FC<{
-  value: number
-  tone: 'pos' | 'neg' | 'grey' | 'navy'
-  onClick?: () => void
-}> = ({ value, tone, onClick }) => {
-  const theme = useTheme() as any
-  const cc = theme.palette.customColors as Record<string, string>
-  if (value === 0 && tone !== 'grey' && tone !== 'navy') {
-    return (
-      <Typography component='span' sx={{ fontSize: '15px', color: skin.DASH_INK }}>
-        —
-      </Typography>
-    )
-  }
-  const look =
-    tone === 'pos'
-      ? { bg: skin.TONE_SOFT.good, ink: skin.LIST_GREEN }
-      : tone === 'neg'
-      ? { bg: cc.BgTeritary, ink: skin.strokeOf(cc.Tertiary) }
-      : tone === 'navy'
-      ? { bg: skin.TAB_PILL, ink: '#ffffff' }
-      : { bg: skin.TONE_SOFT.neutral, ink: skin.TONE_TYPE.neutral }
-
-  return (
-    <Box
-      component='span'
-      onClick={
-        onClick
-          ? e => {
-              e.stopPropagation()
-              onClick()
-            }
-          : undefined
-      }
-      sx={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        // ONE fixed chip width (user call 2026-09-04) — columns read as aligned blocks
-        // instead of ragged pills; 64px seats the widest figure ("+121") comfortably.
-        width: 64,
-        py: 1.25,
-        borderRadius: '8px',
-        backgroundColor: look.bg,
-        fontSize: '15px',
-        fontWeight: tone === 'grey' || tone === 'navy' ? 700 : 600,
-        fontVariantNumeric: 'tabular-nums',
-        color: look.ink,
-        lineHeight: 1.2,
-        ...(onClick && {
-          cursor: 'pointer',
-          transition: `box-shadow ${skin.DUR_FAST} ${skin.EASE}, transform ${skin.DUR_FAST} ${skin.EASE}`,
-          '&:hover': { boxShadow: `inset 0 0 0 1.5px ${look.ink}` },
-          '&:active': { transform: 'scale(0.95)' }
-        })
-      }}
-    >
-      {tone === 'grey' ? value.toLocaleString() : signed(value)}
-    </Box>
-  )
-}
 
 /* ── the tab ─────────────────────────────────────────────────────────────── */
 
@@ -314,60 +255,10 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
   // A transaction row drills to its records: the kind + that day pinned as chips.
   const rowDrill = (r: TransactionRow) => openDrill({ kinds: [r.kind], day: r.date, preset: 'all' })
 
-  /* ── controls (the Population/Housing header grammar) ── */
+  /* ── the statement window: presets PLUS Specific Date (one day) and Date Range ── */
 
   const TIME_DAY = 'Specific Date'
   const TIME_RANGE = 'Date Range'
-
-  // Pill-shaped picker input (the DashboardDateRange custom-input pattern).
-  const PickerInput = forwardRef((props: any, ref) => (
-    <TextField
-      size='small'
-      inputRef={ref}
-      {...props}
-      placeholder={props.rangeMode ? 'Pick dates…' : 'Pick a date…'}
-      sx={{
-        width: props.rangeMode ? 210 : 150,
-        '& .MuiInputBase-root': { height: skin.CONTROL_H, borderRadius: '999px', backgroundColor: '#ffffff', fontSize: '15px' },
-        '& .MuiOutlinedInput-notchedOutline': { borderColor: skin.DROPDOWN_BORDER }
-      }}
-    />
-  ))
-  PickerInput.displayName = 'PickerInput'
-
-  // The date pickers surface only once Specific Date / Date Range is picked in the sheet.
-  const pickerCtl = (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-      {timeMode === 'day' && (
-        <DatePickerWrapper>
-          <DatePicker
-            selected={dayPick}
-            maxDate={new Date()}
-            onChange={(d: Date | null) => setDayPick(d)}
-            dateFormat='dd MMM yyyy'
-            customInput={<PickerInput />}
-          />
-        </DatePickerWrapper>
-      )}
-      {timeMode === 'range' && (
-        <DatePickerWrapper>
-          <DatePicker
-            selectsRange
-            startDate={rangePick[0]}
-            endDate={rangePick[1]}
-            selected={rangePick[0]}
-            maxDate={new Date()}
-            shouldCloseOnSelect={false}
-            onChange={(dates: [Date | null, Date | null]) => setRangePick(dates)}
-            dateFormat='dd MMM yyyy'
-            customInput={<PickerInput rangeMode />}
-          />
-        </DatePickerWrapper>
-      )}
-    </Box>
-  )
-
-  /* ── the bank statement — TRANSACTION rows (user feedback 2026-09-09) ── */
 
   const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
   const endOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999)
@@ -394,12 +285,15 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
   const txData = useMemo(() => txFiltered.map(r => ({ ...r, dateMs: r.date.getTime() })), [txFiltered])
   const stmt = useSortableTable(txData, { field: 'dateMs', sort: 'desc' }, 20)
 
-  /* ── THE one statement filter (user call 2026-09-10): the three dropdowns collapsed
-     into one Filters trigger → standard SpeciesFilterSheet (Population anatomy) ── */
+  /* ── controls (Mobile V1): Duration = the Period drop chip in the control row (a
+     DropChip over the kit OptionSheet — presets + Specific Date / Date Range opening an
+     inline calendar under their row); Event + Site stay in the ONE filter sheet behind
+     the filter square, applied picks counted on its badge (no chip row). ── */
 
   const DUR_DAY = 'day'
   const DUR_RANGE = 'range'
   const durValue = timeMode === 'day' ? DUR_DAY : timeMode === 'range' ? DUR_RANGE : preset
+  const [periodOpen, setPeriodOpen] = useState(false)
 
   const windowFor = (dur: string): { from: Date | null; to: Date | null } => {
     if (dur === DUR_DAY) return dayPick ? { from: startOfDay(dayPick), to: endOfDay(dayPick) } : { from: null, to: null }
@@ -416,16 +310,23 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
   }
 
   // Facet counts follow the drill rule: each option's figure = the list you'd get
-  // picking JUST it, the other sections staying applied (live via resolveSections).
+  // picking JUST it, the other filters staying applied (live via resolveSections).
   const STMT_KIND_ORDER: LedgerEventKind[] = ['birth', 'acquisition', 'census', 'transfer', 'transfer_in', 'transfer_out', 'death', 'disposal']
+  const evOnlyFor = (evPick: string[]) => (rows: TransactionRow[]) =>
+    evPick.length ? rows.filter(r => evPick.includes(EVENT_LABEL[r.kind])) : rows
+
   const stmtSectionsFor = (draft: Record<string, string[]>): FilterSheetSection[] => {
-    const dur = (draft.duration || [])[0] || 'last_1y'
     const sitePick = draft.site || []
-    const evPick = draft.event || []
-    const evOnly = (rows: TransactionRow[]) => (evPick.length ? rows.filter(r => evPick.includes(EVENT_LABEL[r.kind])) : rows)
-    const base = txFor(dur, sitePick)
+    const evOnly = evOnlyFor(draft.event || [])
+    const base = txFor(durValue, sitePick)
     const kindCounts = new Map<LedgerEventKind, number>()
     base.forEach(r => kindCounts.set(r.kind, (kindCounts.get(r.kind) || 0) + 1))
+    const siteSection: FilterSheetSection[] = multiSite
+      ? [{ key: 'site', label: 'Site', options: sites.map(s => ({ value: s, label: s, count: evOnly(txFor(durValue, [s])).length })) }]
+      : []
+
+    // Reconciliation is all-time and event-free — only the Site scope touches it.
+    if (subTab === 'recon') return siteSection
 
     return [
       {
@@ -437,24 +338,14 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
           count: kindCounts.get(k)!
         }))
       },
-      ...(multiSite
-        ? [{ key: 'site', label: 'Site', options: sites.map(s => ({ value: s, label: s, count: evOnly(txFor(dur, [s])).length })) }]
-        : []),
-      {
-        key: 'duration',
-        label: 'Duration',
-        single: true,
-        options: [
-          ...LEDGER_PRESETS.map(p => ({ value: p.key as string, label: p.label, count: evOnly(txFor(p.key, sitePick)).length })),
-          { value: DUR_DAY, label: TIME_DAY, count: evOnly(txFor(DUR_DAY, sitePick)).length },
-          { value: DUR_RANGE, label: TIME_RANGE, count: evOnly(txFor(DUR_RANGE, sitePick)).length }
-        ]
-      }
+      ...siteSection
     ]
   }
 
   const applyStmtFilters = (sel: Record<string, string[]>) => {
     const siteNext = sel.site || []
+    setSiteSel(siteNext)
+    if (subTab === 'recon') return
     // site scope gone → direction goes with it (the drill's folding rule)
     const evNext = Array.from(
       new Set(
@@ -463,20 +354,12 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
         )
       )
     )
-    setSiteSel(siteNext)
     setEventSel(evNext)
-    const dur = (sel.duration || [])[0]
-    if (dur === DUR_DAY) setTimeMode('day')
-    else if (dur === DUR_RANGE) setTimeMode('range')
-    else {
-      setTimeMode('preset')
-      setPreset((dur as LedgerPreset) || 'last_1y')
-    }
   }
 
-  const stmtSelected = { event: eventSel, site: siteSel, duration: [durValue] }
+  const stmtSelected = { event: eventSel, site: siteSel }
   const durDefault = timeMode === 'preset' && preset === 'last_1y'
-  const stmtFilterCount = eventSel.length + siteSel.length + (durDefault ? 0 : 1)
+  const stmtFilterCount = (subTab === 'ledger' ? eventSel.length : 0) + siteSel.length
 
   const durChipLabel =
     timeMode === 'day'
@@ -489,68 +372,62 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
         : TIME_RANGE
       : periodLabel
 
-  const clearDuration = () => {
-    setTimeMode('preset')
-    setPreset('last_1y')
-    setDayPick(null)
-    setRangePick([null, null])
+  const pickDuration = (dur: string) => {
+    if (dur === DUR_DAY) setTimeMode('day')
+    else if (dur === DUR_RANGE) setTimeMode('range')
+    else {
+      setTimeMode('preset')
+      setPreset((dur as LedgerPreset) || 'last_1y')
+    }
   }
 
-  // Applied picks ride as the standard FilterChips. Site scopes BOTH sub-tabs; Event and
-  // Duration scope the statement only, so their chips ride the Ledger sub-tab alone.
-  const stmtChips = [
-    ...(subTab === 'ledger'
-      ? eventSel.map(l => ({ key: `ev:${l}`, label: l, onClear: () => setEventSel(prev => prev.filter(x => x !== l)) }))
-      : []),
-    ...siteSel.map(s => ({ key: `site:${s}`, label: s, onClear: () => setSiteSel(prev => prev.filter(x => x !== s)) })),
-    ...(subTab === 'ledger' && !durDefault ? [{ key: 'dur', label: durChipLabel, onClear: clearDuration }] : [])
-  ]
+  const evOnlyNow = evOnlyFor(eventSel)
+  const countNote = (dur: string) => {
+    const n = evOnlyNow(txFor(dur, siteSel)).length
 
-  // The Filters pill trigger with count badge (Population's exact anatomy).
-  const stmtFiltersBtn = (
-    <Box
-      onClick={() => setStmtFiltersOpen(true)}
-      sx={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 1.5,
-        px: 3.5,
-        height: 44,
-        flexShrink: 0,
-        borderRadius: '999px',
-        bgcolor: '#ffffff',
-        border: `1px solid ${skin.HAIR}`,
-        cursor: 'pointer',
-        userSelect: 'none',
-        ...skin.cardPressSx,
-        '&:hover': { bgcolor: skin.ROW_HOVER }
-      }}
-    >
-      <Icon icon='mage:filter' fontSize='1.25rem' color={skin.INK2} />
-      <Typography sx={{ fontSize: '15px', fontWeight: 500, color: skin.INK2, whiteSpace: 'nowrap' }}>Filters</Typography>
-      {stmtFilterCount > 0 && (
-        <Box
-          sx={{
-            minWidth: 20,
-            height: 20,
-            px: 1,
-            borderRadius: '999px',
-            display: 'grid',
-            placeItems: 'center',
-            fontSize: '14px',
-            fontWeight: 700,
-            bgcolor: skin.ACCENT_FILL,
-            color: '#ffffff'
-          }}
-        >
-          {stmtFilterCount}
-        </Box>
-      )}
-    </Box>
+    return `${n.toLocaleString()} ${n === 1 ? 'entry' : 'entries'}`
+  }
+
+  // Inline calendars for the two picker rows (live picks — the PeriodDropChip rule).
+  const dayFields = () => (
+    <DatePickerWrapper sx={{ display: 'flex', justifyContent: 'center', '& .react-datepicker': { fontFamily: 'inherit' } }}>
+      <DatePicker inline selected={dayPick} maxDate={new Date()} onChange={(d: Date | null) => setDayPick(d)} />
+    </DatePickerWrapper>
+  )
+  const rangeFields = () => (
+    <DatePickerWrapper sx={{ display: 'flex', justifyContent: 'center', '& .react-datepicker': { fontFamily: 'inherit' } }}>
+      <DatePicker
+        inline
+        selectsRange
+        startDate={rangePick[0]}
+        endDate={rangePick[1]}
+        selected={rangePick[0]}
+        maxDate={new Date()}
+        onChange={(dates: [Date | null, Date | null]) => setRangePick(dates)}
+      />
+    </DatePickerWrapper>
+  )
+
+  const periodChip = (
+    <>
+      <DropChip label={durChipLabel} set={!durDefault} onClick={() => setPeriodOpen(true)} fill ariaLabel='Duration' />
+      <OptionSheet
+        open={periodOpen}
+        onClose={() => setPeriodOpen(false)}
+        title='Duration'
+        options={[
+          ...LEDGER_PRESETS.map(p => ({ value: p.key as string, label: p.label, note: countNote(p.key) })),
+          { value: DUR_DAY, label: TIME_DAY, more: { render: dayFields } },
+          { value: DUR_RANGE, label: TIME_RANGE, more: { render: rangeFields } }
+        ]}
+        value={durValue}
+        onChange={pickDuration}
+      />
+    </>
   )
 
   // Transfer context (from → to), acquisition source, disposal destination — the quiet
-  // description line under the chip; rows without context stay chip-only.
+  // line under the chip; rows without context stay chip + date.
   const descOf = (r: TransactionRow): string | null =>
     isTransferKind(r.kind) && r.fromSite && r.toSite
       ? `${r.fromSite} → ${r.toSite}`
@@ -560,96 +437,19 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
       ? `To: ${r.dest}`
       : null
 
-  const DIR_LOOK: Record<TransactionRow['direction'], { label: string; color: string }> = {
-    in: { label: 'In', color: skin.LIST_GREEN },
-    out: { label: 'Out', color: skin.strokeOf(cc.Tertiary) },
-    neutral: { label: 'Transfer', color: skin.TONE_TYPE.neutral }
+  // The figure carries the direction: + green (in), − coral (out), plain grey (a transfer
+  // between sites in scope, where a direction would lie) — the old Direction column.
+  const DIR_INK: Record<TransactionRow['direction'], string> = {
+    in: skin.LIST_GREEN,
+    out: skin.strokeOf(cc.Tertiary),
+    neutral: skin.TONE_TYPE.neutral
   }
+  const dirFigure = (r: TransactionRow) =>
+    r.direction === 'in' ? signed(r.count) : r.direction === 'out' ? signed(-r.count) : r.count.toLocaleString()
 
-  const stmtColumns: GridColDef[] = useMemo(
-    () => [
-      {
-        minWidth: 210,
-        field: 'dateMs',
-        headerName: 'Date & Time',
-        renderCell: (p: any) => {
-          const r = p.row as TransactionRow
+  if (!all.length) return <CardList empty='No animals recorded for this species' />
 
-          return (
-            <CellText weight={600}>
-              {ddMMMyyyy(r.date)}
-              <Box component='span' sx={{ ml: 1.5, fontWeight: 400, color: skin.FAINT }}>
-                {hhmm(r.date)}
-              </Box>
-            </CellText>
-          )
-        }
-      },
-      {
-        // ONE row per transaction: the chip names the event, the quiet line under it
-        // carries its context (transfer from→to, acquisition source, disposal
-        // destination) — only when there is one (user call 2026-09-09).
-        flex: 1,
-        minWidth: 280,
-        field: 'kind',
-        headerName: 'Event',
-        sortable: false,
-        renderCell: (p: any) => {
-          const r = p.row as TransactionRow
-          const desc = descOf(r)
-
-          return (
-            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1, minWidth: 0 }}>
-              <EventChip kind={r.kind} />
-              {desc && (
-                <Typography
-                  sx={{ fontSize: '14px', color: skin.FAINT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}
-                >
-                  {desc}
-                </Typography>
-              )}
-            </Box>
-          )
-        }
-      },
-      {
-        minWidth: 130,
-        field: 'direction',
-        headerName: 'Direction',
-        sortable: false,
-        renderCell: (p: any) => {
-          const d = DIR_LOOK[(p.row as TransactionRow).direction]
-
-          return (
-            <CellText weight={600} color={d.color}>
-              {d.label}
-            </CellText>
-          )
-        }
-      },
-      {
-        minWidth: 110,
-        field: 'count',
-        headerName: 'Animals',
-        sortable: false,
-        align: 'right',
-        headerAlign: 'right',
-        renderCell: (p: any) => <CellText weight={600}>{(p.row as TransactionRow).count.toLocaleString()}</CellText>
-      }
-    ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cc]
-  )
-
-  if (!all.length) {
-    return (
-      <SectionCard title='Ledger'>
-        <EmptyState message='No animals recorded for this species' />
-      </SectionCard>
-    )
-  }
-
-  /* ── reconciliation — THE standard DetailTable (all-time always) ── */
+  /* ── reconciliation (all time always) — the gender-wise grid as cards ── */
 
   interface ReconRow {
     id: string
@@ -661,62 +461,55 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
     total: number
   }
 
-  const reconRows: ReconRow[] = [
-    { id: 'opening', label: 'Opening Stock', anchor: true, boundary: 'opening', byClass: led.opening, total: led.openingTotal },
+  const openingRow: ReconRow = { id: 'opening', label: 'Opening Stock', anchor: true, boundary: 'opening', byClass: led.opening, total: led.openingTotal }
+  const closingRow: ReconRow = { id: 'closing', label: 'Closing Stock', anchor: true, boundary: 'closing', byClass: led.closing, total: led.closingTotal }
+  const flowRows: ReconRow[] = [
     ...led.addRows.map(r => ({ id: `add-${r.kind}`, label: EVENT_LABEL[r.kind], kind: r.kind, byClass: r.byClass, total: r.total })),
-    ...led.cutRows.map(r => ({ id: `cut-${r.kind}`, label: EVENT_LABEL[r.kind], kind: r.kind, byClass: r.byClass, total: r.total })),
-    { id: 'closing', label: 'Closing Stock', anchor: true, boundary: 'closing', byClass: led.closing, total: led.closingTotal }
+    ...led.cutRows.map(r => ({ id: `cut-${r.kind}`, label: EVENT_LABEL[r.kind], kind: r.kind, byClass: r.byClass, total: r.total }))
   ]
 
-  // The row sitting directly above the Closing verdict panel — its bottom hairline is
-  // the "rule above the panel", so it goes; with a site scope that row is Transfer Out.
-  const lastCutId = siteSel.length ? 'cut-transfer_out' : 'cut-disposal'
+  // Colour = the KIND of number (unchanged rule): green addition · coral reduction ·
+  // grey stock baseline · navy = the Closing verdict.
+  const toneInk = (v: number) => (v >= 0 ? skin.LIST_GREEN : skin.strokeOf(cc.Tertiary))
 
-  const dashSpan = (
-    <Typography component='span' sx={{ fontSize: '15px', color: skin.DASH_INK }}>
-      —
-    </Typography>
-  )
+  const classCells = (row: ReconRow): SplitCell[] =>
+    LEDGER_CLASSES.map(c => {
+      const v = row.byClass[c]
+      if (row.anchor) {
+        return {
+          key: c,
+          label: CLASS_SHORT[c],
+          value: v > 0 ? v : 0,
+          color: row.boundary === 'closing' ? skin.CARD_ID_INK : skin.TONE_TYPE.neutral,
+          onClick: () => stockDrill(row.boundary!, c)
+        }
+      }
 
-  const reconPill = (row: ReconRow, cls?: LedgerClass) => {
-    const v = cls ? row.byClass[cls] : row.total
-    if (row.anchor) {
-      // Opening = the all-time 0 baseline (renders as dashes) · Closing = navy verdict.
-      return v > 0 ? (
-        <CountPill value={v} tone={row.boundary === 'closing' ? 'navy' : 'grey'} onClick={() => stockDrill(row.boundary!, cls)} />
-      ) : (
-        dashSpan
-      )
-    }
-    if (v === 0 || (!cls && row.kind === 'reclass')) return dashSpan
+      return { key: c, label: CLASS_SHORT[c], value: v === 0 ? 0 : signed(v), color: toneInk(v), onClick: () => kindDrill(row.kind!, c) }
+    })
 
-    return <CountPill value={v} tone={v >= 0 ? 'pos' : 'neg'} onClick={() => kindDrill(row.kind!, cls)} />
+  const reconCard = (row: ReconRow) => {
+    const closing = row.boundary === 'closing'
+    // Reclass only moves animals between classes — its total is a silence, never a figure.
+    const totalLive = row.anchor ? row.total > 0 : row.total !== 0 && row.kind !== 'reclass'
+    const figure = !totalLive ? '—' : row.anchor ? row.total.toLocaleString() : signed(row.total)
+    const figureColor = !totalLive ? skin.DASH_INK : closing ? skin.CARD_ID_INK : row.anchor ? skin.TONE_TYPE.neutral : toneInk(row.total)
+    // Opening is the all-time 0 baseline — nothing behind it to list.
+    const open = closing ? () => stockDrill('closing') : row.kind ? () => kindDrill(row.kind!) : undefined
+
+    return (
+      <FigureCard
+        key={row.id}
+        title={row.label}
+        figure={figure}
+        figureColor={figureColor}
+        onClick={open}
+        details={<SplitCells cells={classCells(row)} />}
+        // the Closing verdict keeps its inset teal panel (now the whole card)
+        sx={closing ? { backgroundColor: skin.mixOverWhite('#afefeb', 0.3) } : undefined}
+      />
+    )
   }
-
-  const reconColumns: GridColDef[] = [
-    {
-      flex: 1,
-      minWidth: 200,
-      field: 'label',
-      headerName: 'Event',
-      sortable: false,
-      renderCell: (p: any) => <CellText weight={(p.row as ReconRow).anchor ? 700 : 500}>{(p.row as ReconRow).label}</CellText>
-    },
-    ...LEDGER_CLASSES.map(c => ({
-      minWidth: 96,
-      field: c,
-      headerName: CLASS_SHORT[c],
-      sortable: false,
-      renderCell: (p: any) => reconPill(p.row as ReconRow, c)
-    })),
-    {
-      minWidth: 110,
-      field: 'total',
-      headerName: 'Total',
-      sortable: false,
-      renderCell: (p: any) => reconPill(p.row as ReconRow)
-    }
-  ]
 
   /* ── drill sheet — rows, chips, facets ── */
 
@@ -811,148 +604,65 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
 
   const drillFilterCount = drill ? drill.kinds.length + drill.classes.length + drill.sites.length : 0
 
-  // The standard Filters trigger, header-round-button form (DrillSheet action slot).
-  const drillFiltersBtn = (
-    <Box
-      onClick={() => setDrillFiltersOpen(true)}
-      aria-label='Filters'
-      sx={{
-        position: 'relative',
-        width: 40,
-        height: 40,
-        flexShrink: 0,
-        display: 'grid',
-        placeItems: 'center',
-        borderRadius: '50%',
-        border: `1px solid ${skin.HAIR}`,
-        cursor: 'pointer',
-        transition: `background-color ${skin.DUR_FAST} ${skin.EASE}`,
-        '&:hover': { backgroundColor: '#f7f6f3' },
-        '&:active': { backgroundColor: '#f2f1ed' }
-      }}
-    >
-      <Icon icon='mage:filter' fontSize='1.1rem' color={skin.INK2} />
-      {drillFilterCount > 0 && (
-        <Box
-          sx={{
-            position: 'absolute',
-            top: -4,
-            right: -4,
-            minWidth: 22,
-            height: 22,
-            px: 1,
-            borderRadius: '999px',
-            display: 'grid',
-            placeItems: 'center',
-            fontSize: '14px',
-            fontWeight: 700,
-            bgcolor: skin.ACCENT_FILL,
-            color: '#ffffff'
-          }}
-        >
-          {drillFilterCount}
-        </Box>
-      )}
-    </Box>
-  )
+  /* ── the two views: Ledger (the statement) | Reconciliation — underline tabs in the
+     ONE white header card; its control row under them ── */
 
-  /* ── the two sub-tabs (Lab Recurring-Tests underline anatomy) ── */
-
-  const subTabsNode = (
+  const viewTabs = (
     <TabRail
       tabs={[
-        { key: 'ledger', label: 'Ledger', count: stmt.total },
-        { key: 'recon', label: 'Reconciliation' }
+        { key: 'ledger' as const, label: 'Ledger', count: stmt.total },
+        { key: 'recon' as const, label: 'Reconciliation' }
       ]}
       value={subTab}
-      onChange={k => setSubTab(k as 'ledger' | 'recon')}
+      onChange={setSubTab}
+      equal
     />
   )
 
-  return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      {/* headline — the scoping now lives behind the ONE Filters trigger on the card */}
-      <Typography sx={{ fontSize: '20px', fontWeight: 600, color: skin.INK }}>Ledger</Typography>
+  const stmtControls =
+    subTab === 'ledger' ? (
+      <ChipControls onFilter={() => setStmtFiltersOpen(true)} filterCount={stmtFilterCount}>
+        {periodChip}
+      </ChipControls>
+    ) : multiSite ? (
+      <ChipControls onFilter={() => setStmtFiltersOpen(true)} filterCount={stmtFilterCount} />
+    ) : null
 
-      {/* ONE card, two underline sub-tabs. ONE Filters trigger for Site/Event/Duration
-          (user call 2026-09-10); Reconciliation is ALWAYS all time (user call 2026-09-04),
-          so only the Site pick touches it. */}
-      <SectionCard
-        titleMb={3}
-        title={subTabsNode}
-        action={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            {subTab === 'ledger' && pickerCtl}
-            {stmtFiltersBtn}
-          </Box>
-        }
-      >
-        {stmtChips.length > 0 && (
-          <Box sx={{ mb: 3, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-            {stmtChips.map(c => (
-              <FilterChip key={c.key} label={c.label} onClear={c.onClear} />
-            ))}
-          </Box>
-        )}
-        {subTab === 'ledger' ? (
-          stmt.total ? (
-            <DetailTable
-              columns={stmtColumns}
-              rows={stmt.rows}
-              total={stmt.total}
-              paginationModel={stmt.paginationModel}
-              setPaginationModel={stmt.setPaginationModel}
-              sortModel={stmt.sortModel}
-              handleSortModel={stmt.handleSortModel}
-              onRowClick={(p: any) => rowDrill(p.row as TransactionRow)}
-            />
-          ) : (
-            <EmptyState message='No entries in this period' />
-          )
-        ) : (
-          <Box
-            sx={{
-              // Closing wash = an INSET ROUNDED PANEL, not a full-bleed row (user reference
-              // 2026-09-04): #AFEFEB @ 30% flattened over white, floating with padding
-              // around it via a ::before under the cell content; no rule line, the panel's
-              // own gap separates it from the last reduction row. Hover deepens the panel.
-              '&& .MuiDataGrid-row[data-id="closing"]': { position: 'relative', backgroundColor: 'transparent' },
-              '&& .MuiDataGrid-row[data-id="closing"]::before': {
-                content: '""',
-                position: 'absolute',
-                inset: '8px 10px',
-                borderRadius: '12px',
-                backgroundColor: skin.mixOverWhite('#afefeb', 0.3),
-                pointerEvents: 'none'
-              },
-              '&& .MuiDataGrid-row[data-id="closing"]:hover::before': {
-                backgroundColor: skin.mixOverWhite('#afefeb', 0.4)
-              },
-              '&& .MuiDataGrid-row[data-id="closing"] .MuiDataGrid-cell': {
-                backgroundColor: 'transparent',
-                borderBottom: 'none',
-                position: 'relative'
-              },
-              [`&& .MuiDataGrid-row[data-id="${lastCutId}"] .MuiDataGrid-cell`]: { borderBottom: 'none' },
-              '&& .MuiDataGrid-row[data-id="closing"] .MuiDataGrid-cell[data-field="label"]': { borderRight: 'none' }
-            }}
-          >
-            <DetailTable
-              columns={reconColumns}
-              rows={reconRows}
-              total={reconRows.length}
-              hideFooter
-              stickyFields={['label']}
-              onRowClick={(p: any) => {
-                const r = p.row as ReconRow
-                // Opening is the all-time 0 baseline — nothing behind it to list.
-                if (r.boundary === 'closing') stockDrill('closing')
-                else if (r.kind) kindDrill(r.kind)
-              }}
-            />
-          </Box>
-        )}
-      </SectionCard>
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px`, minWidth: 0 }}>
+      <ListHeaderCard tabs={viewTabs}>{stmtControls}</ListHeaderCard>
+
+      {subTab === 'ledger' ? (
+        <>
+          {/* the bank statement — ONE card per transaction: event chip + date (+ its
+              context line), the animals figure signed and toned by direction */}
+          <CardList empty='No entries in this period'>
+            {stmt.rows.map(r => {
+              const row = r as unknown as TransactionRow
+
+              return (
+                <FigureCard
+                  key={row.id}
+                  head={<EventChip kind={row.kind} />}
+                  lines={[`${ddMMMyyyy(row.date)} · ${hhmm(row.date)}`, descOf(row)]}
+                  figure={dirFigure(row)}
+                  figureColor={DIR_INK[row.direction]}
+                  onClick={() => rowDrill(row)}
+                />
+              )
+            })}
+          </CardList>
+          <CardPager total={stmt.total} paginationModel={stmt.paginationModel} onChange={stmt.setPaginationModel} />
+        </>
+      ) : (
+        // Phone: the answer first — Closing Stock (the verdict) leads, then the working
+        // that reaches it: Opening → additions → reductions.
+        <CardList>
+          {reconCard(closingRow)}
+          {reconCard(openingRow)}
+          {flowRows.map(reconCard)}
+        </CardList>
+      )}
 
       {/* THE list surface — one DrillSheet, generic title (the tapped context is an
           EDITABLE filter, so a specific title would lie — the chips carry the query).
@@ -962,33 +672,41 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
         onClose={() => setDrill(null)}
         eyebrow={drill ? `${drillRows.length.toLocaleString()} ${drillRows.length === 1 ? 'record' : 'records'}` : undefined}
         title='Ledger Records'
-        action={drill ? drillFiltersBtn : undefined}
+        action={
+          drill ? (
+            <IconSquare
+              icon='mage:filter'
+              onClick={() => setDrillFiltersOpen(true)}
+              ariaLabel={drillFilterCount > 0 ? `Filters, ${drillFilterCount} applied` : 'Filters'}
+              badge={drillFilterCount}
+            />
+          ) : undefined
+        }
         size='lg'
         ground={false}
         bodySx={{ px: 0 }}
       >
         <SheetSearch value={drillQ} onChange={setDrillQ} placeholder='Search animals…' />
         {drillChips.length > 0 && (
-          <Box sx={{ px: SHEET_PX, pt: 3, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+          <Box sx={{ px: SHEET_PX, pt: `${skin.CARD_PAD}px`, display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             {drillChips.map(c => (
               <FilterChip key={c.key} label={c.label} onClear={c.onClear} />
             ))}
           </Box>
         )}
         {drillGroups.length === 0 && (
-          <Typography sx={{ py: 6, textAlign: 'center', fontSize: '14px', color: skin.FAINT }}>No records.</Typography>
+          <Typography sx={{ py: 6, textAlign: 'center', ...skin.bodySx, color: skin.FAINT }}>No records.</Typography>
         )}
         {drillGroups.map(g => (
           <Box key={g.label} sx={{ px: SHEET_PX }}>
             <Typography
               sx={{
-                pt: 4,
-                pb: 1,
-                fontSize: '14px',
+                pt: `${skin.BAR_PAD}px`,
+                pb: '4px',
+                ...skin.subSx,
                 fontWeight: 700,
                 letterSpacing: skin.TRACK_CAPS,
-                textTransform: 'uppercase',
-                color: skin.FAINT
+                textTransform: 'uppercase'
               }}
             >
               {g.label} · {g.rows.length}
@@ -1040,7 +758,7 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
         onApply={applyDrillFilters}
       />
 
-      {/* the statement's ONE filter surface — the same standard sheet as the drill */}
+      {/* the statement's ONE filter surface — Event + Site (Duration rides the chip) */}
       <SpeciesFilterSheet
         open={stmtFiltersOpen}
         onClose={() => setStmtFiltersOpen(false)}
