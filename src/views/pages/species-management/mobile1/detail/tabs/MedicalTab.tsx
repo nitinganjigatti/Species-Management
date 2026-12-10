@@ -322,7 +322,7 @@ const AnimalRecordsDrawer: React.FC<{
                   trailing={
                     <>
                       {level && <MedTagPill label={level} />}
-                      <Typography sx={{ fontSize: '14px', fontWeight: 600, color: r.status === 'active' ? c.Tertiary : theme.palette.primary.dark }}>
+                      <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 600, color: r.status === 'active' ? c.Tertiary : theme.palette.primary.dark }}>
                         {r.status === 'active' ? 'Active' : 'Resolved'}
                       </Typography>
                     </>
@@ -477,7 +477,7 @@ const OverviewAnimalDrawer: React.FC<{ group: OviAnimal | null; onClose: () => v
                     trailing={
                       <>
                         {label && <MedTagPill label={label} />}
-                        <Typography sx={{ fontSize: '14px', color: c.Outline }}>{fmtDate(e.date)}</Typography>
+                        <Typography sx={{ fontSize: `${skin.FS_BODY}px`, color: c.Outline }}>{fmtDate(e.date)}</Typography>
                       </>
                     }
                   />
@@ -1039,7 +1039,7 @@ const PreventiveIndex: React.FC<{
       field,
       headerName,
       renderHeader: () => (
-        <Typography component='span' sx={{ fontSize: '14px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: skin.TRACK_CAPS, color: skin.TABLE_HEAD_INK, whiteSpace: 'nowrap' }}>
+        <Typography component='span' sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 600, textTransform: 'uppercase', letterSpacing: skin.TRACK_CAPS, color: skin.TABLE_HEAD_INK, whiteSpace: 'nowrap' }}>
           {headerName}
         </Typography>
       ),

@@ -1318,13 +1318,13 @@ const AlertsPanel: React.FC<{ a: SpeciesAssessments; onOpenGroup: (g: AlertGroup
 
     return (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
-        <Typography sx={{ fontSize: '14px', color: skin.FAINT, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+        <Typography sx={{ fontSize: `${skin.FS_BODY}px`, color: skin.FAINT, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
           {from} →{' '}
           <Box component='span' sx={{ color: skin.VALUE, fontWeight: 600 }}>
             {to}
           </Box>
         </Typography>
-        <Typography sx={{ fontSize: '14px', fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: col }}>
+        <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: col }}>
           {up ? '+' : ''}
           {pct}%
         </Typography>

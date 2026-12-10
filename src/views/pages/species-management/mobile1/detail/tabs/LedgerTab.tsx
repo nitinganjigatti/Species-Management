@@ -145,7 +145,7 @@ const EventChip: React.FC<{ kind: LedgerEventKind; count?: number }> = ({ kind, 
         whiteSpace: 'nowrap'
       }}
     >
-      <Typography component='span' sx={{ fontSize: '14px', fontWeight: 600, color: ink, lineHeight: 1 }}>
+      <Typography component='span' sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 600, color: ink, lineHeight: 1 }}>
         {EVENT_LABEL[kind]}
         {count != null && count > 1 && (
           <Box component='span' sx={{ ml: 1.5, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
