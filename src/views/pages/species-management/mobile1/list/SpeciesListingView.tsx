@@ -240,7 +240,8 @@ const SpeciesListingView: React.FC<SpeciesListingViewProps> = ({
               <SpeciesCard
                 key={r.species_id ?? r.id}
                 row={r}
-                details={<SpeciesCardStats row={r} />}
+                dark /* TRIAL 2026-12-11 — dark card + inset dark stats strip on every card, uncommitted */
+                details={<SpeciesCardStats row={r} dark strip='dark' />}
                 onClick={() => onCellClick({ field: 'species_name', row: r as unknown as Record<string, unknown> })}
               />
             ))}

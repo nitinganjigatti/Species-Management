@@ -13,6 +13,7 @@ import {
   enclosureCompositionOf,
   ListControls,
   ListHeaderCard,
+  HeaderSubTabs,
   peekDetailJump,
   SearchPill,
   SiteFilterSelect,
@@ -249,15 +250,11 @@ const HousingTab: React.FC<HousingTabProps> = ({ housing, animals = [] }) => {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px`, minWidth: 0 }}>
       {/* ONE white header card: the grain tabs (Sites · Sections · Enclosures, with their
           counts) over the control row (drop chips + the expanding search). */}
-      <ListHeaderCard
-        title={grainTabs.length > 1 ? undefined : 'Enclosures'}
-        count={grainTabs.length > 1 ? undefined : filtered.length}
-        tabs={
-          grainTabs.length > 1 ? (
-            <TabRail tabs={grainTabs} value={grainValue} onChange={k => setTableView(k)} equal />
-          ) : undefined
-        }
-      >
+      {/* Secondary tabs dock under the main tab rail (kit HeaderSubTabs — the Medical grammar). */}
+      {grainTabs.length > 1 && (
+        <HeaderSubTabs tabs={grainTabs} value={grainValue} onChange={k => setTableView(k as typeof grainValue)} />
+      )}
+      <ListHeaderCard title={grainTabs.length > 1 ? undefined : 'Enclosures'} count={grainTabs.length > 1 ? undefined : filtered.length}>
         <ListControls
           search={q}
           onSearch={setQ}

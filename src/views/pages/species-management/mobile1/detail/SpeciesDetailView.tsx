@@ -273,7 +273,7 @@ const CCTabs: React.FC<{
    anatomy MIRRORED: a fixed block at the right end the tabs slide beneath, casting a soft
    leftward shadow while more tabs hide behind it. */
 const DockedSubTabs: React.FC<{
-  tabs: { key: string; label: string }[]
+  tabs: { key: string; label: string; count?: number }[]
   value: string
   onChange: (k: string) => void
   onSettings?: () => void
@@ -460,10 +460,10 @@ const SpeciesDetailView: React.FC<SpeciesDetailViewProps> = ({
   // Sex / chipped tag pills — sex pills JUMP to Enclosure Demographics with the
   // composition chip pre-applied (user call 2026-09-07); Chipped stays inert.
   const tagPills = [
-    { text: `M - ${m.toLocaleString()}`, color: skin.BANNER_TAG_MALE, comp: 'Male' },
-    { text: `F - ${f.toLocaleString()}`, color: skin.BANNER_TAG_FEMALE, comp: 'Female' },
+    { text: `M ${m.toLocaleString()}`, color: skin.BANNER_TAG_MALE, comp: 'Male' },
+    { text: `F ${f.toLocaleString()}`, color: skin.BANNER_TAG_FEMALE, comp: 'Female' },
     ...((h?.total ?? 0) - m - f > 0
-      ? [{ text: `U - ${((h?.total ?? 0) - m - f).toLocaleString()}`, color: skin.BANNER_TAG_UNSEXED, comp: 'Undetermined' }]
+      ? [{ text: `U ${((h?.total ?? 0) - m - f).toLocaleString()}`, color: skin.BANNER_TAG_UNSEXED, comp: 'Undetermined' }]
       : []),
     ...(typeof h?.chippedPct === 'number'
       ? [
@@ -471,8 +471,8 @@ const SpeciesDetailView: React.FC<SpeciesDetailViewProps> = ({
             // 100% stands alone; anything less carries the (derived) head-count too.
             text:
               h.chippedPct >= 100
-                ? 'Chipped - 100%'
-                : `Chipped - ${h.chippedPct}% (${Math.round(((h?.total ?? 0) * h.chippedPct) / 100).toLocaleString()})`,
+                ? 'Chipped 100%'
+                : `Chipped ${h.chippedPct}% (${Math.round(((h?.total ?? 0) * h.chippedPct) / 100).toLocaleString()})`,
             color: skin.INK2
           }
         ]
@@ -757,7 +757,7 @@ const SpeciesDetailView: React.FC<SpeciesDetailViewProps> = ({
                 })
               }}
             >
-              <Typography sx={{ fontSize: `${skin.FS_BODY}px`, fontWeight: 700, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums', color: t.color, ...skin.ellipsisSx }}>
+              <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 600, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums', color: t.color, ...skin.ellipsisSx }}>
                 {t.text}
               </Typography>
             </Box>

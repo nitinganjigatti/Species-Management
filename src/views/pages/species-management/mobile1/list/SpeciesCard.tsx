@@ -23,7 +23,7 @@
 
 import React from 'react'
 import { Box, Typography } from '@mui/material'
-import { useTheme } from '@mui/material/styles'
+import { useTheme, alpha } from '@mui/material/styles'
 import Icon from 'src/@core/components/icon'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import { speciesPhotoOf } from 'src/views/pages/species-management/mobile1/list/speciesColumns'
@@ -40,13 +40,18 @@ export interface SpeciesCardProps {
   showCount?: boolean
   /** Extra content under ONE hairline divider (screen-specific; the app card ends above it). */
   details?: React.ReactNode
+  /** TRIAL (2026-12-11, uncommitted): navy card — theme OnSecondaryContainer fill, white inks. */
+  dark?: boolean
+  /** TRIAL: details run edge to edge (no card padding around them). */
+  detailsBleed?: boolean
 }
 
-const SpeciesCard: React.FC<SpeciesCardProps> = ({ row, onClick, showArrow = false, showCount = true, details }) => {
+const SpeciesCard: React.FC<SpeciesCardProps> = ({ row, onClick, showArrow = false, showCount = true, details, dark = false, detailsBleed = false }) => {
   const theme = useTheme() as any
   const cc = theme.palette.customColors
+  const white = theme.palette.common.white
   const photo = speciesPhotoOf(row.image)
-  const ink = cc.OnSurfaceVariant
+  const ink = dark ? white : cc.OnSurfaceVariant
 
   // The app's chip config — label, wash, ink (app: malechip/femalechip/undeterminedChip/indeterminedChip).
   const chips: { key: string; label: string; value: number; bg: string; fg: string }[] = [
@@ -68,7 +73,8 @@ const SpeciesCard: React.FC<SpeciesCardProps> = ({ row, onClick, showArrow = fal
       onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && onClick()}
       sx={{
         bgcolor: 'common.white',
-        border: `1px solid ${cc.OutlineVariant}`,
+        ...(dark && { background: skin.BANNER_GRAD }), // TRIAL: the detail hero's ramp
+        border: dark ? 'none' : `1px solid ${cc.OutlineVariant}`,
         borderRadius: `${skin.RADIUS}px`,
         overflow: 'hidden',
         cursor: 'pointer',
@@ -92,22 +98,43 @@ const SpeciesCard: React.FC<SpeciesCardProps> = ({ row, onClick, showArrow = fal
             position: 'relative',
             overflow: 'hidden',
             borderRadius: `${skin.RADIUS}px`,
-            bgcolor: skin.mixOverWhite(cc.neutralPrimary, 0.1), // app: neutralPrimary @ 10%
+            bgcolor: dark ? alpha(white, 0.1) : skin.mixOverWhite(cc.neutralPrimary, 0.1), // app: neutralPrimary @ 10%
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center'
           }}
         >
-          <Box
-            component='img'
-            src={photo.src}
-            alt={subtitle}
-            sx={
-              photo.real
-                ? { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block' }
-                : { width: 50, height: 50, objectFit: 'contain', display: 'block' }
-            }
-          />
+          {dark && !photo.real ? (
+            // TRIAL: logomark recoloured through a mask — the image is the stencil, the fill is a theme token
+            <Box
+              role='img'
+              aria-label={subtitle}
+              sx={{
+                width: 50,
+                height: 50,
+                bgcolor: white,
+                maskImage: `url(${photo.src})`,
+                WebkitMaskImage: `url(${photo.src})`,
+                maskSize: 'contain',
+                WebkitMaskSize: 'contain',
+                maskRepeat: 'no-repeat',
+                WebkitMaskRepeat: 'no-repeat',
+                maskPosition: 'center',
+                WebkitMaskPosition: 'center'
+              }}
+            />
+          ) : (
+            <Box
+              component='img'
+              src={photo.src}
+              alt={subtitle}
+              sx={
+                photo.real
+                  ? { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block' }
+                  : { width: 50, height: 50, objectFit: 'contain', display: 'block' }
+              }
+            />
+          )}
         </Box>
 
         <Box sx={{ flex: 1, minWidth: 0, p: '12px', pl: '8px' }}>{/* 4 row gap + 8 = 12 photo→text (user 2026-12-09; was 16) */}
@@ -121,7 +148,7 @@ const SpeciesCard: React.FC<SpeciesCardProps> = ({ row, onClick, showArrow = fal
           >
             <Box sx={{ flexShrink: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <Typography sx={{ fontSize: `${skin.FS_TITLE}px`, fontWeight: 500, color: ink, lineHeight: 1.3 }}>{title}</Typography>
-              <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 400, color: ink, fontStyle: 'italic', ...skin.ellipsisSx }}>
+              <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 400, color: dark ? alpha(white, 0.7) : ink, fontStyle: 'italic', ...skin.ellipsisSx }}>
                 {subtitle}
               </Typography>
             </Box>
@@ -135,8 +162,16 @@ const SpeciesCard: React.FC<SpeciesCardProps> = ({ row, onClick, showArrow = fal
           {shownChips.length > 0 && (
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '8px 4px', pt: '4px', mt: '8px' }}>
               {shownChips.map(c => (
-                <Box key={c.key} sx={{ px: '8px', py: '4px', borderRadius: '4px', bgcolor: c.bg }}>
-                  <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 400, color: c.fg, lineHeight: 1.3, fontVariantNumeric: 'tabular-nums' }}>
+                <Box
+                  key={c.key}
+                  sx={{
+                    px: '8px',
+                    py: '4px',
+                    borderRadius: '4px',
+                    bgcolor: c.bg
+                  }}
+                >
+                  <Typography sx={{ fontSize: `${skin.FS_SUB}px`, color: c.fg, fontWeight: 400, lineHeight: 1.3, fontVariantNumeric: 'tabular-nums' }}>
                     {`${c.label} - ${Number(c.value).toLocaleString()}`}
                   </Typography>
                 </Box>
@@ -157,8 +192,8 @@ const SpeciesCard: React.FC<SpeciesCardProps> = ({ row, onClick, showArrow = fal
         <>
           {/* Inset divider (user 2026-12-09): stops CARD_PAD short of both edges, in the lighter
               SurfaceVariant (the theme's divider token) instead of the card's OutlineVariant border. */}
-          <Box aria-hidden sx={{ mx: `${skin.CARD_PAD}px`, height: '1px', bgcolor: cc.SurfaceVariant }} />
-          <Box sx={{ p: `${skin.CARD_PAD}px` }}>{details}</Box>
+          {!dark && <Box aria-hidden sx={{ mx: `${skin.CARD_PAD}px`, height: '1px', bgcolor: cc.SurfaceVariant }} />}
+          <Box sx={detailsBleed ? {} : { p: `${skin.CARD_PAD}px`, pt: dark ? 0 : `${skin.CARD_PAD}px` }}>{details}</Box>
         </>
       )}
     </Box>
@@ -169,19 +204,48 @@ export default SpeciesCard
 
 /** Species List details row: Sites · Enclosures · Births · Deaths — equal columns, label 12 / figure 14·600,
  *  births green, deaths coral, a genuine zero prints the pale dash. */
-export const SpeciesCardStats: React.FC<{ row: SpeciesRow }> = ({ row }) => {
+export const SpeciesCardStats: React.FC<{
+  row: SpeciesRow
+  dark?: boolean
+  /** TRIAL: strip wash on the dark card — light = white 10%, dark = black 20%. */
+  strip?: 'light' | 'dark' | 'white'
+  /** TRIAL: strip runs the card's full width (pair with SpeciesCard detailsBleed). */
+  fullWidth?: boolean
+}> = ({ row, dark: darkCard = false, strip = 'dark', fullWidth = false }) => {
+  // A white strip carries the light card's inks even on a dark card.
+  const dark = darkCard && strip !== 'white'
+  const theme = useTheme() as any
+  const white = theme.palette.common.white
   const stats: { label: string; value: number; color: string }[] = [
-    { label: 'Sites', value: (row.sites || []).length, color: skin.INK2 },
-    { label: 'Enclosures', value: Number(row.enclosures || 0), color: skin.INK2 },
-    { label: 'Births', value: Number(row.births || 0), color: skin.LIST_GREEN },
-    { label: 'Deaths', value: Number(row.deaths || 0), color: skin.CORAL }
+    { label: 'Sites', value: (row.sites || []).length, color: dark ? white : skin.INK2 },
+    { label: 'Enclosures', value: Number(row.enclosures || 0), color: dark ? white : skin.INK2 },
+    { label: 'Births', value: Number(row.births || 0), color: dark ? theme.palette.customColors.PrimaryContainer : skin.LIST_GREEN },
+    { label: 'Deaths', value: Number(row.deaths || 0), color: dark ? theme.palette.customColors.TertiaryContainer : skin.CORAL }
   ]
 
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', columnGap: '8px' }}>
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+        columnGap: '8px',
+        // TRIAL: inset glass panel on the dark card — white 10% wash + 18% hairline, items centred
+        ...(darkCard && strip === 'white' && { bgcolor: 'common.white', p: `${skin.CARD_PAD}px` }),
+        ...(dark && {
+          bgcolor: strip === 'light' ? alpha(white, 0.1) : alpha(theme.palette.common.black, 0.2),
+          ...(fullWidth
+            ? { p: `${skin.CARD_PAD}px`, borderTop: `1px solid ${strip === 'light' ? alpha(white, 0.18) : skin.BANNER_CELL_HAIR}` }
+            : {
+                p: '8px',
+                borderRadius: `${skin.RADIUS}px`,
+                border: `1px solid ${strip === 'light' ? alpha(white, 0.18) : skin.BANNER_CELL_HAIR}`
+              })
+        })
+      }}
+    >
       {stats.map(s => (
-        <Box key={s.label} sx={{ minWidth: 0 }}>
-          <Typography sx={{ ...skin.subSx, ...skin.ellipsisSx }}>{s.label}</Typography>
+        <Box key={s.label} sx={{ minWidth: 0, textAlign: dark ? 'center' : 'left' }}>
+          <Typography sx={{ ...skin.subSx, ...skin.ellipsisSx, ...(dark ? { color: alpha(white, 0.7) } : {}) }}>{s.label}</Typography>
           <Typography
             sx={{
               fontSize: `${skin.FS_BODY}px`,

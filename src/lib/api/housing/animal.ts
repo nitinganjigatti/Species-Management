@@ -101,6 +101,14 @@ export async function getAllAnimalList(params?: GetAnimalsParams): Promise<GetAn
   return response.data
 }
 
+// Mobile's animal-card details (age / weight / identifiers / CITES / IUCN) — the same
+// call mobile's NewAnimalCustomCard makes on expand (AnimalService.getAnimalCardInfo).
+export async function getAnimalCardInfo(animalId: string | number): Promise<any> {
+  const response = await axiosGet({ url: `v1/animal/${animalId}` })
+
+  return response?.data
+}
+
 export async function getAnimalDetailsOverview(
   params: GetAnimalDetailsOverviewParams
 ): Promise<GetAnimalDetailsOverviewResponse> {

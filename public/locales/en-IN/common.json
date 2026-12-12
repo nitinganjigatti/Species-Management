@@ -1,4 +1,12 @@
 {
+  "tags_module": {
+    "cites": "CITES",
+    "collapse_card": "Collapse",
+    "details_load_failed": "Couldn't load details",
+    "expand_card": "Expand",
+    "iucn": "IUCN",
+    "sci_name": "Sci. Name"
+  },
   "add": "Add",
   "edit": "Edit",
   "save": "Save",

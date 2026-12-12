@@ -25,6 +25,7 @@ import {
   enclosureCompositionOf,
   ListControls,
   ListHeaderCard,
+  HeaderSubTabs,
   peekDetailJump,
   SiteFilterSelect,
   splitUnsexed,
@@ -306,20 +307,20 @@ const PairingTab: React.FC<{ housing?: SpeciesHousing; animals?: AnimalRecord[] 
 
   // Site-Wise | Enclosure-Wise — underline tabs in the header card (multi-site only; a
   // single-site species has no site story and opens straight on enclosures).
+  // Secondary tabs dock under the main tab rail (kit HeaderSubTabs — the Medical grammar).
   const viewTabs = multiSite ? (
-    <TabRail
+    <HeaderSubTabs
       tabs={[
-        { key: 'site' as const, label: 'Sites', count: siteRows.length },
-        { key: 'enclosure' as const, label: 'Enclosures', count: allRows.length }
+        { key: 'site', label: 'Sites', count: siteRows.length },
+        { key: 'enclosure', label: 'Enclosures', count: allRows.length }
       ]}
       value={view}
       onChange={k => {
-        setView(k)
+        setView(k as 'site' | 'enclosure')
         resetPage()
       }}
-      equal
     />
-  ) : undefined
+  ) : null
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px`, minWidth: 0 }}>
@@ -328,7 +329,8 @@ const PairingTab: React.FC<{ housing?: SpeciesHousing; animals?: AnimalRecord[] 
           view: Composition (multi, the kit SiteFilterSelect facet mode) + Site drop chips
           beside the expanding search — the old sideways-scrolling chip strip folds into
           the Composition sheet (same counts). */}
-      <ListHeaderCard title={multiSite ? undefined : 'Enclosures'} count={multiSite ? undefined : filtered.length} tabs={viewTabs}>
+      {viewTabs}
+      <ListHeaderCard title={multiSite ? undefined : 'Enclosures'} count={multiSite ? undefined : filtered.length}>
         {view === 'site' ? (
           <ListControls
             search={qSite}

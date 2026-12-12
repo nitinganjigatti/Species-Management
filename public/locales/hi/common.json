@@ -1,4 +1,12 @@
 {
+  "tags_module": {
+    "cites": "CITES",
+    "collapse_card": "संक्षिप्त करें",
+    "details_load_failed": "विवरण लोड नहीं हो सके",
+    "expand_card": "विस्तार करें",
+    "iucn": "IUCN",
+    "sci_name": "वैज्ञानिक नाम"
+  },
   "add": "जोड़ें",
   "edit": "संपादित करें",
   "save": "सहेजें",

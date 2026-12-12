@@ -1,6 +1,8 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
+import TagHistoryAnimalCard from 'src/components/tags/TagHistoryAnimalCard'
+import { appAge } from 'src/views/pages/species-management/mobile1/kit/AnimalCard'
 import { Avatar, Box, Button, Checkbox, Drawer, IconButton, TextField, Typography, Tooltip, useMediaQuery } from '@mui/material'
 import type { DrawerProps } from '@mui/material'
 import { useTheme, ThemeProvider, createTheme } from '@mui/material/styles'
@@ -1186,7 +1188,8 @@ export function TabRail<K extends string = string>({
    never disappear. Only the current value + labels live in shell state — the onChange
    stays in a ref, so re-publishing an identical spec never re-renders the shell. */
 export type HeaderSubTabsSpec = {
-  tabs: { key: string; label: string }[]
+  /** `count` = the live count after the label (kit TabRail grammar) — optional. */
+  tabs: { key: string; label: string; count?: number }[]
   value: string
   onChange: (k: string) => void
   /** Optional settings trigger — the shell pins a gear at the row's right end (the
@@ -1198,7 +1201,7 @@ const HeaderSubTabsCtx = React.createContext<{ publish: (s: HeaderSubTabsSpec | 
 
 /** Shell-side hook: owns the slot state and hands back [spec, providerValue]. */
 export const useHeaderSubTabsSlot = () => {
-  const [spec, setSpec] = useState<{ tabs: { key: string; label: string }[]; value: string; hasSettings: boolean } | null>(null)
+  const [spec, setSpec] = useState<{ tabs: { key: string; label: string; count?: number }[]; value: string; hasSettings: boolean } | null>(null)
   const onChangeRef = useRef<(k: string) => void>(() => undefined)
   const onSettingsRef = useRef<(() => void) | undefined>(undefined)
   const publish = React.useCallback((s: HeaderSubTabsSpec | null) => {
@@ -1216,7 +1219,7 @@ export const useHeaderSubTabsSlot = () => {
       prev.value === s.value &&
       prev.hasSettings === hasSettings &&
       prev.tabs.length === s.tabs.length &&
-      prev.tabs.every((t, i) => t.key === s.tabs[i].key && t.label === s.tabs[i].label)
+      prev.tabs.every((t, i) => t.key === s.tabs[i].key && t.label === s.tabs[i].label && t.count === s.tabs[i].count)
         ? prev
         : { tabs: s.tabs, value: s.value, hasSettings }
     )
@@ -1699,9 +1702,12 @@ export const ListHeaderCard: React.FC<{
   action?: React.ReactNode
   /** Tab rail under the title (kit TabRail, any variant). */
   tabs?: React.ReactNode
+  /** One control at the END of the tab line (e.g. the filter square when the view has no
+   *  other controls) — saves a whole control row holding a single button. */
+  tabsAction?: React.ReactNode
   /** The control row (kit ListControls). */
   children?: React.ReactNode
-}> = ({ title, count, action, tabs, children }) => (
+}> = ({ title, count, action, tabs, tabsAction, children }) => (
   <Box sx={{ ...skin.phoneCardSx, minWidth: 0, display: 'flex', flexDirection: 'column', gap: `${skin.CARD_PAD}px` }}>
     {(title != null || action) && (
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minWidth: 0, minHeight: action ? skin.CHIP_H : undefined }}>
@@ -1717,7 +1723,12 @@ export const ListHeaderCard: React.FC<{
         {action}
       </Box>
     )}
-    {tabs != null && tabs !== false && <Box sx={{ minWidth: 0 }}>{tabs}</Box>}
+    {tabs != null && tabs !== false && (
+      <Box sx={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: `${skin.GAP_SM}px` }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>{tabs}</Box>
+        {tabsAction}
+      </Box>
+    )}
     {children}
   </Box>
 )
@@ -2092,129 +2103,42 @@ export const AnimalIdCard: React.FC<{
       </Typography>
     ) : undefined)
 
+  // Mobile V1 (user call 2026-12-11): THE app animal card, frameless — this identity block
+  // sits inside other cards. A first row (Probable / topLine) rides above it.
+  const aidVal = identifiers.find(id => id.label === 'AID')?.value ?? identifiers[0]?.value ?? ''
+  const rest = identifiers.filter(id => id.value && id.label !== 'AID')
+  const local = rest[0] ?? (nameLine ? { label: 'Name', value: nameLine } : undefined)
+  void c
+  void photoPos
+  void size
+  void ageLine
+
   return (
-    // width 100% so the age/weight stat block can right-align inside table cells.
-    // A first row (topLine/probable) makes the stack 4 rows — the photo then TOP-aligns
-    // (user call 2026-09-11).
-    <Box sx={{ display: 'flex', alignItems: firstRow ? 'flex-start' : 'center', gap: 3, minWidth: 0, width: '100%' }}>
-      {/* identity block — photo or the mint placeholder with the logomark watermark */}
-      <Box
-        sx={{
-          position: 'relative',
-          width: size,
-          height: size,
-          flexShrink: 0,
-          borderRadius: '8px',
-          overflow: 'hidden',
-          backgroundColor: skin.CARD_PLACEHOLDER_BG
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0, width: '100%' }}>
+      {firstRow}
+      <TagHistoryAnimalCard
+        surface='bare'
+        showSite={!!site}
+        animal={{
+          animal_id: aidVal,
+          sex: tag === 'indetermined' ? 'indeterminate' : tag === 'group' || tag === 'mortality' ? '' : tag,
+          type: tag === 'group' ? 'group' : undefined,
+          total_animal: groupCount,
+          default_icon: photo,
+          local_identifier_name: local?.label,
+          local_identifier_value: local?.value,
+          user_enclosure_name: enclosure,
+          site_name: site
         }}
-      >
-        {photo ? (
-          <Box
-            component='img'
-            src={photo}
-            alt=''
-            sx={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: photoPos || 'center', display: 'block' }}
-          />
-        ) : (
-          // no-photo fallback: the logomark CENTERED in the mint block (user call 2026-09-02)
-          <Box
-            component='img'
-            src='/images/branding/Antz_logomark_h_color.svg'
-            alt=''
-            sx={{
-              position: 'absolute',
-              inset: 0,
-              m: 'auto',
-              width: Math.round(size * 0.5),
-              opacity: 0.5
-            }}
-          />
-        )}
-        {tag === 'mortality' ? (
-          // the REAL mortality badge asset (SVG/Mortality Badge.svg — "M" + icon on the
-          // maroon plate, straight from Figma), not a re-drawn letter chip
-          <Box
-            component='img'
-            src='/images/species/mortality-badge.svg'
-            alt='Mortality'
-            sx={{ position: 'absolute', top: 4, left: 4, height: 24, display: 'block' }}
-          />
-        ) : tag ? (
-          <Box
-            sx={{
-              position: 'absolute',
-              top: 4,
-              left: 4,
-              minWidth: 24,
-              height: 24,
-              px: tag === 'group' ? 1.25 : 0,
-              borderRadius: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: skin.ANIMAL_TAG[tag]
-            }}
-          >
-            <Typography sx={{ fontSize: skin.FS_SUB, fontWeight: 600, lineHeight: 1, color: '#ffffff', whiteSpace: 'nowrap' }}>
-              {tag === 'group' && groupCount != null ? `G ${groupCount}` : TAG_LETTER[tag]}
-            </Typography>
-          </Box>
-        ) : null}
-      </Box>
-
-      {/* identifier stack — primary bold navy, everything else the quiet dark green */}
-      <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
-        {firstRow}
-        {ids.map((id, i) => (
-          <Box key={id.label} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
-            <Typography
-              sx={{
-                fontSize: i === 0 ? CELL_FONT : '0.9375rem',
-                fontWeight: i === 0 ? 600 : 500,
-                color: i === 0 ? skin.CARD_ID_INK : c.OnSurfaceVariant
-              }}
-              noWrap
-            >
-              {id.label}: {id.value}
-            </Typography>
-            {i === 0 && titleExtra}
-          </Box>
-        ))}
-        {nameLine && (
-          <Typography sx={{ fontSize: '0.9375rem', fontWeight: 500, color: c.OnSurfaceVariant }} noWrap>
-            {nameLine}
-          </Typography>
-        )}
-        {/* ONE location line, enforced here (user call 2026-09-06 — the 3-row rule is a
-            COMPONENT guarantee, not caller discipline): site wins when both arrive. */}
-        {enclosure && !site && (
-          <Typography sx={{ fontSize: '0.9375rem', fontWeight: 500, color: c.OnSurfaceVariant }} noWrap>
-            Encl: {enclosure}
-          </Typography>
-        )}
-        {site && (
-          <Typography sx={{ fontSize: '0.9375rem', fontWeight: 500, color: c.OnSurfaceVariant }} noWrap>
-            Site: {site}
-          </Typography>
-        )}
-      </Box>
-
-      {/* age / weight stat block — right-aligned; each line only when it has a value */}
-      {(ageLine || weightLine) && (
-        <Box sx={{ ml: 'auto', pl: 2, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'right' }}>
-          {ageLine && (
-            <Typography sx={{ fontSize: CELL_FONT, fontWeight: 500, color: c.OnSurfaceVariant, whiteSpace: 'nowrap' }}>
-              {ageLine}
-            </Typography>
-          )}
-          {weightLine && (
-            <Typography sx={{ fontSize: '0.9375rem', color: c.neutralSecondary, whiteSpace: 'nowrap' }}>
-              {weightLine} kg
-            </Typography>
-          )}
-        </Box>
-      )}
+        info={{
+          age: appAge(age),
+          weight: weightLine ? { latest_weight: weightLine, latest_weight_unit: 'kg', weight_measured_recently: 1 } : null,
+          identifiers: rest.slice(1).map(id => ({ name: id.label, value: id.value })),
+          cites: null,
+          iucn: null
+        }}
+        trailing={titleExtra ?? undefined}
+      />
     </Box>
   )
 }
@@ -2345,62 +2269,51 @@ export const AnimalCardRow: React.FC<{
   const heroPhoto = React.useContext(HeroPhotoContext)
   const s = synthAnimalIdentity(aid)
 
-  // Mobile V1 phone row (390px): the card + trailing chip(s) + chevron share the TOP line;
-  // meta lines drop BELOW the card at full width (left-aligned, wrapping) instead of
-  // squeezing a right-hand column beside a 75px photo card.
+  // Mobile V1 (user call 2026-12-11): every animal listing uses THE app animal card —
+  // the web port of mobile's NewAnimalCustomCard (components/tags/TagHistoryAnimalCard),
+  // collapsed row + tap-the-photo expand. `trailing` rides the card's right slot (mobile
+  // customRightIcon), `meta` its under-the-rows lines (mobile bottomLabel). Site shows only
+  // when the caller passes it (callers pass it only when the list spans >1 site).
+  const ids = (identifiers ?? s.identifiers).filter(id => id.value && id.label !== 'AID' && id.value !== aid)
+  const local = ids[0] ?? (name ? { label: 'Name', value: name } : undefined)
+  const t = tag ?? s.tag
+  const kg = String(weight ?? '').trim().replace(/\s*kgs?\.?$/i, '').trim()
+  void size
+  void chevron
+
   return (
-    <Box
+    <Box sx={{ mb: last ? 0 : `${skin.GAP_SM}px`, minWidth: 0 }}>
+    <TagHistoryAnimalCard
+      surface='paper'
       onClick={onClick}
-      sx={{
-        py: `${skin.CARD_PAD}px`,
-        minWidth: 0,
-        borderBottom: last ? 'none' : `0.5px solid ${c.OutlineVariant}`,
-        ...(onClick ? { cursor: 'pointer', '&:hover': { backgroundColor: c.Surface } } : {})
+      showSite={!!site}
+      animal={{
+        animal_id: aid,
+        sex: t === 'indetermined' ? 'indeterminate' : t === 'group' || t === 'mortality' ? '' : t,
+        type: t === 'group' ? 'group' : undefined,
+        default_icon: s.hasPhoto ? heroPhoto?.src : undefined,
+        local_identifier_name: local?.label,
+        local_identifier_value: local?.value,
+        user_enclosure_name: enclosure ?? s.enclosure,
+        site_name: site
       }}
-    >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <AnimalIdCard
-            identifiers={identifiers ?? s.identifiers}
-            // HARD RULE, enforced at the COMPONENT (user call 2026-09-06 — callers kept
-            // leaking a 4-row card): ONE location line only. A row that carries `site`
-            // NEVER shows an enclosure (and the synth backfill is blocked); enclosure
-            // renders only when no site rides the row. Default size = the 75px minimal
-            // card — sheet lists are ALWAYS the minimal card.
-            enclosure={site ? undefined : identifiers ? enclosure : enclosure ?? s.enclosure}
-            site={site}
-            tag={tag ?? s.tag}
-            titleExtra={titleExtra}
-            name={name}
-            age={age}
-            weight={weight}
-            photo={s.hasPhoto ? heroPhoto?.src : undefined}
-            photoPos={heroPhoto?.bgPos}
-            size={size}
-          />
-        </Box>
-        {trailing != null && (
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 1, flexShrink: 0, maxWidth: '40%', minWidth: 0 }}>
+      info={{
+        age: appAge(age),
+        weight: kg ? { latest_weight: kg, latest_weight_unit: 'kg', weight_measured_recently: 1 } : null,
+        identifiers: ids.slice(1).map(id => ({ name: id.label, value: id.value })),
+        cites: null,
+        iucn: null
+      }}
+      trailing={
+        titleExtra != null || trailing != null ? (
+          <>
+            {titleExtra}
             {trailing}
-          </Box>
-        )}
-        {chevron && onClick && <Icon icon='mdi:chevron-right' fontSize='1.25rem' color={c.Outline} style={{ flexShrink: 0 }} />}
-      </Box>
-      {meta != null && (
-        <Box
-          sx={{
-            mt: 2,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'flex-start',
-            gap: 0.5,
-            minWidth: 0,
-            '& .MuiTypography-root': { textAlign: 'left', whiteSpace: 'normal', overflowWrap: 'anywhere' }
-          }}
-        >
-          {meta}
-        </Box>
-      )}
+          </>
+        ) : undefined
+      }
+      footer={meta}
+    />
     </Box>
   )
 }

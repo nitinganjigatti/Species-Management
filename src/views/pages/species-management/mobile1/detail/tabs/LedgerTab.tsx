@@ -8,7 +8,7 @@
 //    Scoping (user call 2026-09-10): the three header dropdowns (Site / Event / Duration)
 //    collapsed into ONE standard Filters trigger → SpeciesFilterSheet (the Population
 //    anatomy); applied picks ride as FilterChips above the table. Site applies to BOTH
-//    sub-tabs, Event + Duration to the statement only (Reconciliation is all-time).
+//    sub-tabs, Duration + Event + Site on BOTH sub-tabs (user call 2026-12-11).
 //    Specific Date / Date Range are Duration facet options — their pill pickers appear
 //    beside the Filters button once picked.
 // 2. RECONCILIATION — the gender-wise grid (M · F · UD · ID · G · Total), ALWAYS ALL
@@ -27,7 +27,7 @@
 // Site in the sheet, counted on the badge — no chip row). Statement rows → kit FigureCard
 // (event chip + date/context lines, the animals figure signed + toned by direction).
 // Reconciliation → one card per line, Closing Stock (the verdict) FIRST, each with the
-// M · F · UD · ID · G split as tappable kit SplitCells (same drills, same counts).
+// sex chips (kit StockCards: StockHero + one EventCard per event — user design 2026-12-11).
 
 import React, { useMemo, useState } from 'react'
 import { Box, Typography } from '@mui/material'
@@ -44,6 +44,7 @@ import {
   FilterChip,
   IconSquare,
   ListHeaderCard,
+  HeaderSubTabs,
   OptionSheet,
   RowMetaText,
   SHEET_PX,
@@ -52,8 +53,8 @@ import {
   synthAnimalIdentity
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
-import { ChipControls, FigureCard, SplitCells } from 'src/views/pages/species-management/mobile1/kit/FigureCard'
-import type { SplitCell } from 'src/views/pages/species-management/mobile1/kit/FigureCard'
+import { ChipControls, FigureCard } from 'src/views/pages/species-management/mobile1/kit/FigureCard'
+import { EventCard, StockHero } from 'src/views/pages/species-management/mobile1/kit/StockCards'
 import type { AnimalCardId, AnimalTagKind } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
 import SpeciesFilterSheet from 'src/views/pages/species-management/mobile1/SpeciesFilterSheet'
@@ -90,6 +91,8 @@ interface DrillFilter {
   preset: LedgerPreset
   /** Statement-row scope (that row's day) — always a removable CHIP, never a facet. */
   day?: Date
+  /** Reconciliation under a Date Range — the drill lists exactly the window's events. */
+  range?: [Date, Date]
   /** Stock mode: the membership list at a boundary (Event facet omitted). */
   stock?: 'opening' | 'closing'
 }
@@ -167,7 +170,7 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
   const all = useMemo(() => animals || [], [animals])
   const events = useMemo(() => deriveLedgerEvents(all), [all])
 
-  // Duration scopes the STATEMENT only — Reconciliation is always All Time (user call).
+  // Duration + Event + Site scope BOTH sub-tabs (user call 2026-12-11 — was all-time only).
   const [subTab, setSubTab] = useState<'ledger' | 'recon'>('ledger')
   // Time scope (user calls 2026-09-09): the presets PLUS Specific Date (one day) and
   // Date Range (from–to) — the two picker modes ride the same control.
@@ -182,8 +185,19 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
   const sites = useMemo(() => Array.from(new Set(all.map(a => a.site).filter(Boolean))).sort() as string[], [all])
   const multiSite = sites.length > 1
 
-  // Reconciliation math — ALL TIME always: opening = the 0 baseline, closing = today.
-  const led = useMemo(() => computeLedger(events, 'all', siteSel), [events, siteSel])
+  // Reconciliation math follows the Duration (user call 2026-12-11): a preset → opening at
+  // its start, closing today; Specific Date / Date Range → opening at the window's start,
+  // closing at its end. An unfinished pick falls back to All Time (opening = 0 baseline).
+  const reconWindow = useMemo(() => {
+    const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+    const dayEnd = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999)
+    if (timeMode === 'day' && dayPick) return { start: dayStart(dayPick), end: dayEnd(dayPick) }
+    if (timeMode === 'range' && rangePick[0] && rangePick[1]) return { start: dayStart(rangePick[0]), end: dayEnd(rangePick[1]) }
+
+    return undefined
+  }, [timeMode, dayPick, rangePick])
+  const reconPreset: LedgerPreset = timeMode === 'preset' ? preset : 'all'
+  const led = useMemo(() => computeLedger(events, reconPreset, siteSel, new Date(), reconWindow), [events, reconPreset, siteSel, reconWindow])
   const periodLabel = LEDGER_PRESETS.find(p => p.key === preset)!.label
 
   /* ── drill state = a FILTER OBJECT — rows recompute live from events ── */
@@ -238,6 +252,7 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
             return false
           }
           if (f.day && !sameDay(r.date, f.day)) return false
+          if (f.range && (r.date < f.range[0] || r.date > f.range[1])) return false
 
           return true
         })
@@ -246,12 +261,21 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
     [events]
   )
 
-  // Reconciliation entries open ALL-TIME drills (their numbers are all-time — the
-  // list must match); a statement row pins its DAY as a chip, so no duration rides.
+  // Reconciliation entries drill over the SAME window as their numbers (the list must
+  // match): preset → that preset; Specific Date → the day chip; Date Range → the range.
+  // A statement row pins its DAY as a chip, so no duration rides.
+  const windowDrill = (): Partial<DrillFilter> =>
+    timeMode === 'day' && dayPick
+      ? { preset: 'all', day: dayPick }
+      : reconWindow
+      ? { preset: 'all', range: [reconWindow.start, reconWindow.end] }
+      : { preset: reconPreset }
   const kindDrill = (kind: LedgerEventKind, cls?: LedgerClass) =>
-    openDrill({ kinds: [kind], classes: cls ? [cls] : [], preset: 'all' })
+    openDrill({ kinds: [kind], classes: cls ? [cls] : [], ...windowDrill() })
+  // Stock lists are membership TODAY — only true when the window ends today (presets).
+  const stockDrillable = !reconWindow
   const stockDrill = (boundary: 'opening' | 'closing', cls?: LedgerClass) =>
-    openDrill({ stock: boundary, classes: cls ? [cls] : [], preset: 'all' })
+    openDrill({ stock: boundary, classes: cls ? [cls] : [], preset: reconPreset })
   // A transaction row drills to its records: the kind + that day pinned as chips.
   const rowDrill = (r: TransactionRow) => openDrill({ kinds: [r.kind], day: r.date, preset: 'all' })
 
@@ -325,9 +349,6 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
       ? [{ key: 'site', label: 'Site', options: sites.map(s => ({ value: s, label: s, count: evOnly(txFor(durValue, [s])).length })) }]
       : []
 
-    // Reconciliation is all-time and event-free — only the Site scope touches it.
-    if (subTab === 'recon') return siteSection
-
     return [
       {
         key: 'event',
@@ -345,7 +366,6 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
   const applyStmtFilters = (sel: Record<string, string[]>) => {
     const siteNext = sel.site || []
     setSiteSel(siteNext)
-    if (subTab === 'recon') return
     // site scope gone → direction goes with it (the drill's folding rule)
     const evNext = Array.from(
       new Set(
@@ -359,7 +379,7 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
 
   const stmtSelected = { event: eventSel, site: siteSel }
   const durDefault = timeMode === 'preset' && preset === 'last_1y'
-  const stmtFilterCount = (subTab === 'ledger' ? eventSel.length : 0) + siteSel.length
+  const stmtFilterCount = eventSel.length + siteSel.length
 
   const durChipLabel =
     timeMode === 'day'
@@ -454,70 +474,21 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
   interface ReconRow {
     id: string
     label: string
-    anchor?: boolean
-    boundary?: 'opening' | 'closing'
     kind?: LedgerEventKind
     byClass: ClassCounts
     total: number
   }
 
-  const openingRow: ReconRow = { id: 'opening', label: 'Opening Stock', anchor: true, boundary: 'opening', byClass: led.opening, total: led.openingTotal }
-  const closingRow: ReconRow = { id: 'closing', label: 'Closing Stock', anchor: true, boundary: 'closing', byClass: led.closing, total: led.closingTotal }
-  const flowRows: ReconRow[] = [
-    ...led.addRows.map(r => ({ id: `add-${r.kind}`, label: EVENT_LABEL[r.kind], kind: r.kind, byClass: r.byClass, total: r.total })),
-    ...led.cutRows.map(r => ({ id: `cut-${r.kind}`, label: EVENT_LABEL[r.kind], kind: r.kind, byClass: r.byClass, total: r.total }))
-  ]
+  // Reclass only moves animals BETWEEN sexes (net 0) — neither an addition nor a reduction.
+  const reclassRows: ReconRow[] = led.addRows
+    .filter(r => r.kind === 'reclass')
+    .map(r => ({ id: 'reclass', label: EVENT_LABEL[r.kind], kind: r.kind, byClass: r.byClass, total: 0 }))
+  const addFlow: ReconRow[] = led.addRows.filter(r => r.kind !== 'reclass').map(r => ({ id: `add-${r.kind}`, label: EVENT_LABEL[r.kind], kind: r.kind, byClass: r.byClass, total: r.total }))
+  const cutFlow: ReconRow[] = led.cutRows.map(r => ({ id: `cut-${r.kind}`, label: EVENT_LABEL[r.kind], kind: r.kind, byClass: r.byClass, total: r.total }))
 
   // Colour = the KIND of number (unchanged rule): green addition · coral reduction ·
   // grey stock baseline · navy = the Closing verdict.
   const toneInk = (v: number) => (v >= 0 ? skin.LIST_GREEN : skin.strokeOf(cc.Tertiary))
-
-  const classCells = (row: ReconRow): SplitCell[] =>
-    LEDGER_CLASSES.map(c => {
-      const v = row.byClass[c]
-      if (row.anchor) {
-        return {
-          key: c,
-          label: CLASS_SHORT[c],
-          value: v > 0 ? v : 0,
-          color: row.boundary === 'closing' ? skin.CARD_ID_INK : skin.TONE_TYPE.neutral,
-          onClick: () => stockDrill(row.boundary!, c)
-        }
-      }
-
-      return { key: c, label: CLASS_SHORT[c], value: v === 0 ? 0 : signed(v), color: toneInk(v), onClick: () => kindDrill(row.kind!, c) }
-    })
-
-  const reconCard = (row: ReconRow) => {
-    const closing = row.boundary === 'closing'
-    // Reclass only moves animals between classes — its total is a silence, never a figure.
-    const totalLive = row.anchor ? row.total > 0 : row.total !== 0 && row.kind !== 'reclass'
-    const figure = !totalLive ? '—' : row.anchor ? row.total.toLocaleString() : signed(row.total)
-    const figureColor = !totalLive ? skin.DASH_INK : closing ? skin.CARD_ID_INK : row.anchor ? skin.TONE_TYPE.neutral : toneInk(row.total)
-    // Opening is the all-time 0 baseline — nothing behind it to list.
-    const open = closing ? () => stockDrill('closing') : row.kind ? () => kindDrill(row.kind!) : undefined
-
-    return (
-      <FigureCard
-        key={row.id}
-        title={row.label}
-        figure={figure}
-        figureColor={figureColor}
-        onClick={open}
-        details={<SplitCells cells={classCells(row)} />}
-        // the Closing verdict keeps its teal panel (now the whole card): theme antzInfoLight
-        // (#AFEFEB @ 30%) laid over the card's white — the same flattened tint, no hex here
-        sx={
-          closing
-            ? {
-                backgroundColor: 'common.white',
-                backgroundImage: (t: any) => `linear-gradient(${t.palette.customColors.antzInfoLight}, ${t.palette.customColors.antzInfoLight})`
-              }
-            : undefined
-        }
-      />
-    )
-  }
 
   /* ── drill sheet — rows, chips, facets ── */
 
@@ -615,30 +586,31 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
   /* ── the two views: Ledger (the statement) | Reconciliation — underline tabs in the
      ONE white header card; its control row under them ── */
 
+  // Secondary tabs dock under the main tab rail (kit HeaderSubTabs — the Medical grammar).
   const viewTabs = (
-    <TabRail
+    <HeaderSubTabs
       tabs={[
-        { key: 'ledger' as const, label: 'Ledger', count: stmt.total },
-        { key: 'recon' as const, label: 'Reconciliation' }
+        { key: 'ledger', label: 'Ledger', count: stmt.total },
+        { key: 'recon', label: 'Reconciliation' }
       ]}
       value={subTab}
-      onChange={setSubTab}
-      equal
+      onChange={k => setSubTab(k as 'ledger' | 'recon')}
     />
   )
 
-  const stmtControls =
-    subTab === 'ledger' ? (
-      <ChipControls onFilter={() => setStmtFiltersOpen(true)} filterCount={stmtFilterCount}>
-        {periodChip}
-      </ChipControls>
-    ) : multiSite ? (
-      <ChipControls onFilter={() => setStmtFiltersOpen(true)} filterCount={stmtFilterCount} />
-    ) : null
+  // Both sub-tabs carry the same control row: Duration chip + the filter square (Event + Site).
+  const stmtControls = (
+    <ChipControls onFilter={() => setStmtFiltersOpen(true)} filterCount={stmtFilterCount}>
+      {periodChip}
+    </ChipControls>
+  )
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px`, minWidth: 0 }}>
-      <ListHeaderCard tabs={viewTabs}>{stmtControls}</ListHeaderCard>
+      {viewTabs}
+      <ListHeaderCard>
+        {stmtControls}
+      </ListHeaderCard>
 
       {subTab === 'ledger' ? (
         <>
@@ -663,12 +635,69 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
           <CardPager total={stmt.total} paginationModel={stmt.paginationModel} onChange={stmt.setPaginationModel} />
         </>
       ) : (
-        // Phone: the answer first — Closing Stock (the verdict) leads, then the working
-        // that reaches it: Opening → additions → reductions.
-        <CardList>
-          {reconCard(closingRow)}
-          {reconCard(openingRow)}
-          {flowRows.map(reconCard)}
+        // Direction A (Fable, user pick 2026-12-11): the verdict first — Closing Stock the ONE
+        // big figure — then Opening as a quiet line (the all-time 0 baseline, no card), then
+        // what built it: ADDITIONS and REDUCTIONS, one card each, one row per event.
+        // User design 2026-12-11: StockHero (the verdict + sex bar + In / Out / Net), then ONE
+        // card per event — title + total, inset light divider, sex chips. Additions, then
+        // reductions; Sex Reclassified last in neutral (it moves animals between sexes, net 0).
+        <CardList empty='No movements recorded'>
+          <StockHero
+            label='Closing Stock'
+            figure={led.closingTotal.toLocaleString()}
+            figureColor={led.closingTotal > 0 ? skin.CARD_ID_INK : skin.DASH_INK}
+            onClick={stockDrillable && led.closingTotal > 0 ? () => stockDrill('closing') : undefined}
+            empty={led.additionsTotal || led.reductionsTotal ? 'No animals held' : 'No movements recorded'}
+            parts={LEDGER_CLASSES.map(c => ({ key: c, label: CLASS_SHORT[c], value: led.closing[c], onClick: stockDrillable ? () => stockDrill('closing', c) : undefined }))}
+            stats={
+              led.additionsTotal || led.reductionsTotal
+                ? [
+                    { key: 'in', label: 'In', value: led.additionsTotal ? signed(led.additionsTotal) : 0, color: skin.LIST_GREEN },
+                    { key: 'out', label: 'Out', value: led.reductionsTotal ? signed(-led.reductionsTotal) : 0, color: toneInk(-1) },
+                    {
+                      key: 'net',
+                      label: 'Net',
+                      value: led.closingTotal - led.openingTotal === 0 ? '0' : signed(led.closingTotal - led.openingTotal),
+                      color: skin.CARD_ID_INK
+                    }
+                  ]
+                : undefined
+            }
+          />
+          {/* the Event filter picks which event cards show — the hero stays the true stock */}
+          {[...addFlow, ...cutFlow]
+            .filter(r => r.total !== 0 && (!eventSel.length || eventSel.includes(r.label)))
+            .map(r => (
+              <EventCard
+                key={r.id}
+                title={r.label}
+                figure={signed(r.total)}
+                figureColor={toneInk(r.total)}
+                onClick={() => kindDrill(r.kind!)}
+                chips={LEDGER_CLASSES.filter(c => r.byClass[c] !== 0).map(c => ({
+                  key: c,
+                  label: CLASS_SHORT[c],
+                  value: Math.abs(r.byClass[c]).toLocaleString(),
+                  onClick: () => kindDrill(r.kind!, c)
+                }))}
+              />
+            ))}
+          {reclassRows
+            .filter(r => LEDGER_CLASSES.some(c => r.byClass[c] !== 0) && (!eventSel.length || eventSel.includes(r.label)))
+            .map(r => (
+              <EventCard
+                key={r.id}
+                title={r.label}
+                figure={null}
+                onClick={() => kindDrill(r.kind!)}
+                chips={LEDGER_CLASSES.filter(c => r.byClass[c] !== 0).map(c => ({
+                  key: c,
+                  label: CLASS_SHORT[c],
+                  value: signed(r.byClass[c]),
+                  onClick: () => kindDrill(r.kind!, c)
+                }))}
+              />
+            ))}
         </CardList>
       )}
 

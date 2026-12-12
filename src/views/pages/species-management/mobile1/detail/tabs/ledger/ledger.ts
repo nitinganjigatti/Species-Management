@@ -421,10 +421,14 @@ export const computeLedger = (
   preset: LedgerPreset,
   /** Site scope — MULTI-select (2026-09-04); empty/null = all sites. */
   sites: string[] | null,
-  now = new Date()
+  now = new Date(),
+  /** Explicit window (Specific Date / Date Range): opening = stock at `start`, closing =
+   *  stock at `end` — overrides the preset's start; events after `end` never apply. */
+  window?: { start: Date; end: Date }
 ): LedgerComputed => {
   const universe = resolveEvents(all, sites)
-  const rangeStart = presetStart(preset, now)
+  const rangeStart = window ? window.start : presetStart(preset, now)
+  const rangeEnd = window ? window.end : null
   const cumulative = preset !== 'last_1y'
 
   const counts = zeroCounts()
@@ -470,6 +474,8 @@ export const computeLedger = (
   const seasonal: MonthBucket[] = MONTHS_3.map((label, monthIndex) => ({ label, monthIndex, adds: 0, cuts: 0 }))
 
   universe.forEach(e => {
+    // events are chronological — past the window's end nothing more applies
+    if (rangeEnd && e.date > rangeEnd) return
     const inRange = rangeStart === null || e.date >= rangeStart
     if (!openingTaken && inRange) {
       // first in-range event — freeze the opening balance

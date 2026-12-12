@@ -52,6 +52,7 @@ import {
 import type { AnimalCardId, CardIdentityValue, ColumnPref } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
 import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
+import AnimalCard, { AnimalCardScope } from 'src/views/pages/species-management/mobile1/kit/AnimalCard'
 import { SortButton } from 'src/views/pages/species-management/mobile1/list/SortSheet'
 
 interface PopulationTabProps {
@@ -483,46 +484,32 @@ const PopulationTab: React.FC<PopulationTabProps> = ({ animals, totalAnimals }) 
 
   const shownFields = colPrefs.filter(p => p.on && COL_LABELS[p.key])
 
+  // THE Mobile V1 animal card (kit AnimalCard — the app's card reused as it is).
   const animalCard = (a: AnimalRecord) => (
-    <CardListItem key={a.antzId} sx={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-      {/* TABLE-VIEW minimal card (user calls 2026-09-05): EXACTLY 3 text rows. */}
-      <AnimalIdCard
-        identifiers={cardIdentifiers(a, cardId)}
-        {...locLine(a)}
-        tag={tagOf(a.gender)}
-        name={a.name && a.name !== a.antzId ? a.name : undefined}
-        size={75}
-        photo={synthAnimalIdentity(a.antzId).hasPhoto ? heroPhoto?.src : undefined}
-        photoPos={heroPhoto?.bgPos}
-      />
-      {shownFields.length > 0 && (
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: `${skin.CARD_PAD}px`, rowGap: '8px' }}>
-          {shownFields.map(f => (
-            <Box key={f.key} sx={{ minWidth: 0 }}>
-              <Typography sx={{ ...skin.subSx, ...skin.ellipsisSx }}>{COL_LABELS[f.key]}</Typography>
-              {fieldValue(f.key, a)}
-            </Box>
-          ))}
-        </Box>
-      )}
-    </CardListItem>
+    <AnimalCard
+      key={a.antzId}
+      animal={a}
+      identifiers={cardIdentifiers(a, cardId)}
+      photo={synthAnimalIdentity(a.antzId).hasPhoto ? heroPhoto?.src : undefined}
+    />
   )
 
   /* ── controls ───────────────────────────────────────────────────────────── */
 
-  const siteFilterCtl = multiSite && (
-    // THE standard site dropdown (2026-09-02): bottom-sheet picker with per-site counts.
-    <SiteFilterSelect
-      fill
-      sites={sites.map(name => ({ site: name, caption: `${all.filter(a => a.site === name).length.toLocaleString()} animals` }))}
-      value={site}
-      onChange={v => setSite(v)}
-      allCaption={`${all.length.toLocaleString()} animals`}
-    />
-  )
+  // Site lives INSIDE the filter sheet (user call 2026-12-11) — a single-choice section on
+  // top, counted per site; Sex / Enclosure / Age band / Chipped follow.
+  const siteSection = multiSite
+    ? [
+        {
+          key: 'site',
+          label: 'Site',
+          single: true,
+          options: sites.map(name => ({ value: name, label: name, count: all.filter(a => a.site === name).length }))
+        }
+      ]
+    : []
 
   // Card Settings — the card-field picker (+ card identity): a 40px icon in the title row.
-  const settingsBtn = <IconSquare icon='mdi:cog-outline' onClick={() => setColsOpen(true)} ariaLabel='Card settings' />
 
   const sortValue = `${table.sortModel[0]?.field}:${table.sortModel[0]?.sort}`
   const sortCtl = (
@@ -542,14 +529,16 @@ const PopulationTab: React.FC<PopulationTabProps> = ({ animals, totalAnimals }) 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
       {/* Top block: title row (title + Card Settings) → the ONE controls row */}
-      <ListHeaderCard title='Animals' count={table.total} action={settingsBtn}>
+      <ListHeaderCard title='Animals' count={table.total}>
         <ListControls search={q} onSearch={setQ} searchPlaceholder='Search animals…' onFilter={() => setSheetOpen(true)} filterCount={filterCount}>
-          {siteFilterCtl}
           {sortCtl}
         </ListControls>
       </ListHeaderCard>
 
-      <CardList empty='No animals match your filters'>{table.rows.map(a => animalCard(a))}</CardList>
+      {/* site-row rule lives in the kit: the scope is the FULL filtered list, not the page */}
+      <AnimalCardScope animals={filtered}>
+        <CardList empty='No animals match your filters'>{table.rows.map(a => animalCard(a))}</CardList>
+      </AnimalCardScope>
 
       <CardPager total={table.total} paginationModel={table.paginationModel} onChange={table.setPaginationModel} />
 
@@ -564,25 +553,14 @@ const PopulationTab: React.FC<PopulationTabProps> = ({ animals, totalAnimals }) 
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
         title='Filters'
-        sections={facets}
-        selected={extra}
-        onApply={setExtra}
+        sections={[...siteSection, ...facets]}
+        selected={{ ...extra, site: site ? [site] : [] }}
+        onApply={sel => {
+          const { site: sitePick, ...rest } = sel
+          setSite(sitePick?.length ? sitePick[sitePick.length - 1] : null)
+          setExtra(rest)
+        }}
         onClearAll={() => setSite(null)}
-      />
-
-      {/* Settings — columns (choose + order) AND card identity, saved per user */}
-      <ColumnSettingsSheet
-        open={colsOpen}
-        onClose={() => setColsOpen(false)}
-        labels={COL_LABELS}
-        value={colPrefs}
-        defaults={DEFAULT_COLS}
-        identityOptions={CARD_IDENTITY_OPTIONS}
-        identity={cardId}
-        identityDefaults={DEFAULT_CARD_IDENTITY}
-        title='Card Settings'
-        noun='Fields'
-        onApply={applyPrefs}
       />
 
       {/* Tag details — the ANIMAL CARD here is the clickable thing (chevron), leading
