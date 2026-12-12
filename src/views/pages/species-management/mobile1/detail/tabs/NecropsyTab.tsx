@@ -168,7 +168,7 @@ const NecropsyTab: React.FC<NecropsyTabProps> = ({ lifecycle }) => {
      grid, same colours / weights per field as the old cells ───────────────────── */
 
   // Card shows site only when the visible list spans >1 site (hard site rule).
-  const cardShowsSite = multiSite && !site
+  const cardShowsSite = !site
 
   const fieldsOf = (r: (typeof data)[number]): DeathField[] => [
     { key: 'd', label: 'Date of Death', value: <DeathDateValue date={r.date} aid={r.aid} d={r.d} /> },

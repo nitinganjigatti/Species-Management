@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import TagHistoryAnimalCard from 'src/components/tags/TagHistoryAnimalCard'
-import { appAge } from 'src/views/pages/species-management/mobile1/kit/AnimalCard'
+import { appAge, useSitePicked } from 'src/views/pages/species-management/mobile1/kit/AnimalCard'
 import { Avatar, Box, Button, Checkbox, Drawer, IconButton, TextField, Typography, Tooltip, useMediaQuery } from '@mui/material'
 import type { DrawerProps } from '@mui/material'
 import { useTheme, ThemeProvider, createTheme } from '@mui/material/styles'
@@ -1054,6 +1054,10 @@ export const YearLinesChart: React.FC<{
      line under it that fades in over 280ms.
    · 'pill' (detail-level status / class rails, sheet tabs): the picked tab fills
      slate-navy with white ink; resting tabs are bare ink. 44px tall, 8px corners.
+   · 'segment' (user call 2026-12-12, the GRC Schedule-task "One time | Recurring"
+     switch): a quiet grey TRACK, 4px inside it, always EQUAL cells; the picked cell fills
+     slate-navy with white ink. THE in-card view switch (ChartSlot views) — a choice
+     between sibling views of one card, not navigation.
    Both: ONE row that scrolls sideways (the tab-rail exception), optional count after the
    label (tabular-nums), `equal` shares the width in equal cells instead of scrolling,
    `inset` pads the rail's ends and bleeds it out by the same amount (so tabs slide out
@@ -1066,19 +1070,22 @@ export function TabRail<K extends string = string>({
   value,
   onChange,
   variant = 'underline',
-  equal = false,
+  equal: equalProp = false,
   inset = 0
 }: {
   tabs: TabRailItem<K>[]
   value: K
   onChange: (k: K) => void
-  variant?: 'underline' | 'pill'
+  variant?: 'underline' | 'pill' | 'segment'
   /** Tabs share the row in equal cells (labels ellipsize) instead of scrolling. */
   equal?: boolean
   /** Horizontal padding (px) at the rail's ends, bled out of the parent by the same amount. */
   inset?: number
 }) {
-  const pill = variant === 'pill'
+  const seg = variant === 'segment'
+  // segment wears the pill's filled cells, on a track, always in equal shares
+  const pill = variant === 'pill' || seg
+  const equal = equalProp || seg
   const countOf = (t: TabRailItem<K>) =>
     t.count == null ? null : typeof t.count === 'number' ? t.count.toLocaleString() : t.count
 
@@ -1089,14 +1096,18 @@ export function TabRail<K extends string = string>({
         position: 'relative',
         display: 'flex',
         alignItems: 'stretch',
-        gap: equal ? 0 : '8px',
+        gap: seg ? '4px' : equal ? 0 : '8px',
         flexWrap: 'nowrap',
         overflowX: equal ? 'hidden' : 'auto',
         scrollbarWidth: 'none',
         '&::-webkit-scrollbar': { display: 'none' },
         WebkitOverflowScrolling: 'touch',
         ...(inset ? { mx: `-${inset}px`, px: `${inset}px` } : {}),
-        ...(pill ? { py: '4px' } : { boxShadow: `inset 0 -1px 0 ${skin.TAB_HAIR}` })
+        ...(seg
+          ? { p: '4px', bgcolor: skin.FIELD_BG, borderRadius: `${skin.RADIUS}px` }
+          : pill
+          ? { py: '4px' }
+          : { boxShadow: `inset 0 -1px 0 ${skin.TAB_HAIR}` })
       }}
     >
       {tabs.map(t => {
@@ -1301,6 +1312,10 @@ export const SearchPill: React.FC<{
 
   if (expand) {
     const size = skin.CHIP_H
+    // No chips in the row → nothing to grow over: the field stays OPEN at full width
+    // (never a lone 40px square in an empty row).
+    const solo = React.Children.toArray(children).length === 0
+    const shown = open || solo
     const close = () => {
       onChange('')
       setOpen(false)
@@ -1310,15 +1325,19 @@ export const SearchPill: React.FC<{
       <Box sx={{ position: 'relative', flex: '1 1 auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: '8px', ...sx }}>
         {/* the row's chips — faded + inert while the field covers them */}
         <Box
-          aria-hidden={open}
+          aria-hidden={shown}
           sx={{
             flex: '1 1 auto',
             minWidth: 0,
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            opacity: open ? 0 : 1,
-            pointerEvents: open ? 'none' : 'auto',
+            opacity: shown ? 0 : 1,
+            pointerEvents: shown ? 'none' : 'auto',
+            // THE row rule, enforced HERE (user call 2026-12-12): every chip in the row gets an
+            // equal, fixed share whether or not its caller passed `fill` — a pick never moves widths.
+            '& > *': { flex: '1 1 0', minWidth: 0, maxWidth: 'none' },
+            '& > [role="button"]': { justifyContent: 'space-between' },
             transition: skin.phoneTransition(['opacity'])
           }}
         >
@@ -1332,7 +1351,7 @@ export const SearchPill: React.FC<{
             top: 0,
             right: 0,
             height: size,
-            width: open ? '100%' : `${size}px`,
+            width: shown ? '100%' : `${size}px`,
             zIndex: 2,
             display: 'flex',
             alignItems: 'center',
@@ -1345,7 +1364,7 @@ export const SearchPill: React.FC<{
             '&:focus-within': { boxShadow: `0 0 0 2px ${skin.FOCUS_RING}` }
           }}
         >
-          {open ? (
+          {shown ? (
             <>
               <Box sx={{ width: size - 2, flexShrink: 0, display: 'grid', placeItems: 'center' }}>
                 <Icon icon='mdi:magnify' fontSize={20} color={skin.CHIP_INK} />
@@ -1373,7 +1392,7 @@ export const SearchPill: React.FC<{
                   '&::placeholder': { color: skin.NEUTRAL_SEC, opacity: 1 }
                 }}
               />
-              <Box
+              {(!solo || !!value) && <Box
                 role='button'
                 aria-label='Close search'
                 // mousedown keeps the input from blurring first (blur-while-empty would fold it)
@@ -1382,7 +1401,7 @@ export const SearchPill: React.FC<{
                 sx={{ width: size - 2, height: size - 2, flexShrink: 0, display: 'grid', placeItems: 'center', cursor: 'pointer' }}
               >
                 <Icon icon='mdi:close' fontSize={20} color={skin.CHIP_INK} />
-              </Box>
+              </Box>}
             </>
           ) : (
             <Box
@@ -1458,19 +1477,21 @@ export const ControlsRow: React.FC<{ children: React.ReactNode; sx?: Record<stri
 /* ── DropChip — THE dropdown trigger (Mobile V1 2026-12-09, the antz app's TaskChoiceChip
    variant 'drop'): 40px, 8px corners, label + ▾ at the end. Unset = mint fill + ink;
    set = slate-navy fill + white ink, the label showing the pick; fill/ink move over 280ms.
-   `fill` = shares its row with the other chips by label width (flex 1 1 auto, ▾ pinned
-   right); labels ellipsize, never wrap. Every kit dropdown (PillSelect, CategoryFilter,
+   `fill` = shares its row EQUALLY with the other chips (flex 1 1 0 — widths never move
+   with the label, ▾ pinned right); labels ellipsize, never wrap. Every kit dropdown (PillSelect, CategoryFilter,
    SiteFilterSelect, SortButton) wears this look — `dropChipSx` is the one style source. ── */
 export const dropChipSx = (set: boolean, fill?: boolean) =>
   ({
     height: skin.CHIP_H,
     minWidth: 0,
-    flex: fill ? '1 1 auto' : '0 1 auto',
+    // equal, FIXED shares (1 1 0): a row's chips never resize when a pick changes a label
+    flex: fill ? '1 1 0' : '0 1 auto',
     maxWidth: fill ? 'none' : 220,
     boxSizing: 'border-box',
     borderRadius: `${skin.RADIUS}px`,
-    bgcolor: set ? skin.CHIP_FILL_ON : skin.CHIP_FILL,
-    color: set ? skin.CHIP_INK_ON : skin.CHIP_INK,
+    // user call 2026-12-12: a picked chip keeps the SAME mint fill + ink — only the label changes
+    bgcolor: skin.CHIP_FILL,
+    color: skin.CHIP_INK,
     transition: `${skin.phoneTransition(['background-color', 'color'])}, transform ${skin.DUR_FAST} ${skin.EASE}`
   }) as const
 
@@ -2105,6 +2126,7 @@ export const AnimalIdCard: React.FC<{
 
   // Mobile V1 (user call 2026-12-11): THE app animal card, frameless — this identity block
   // sits inside other cards. A first row (Probable / topLine) rides above it.
+  const sitePicked = useSitePicked()
   const aidVal = identifiers.find(id => id.label === 'AID')?.value ?? identifiers[0]?.value ?? ''
   const rest = identifiers.filter(id => id.value && id.label !== 'AID')
   const local = rest[0] ?? (nameLine ? { label: 'Name', value: nameLine } : undefined)
@@ -2118,7 +2140,7 @@ export const AnimalIdCard: React.FC<{
       {firstRow}
       <TagHistoryAnimalCard
         surface='bare'
-        showSite={!!site}
+        showSite={!!site && !sitePicked}
         animal={{
           animal_id: aidVal,
           sex: tag === 'indetermined' ? 'indeterminate' : tag === 'group' || tag === 'mortality' ? '' : tag,
@@ -2267,6 +2289,7 @@ export const AnimalCardRow: React.FC<{
   const theme = useTheme() as any
   const c = cc(theme)
   const heroPhoto = React.useContext(HeroPhotoContext)
+  const sitePicked = useSitePicked()
   const s = synthAnimalIdentity(aid)
 
   // Mobile V1 (user call 2026-12-11): every animal listing uses THE app animal card —
@@ -2286,7 +2309,7 @@ export const AnimalCardRow: React.FC<{
     <TagHistoryAnimalCard
       surface='paper'
       onClick={onClick}
-      showSite={!!site}
+      showSite={!!site && !sitePicked}
       animal={{
         animal_id: aid,
         sex: t === 'indetermined' ? 'indeterminate' : t === 'group' || t === 'mortality' ? '' : t,
@@ -3546,6 +3569,17 @@ export const SheetSection: React.FC<{
   )
 }
 
+/* ── DateDivider — THE date head over a run of cards (Mobile V1, user call 2026-12-12):
+   the date sits OUTSIDE the animal cards — one divider per DATE (never per month), the
+   date's cards listed under it. Quiet 12/700 label, a hairline running to the row's end.
+   The animal card under it stays untouched (no date line inside the card). ── */
+export const DateDivider: React.FC<{ label: React.ReactNode; first?: boolean }> = ({ label, first }) => (
+  <Box sx={{ display: 'flex', alignItems: 'center', gap: `${skin.GAP_SM}px`, pt: `${first ? skin.CARD_PAD : skin.BAR_PAD}px`, pb: `${skin.GAP_SM}px`, minWidth: 0 }}>
+    <Typography sx={{ ...skin.subSx, fontWeight: 700, flexShrink: 0, whiteSpace: 'nowrap' }}>{label}</Typography>
+    <Box aria-hidden sx={{ flex: 1, minWidth: 0, height: '1px', bgcolor: skin.HAIR }} />
+  </Box>
+)
+
 /**
  * In-sheet status/filter tab row under the header — the kit TabRail 'pill' look (Mobile V1),
  * one rail scrolling sideways inside the sheet gutter, hairline under it. Generic over a key
@@ -3851,7 +3885,7 @@ export function ChartSlot<K extends string = string>({
       )}
       {tabs && views && (
         <Box sx={{ mt: '4px' }}>
-          <TabRail tabs={views} value={picked as K} onChange={pick} equal />
+          <TabRail variant='segment' tabs={views} value={picked as K} onChange={pick} />
         </Box>
       )}
       <Box sx={{ mt: title || headAction || tabs ? '12px' : 0, minWidth: 0 }}>
@@ -4890,8 +4924,8 @@ export const EntityListDrawer: React.FC<{
   const theme = useTheme() as any
   const c = cc(theme)
   const heroPhoto = React.useContext(HeroPhotoContext)
-  // `sub` is the item's site — the card wears it only when the list spans >1 (hard rule)
-  const multiSite = new Set(items.map(it => it.sub).filter(Boolean)).size > 1
+  // `sub` is the item's site — always handed to the card; the card hides it only under a
+  // picked single site (AnimalCardScope).
 
   return (
     <DrillSheet open={open} onClose={onClose} title={title} eyebrow={subtitle} size='md'>
@@ -4922,7 +4956,7 @@ export const EntityListDrawer: React.FC<{
                 <AnimalIdCard
                   identifiers={s.identifiers}
                   enclosure={s.enclosure}
-                  site={multiSite ? it.sub : undefined}
+                  site={it.sub}
                   tag={s.tag}
                   name={it.name && it.name !== it.id ? it.name : undefined}
                   photo={s.hasPhoto ? heroPhoto?.src : undefined}

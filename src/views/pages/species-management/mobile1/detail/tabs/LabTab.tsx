@@ -238,7 +238,7 @@ const ScopePage: React.FC<{
   // Card location-line rule (user 2026-09-05): SITE while the VISIBLE list spans >1 site,
   // ENCLOSURE once a site filter narrows it (or all rows sit on one site) — so the check
   // reads the filtered items, not the universe.
-  const multiSite = new Set(items.map(r => r.site)).size > 1
+  const multiSite = siteSel.length !== 1
   const needle = q.trim().toLowerCase()
 
   /* animal-wise rollup — POOL requests count for EVERY member animal (the shared result
@@ -897,7 +897,7 @@ const LabTab: React.FC<Props> = ({ clinical }) => {
         {testSheet &&
           (() => {
             const items = rollup.requests.filter(r => r.tests.some(t => t.name === testSheet))
-            const multiSite = new Set(items.map(r => r.site)).size > 1
+            const multiSite = true
 
             /* animal-wise — pool members each count the shared result */
             const membersOf = (r: LabRequest) => r.pool ?? [{ aid: r.aid, name: r.name, site: r.site, enclosure: r.enclosure }]
@@ -1014,7 +1014,7 @@ const LabTab: React.FC<Props> = ({ clinical }) => {
       <SheetDrawer open={!!monitorSel} onClose={() => setMonitorTest(null)} PaperProps={{ sx: sheetPaperSx('lg') }}>
         {monitorSel &&
           (() => {
-            const multiSite = new Set(monitorSel.entries.map(e => e.site)).size > 1
+            const multiSite = true
 
             return (
               <Sheet>

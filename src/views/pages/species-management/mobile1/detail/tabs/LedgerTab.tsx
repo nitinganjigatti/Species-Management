@@ -49,6 +49,7 @@ import {
   RowMetaText,
   SHEET_PX,
   SheetSearch,
+  DateDivider,
   TabRail,
   synthAnimalIdentity
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
@@ -69,7 +70,6 @@ import {
   hhmm,
   LEDGER_CLASSES,
   LEDGER_PRESETS,
-  monthYearLabel,
   presetStart,
   resolveEvents,
   signed,
@@ -498,12 +498,13 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
 
   const drillGroups: { label: string; rows: LedgerEvent[] }[] = []
   drillRows.forEach(r => {
-    const label = monthYearLabel(r.date)
+    // one group per DATE — the date is the divider, never a line inside the animal card
+    const label = ddMMMyyyy(r.date)
     const last = drillGroups[drillGroups.length - 1]
     if (last && last.label === label) last.rows.push(r)
     else drillGroups.push({ label, rows: [r] })
   })
-  const drillMultiSite = new Set(drillRows.map(r => r.site).filter(Boolean)).size > 1
+  const drillMultiSite = (drill?.sites.length ?? 0) !== 1
   const neutralTransfers = (drill?.sites.length ?? 0) > 1
 
   const drillChips = !drill
@@ -734,22 +735,13 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
         {drillGroups.length === 0 && (
           <Typography sx={{ py: 6, textAlign: 'center', ...skin.bodySx, color: skin.FAINT }}>No records.</Typography>
         )}
-        {drillGroups.map(g => (
+        {drillGroups.map((g, gi) => (
           <Box key={g.label} sx={{ px: SHEET_PX }}>
-            <Typography
-              sx={{
-                pt: `${skin.BAR_PAD}px`,
-                pb: '4px',
-                ...skin.subSx,
-                fontWeight: 700,
-                letterSpacing: skin.TRACK_CAPS,
-                textTransform: 'uppercase'
-              }}
-            >
-              {g.label} · {g.rows.length}
-            </Typography>
+            <DateDivider label={g.label} first={gi === 0} />
             {g.rows.map((r, i) => {
               const tKind = isTransferKind(r.kind)
+              const showFrom = tKind && (r.kind !== 'transfer_out' || neutralTransfers) && !!r.fromSite
+              const showTo = tKind && (r.kind !== 'transfer_in' || neutralTransfers) && !!r.toSite
 
               return (
                 <AnimalCardRow
@@ -762,18 +754,15 @@ const LedgerTab: React.FC<LedgerTabProps> = ({ animals }) => {
                   name={r.name && r.name !== r.aid ? r.name : undefined}
                   trailing={<EventChip kind={tKind && neutralTransfers ? 'transfer' : r.kind} />}
                   meta={
-                    // stacked RowMetaText lines — ONE item per line (card hard rule):
-                    // date, then the transfer's From:/To: (single site = one directional
-                    // line; multi-site = both, the neutral chip doesn't say the direction)
-                    <>
-                      <RowMetaText>{ddMMMyyyy(r.date)}</RowMetaText>
-                      {tKind && (r.kind !== 'transfer_out' || neutralTransfers) && r.fromSite && (
-                        <RowMetaText>From: {r.fromSite}</RowMetaText>
-                      )}
-                      {tKind && (r.kind !== 'transfer_in' || neutralTransfers) && r.toSite && (
-                        <RowMetaText>To: {r.toSite}</RowMetaText>
-                      )}
-                    </>
+                    // transfers only: From:/To: (single site = one directional line;
+                    // multi-site = both, the neutral chip doesn't say the direction).
+                    // The date is the DateDivider above — never inside the card.
+                    showFrom || showTo ? (
+                      <>
+                        {showFrom && <RowMetaText>From: {r.fromSite}</RowMetaText>}
+                        {showTo && <RowMetaText>To: {r.toSite}</RowMetaText>}
+                      </>
+                    ) : undefined
                   }
                   last={i === g.rows.length - 1}
                 />

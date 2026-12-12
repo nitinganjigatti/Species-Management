@@ -1,5 +1,6 @@
 'use client'
 
+import { AnimalCardScope } from 'src/views/pages/species-management/mobile1/kit/AnimalCard'
 import React, { useEffect, useMemo, useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
@@ -797,7 +798,7 @@ const AnimalEventsTable: React.FC<{
 
   // Card context (site rule): the card wears Site only when the visible list spans >1
   // site. `allAid` = every card carries its gender badge (births drop the Gender fact).
-  const multiSite = useMemo(() => new Set(scoped.map(e => e.s).filter(Boolean)).size > 1, [scoped])
+  const multiSite = true
   const allAid = useMemo(() => scoped.length > 0 && scoped.every(e => !!e.aid), [scoped])
 
   const filtered = useMemo(() => {
@@ -1190,6 +1191,8 @@ const CircleOfLifeTab: React.FC<CircleOfLifeTabProps> = ({ births, deaths, lifec
   const bothEmpty = !filteredBirths.length && !filteredDeaths.length
 
   return (
+    // site-row rule: one site picked in Other Filters → the animal cards drop their Site row
+    <AnimalCardScope sitePicked={(extra.Site?.length ?? 0) === 1}>
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px`, minWidth: 0 }}>
       {/* The page's controls — ONE white card, ONE row: Period + Gender drop chips sharing
           the width, Other Filters (Site / Enclosure / Breed / Cause) behind the square. */}
@@ -1316,6 +1319,7 @@ const CircleOfLifeTab: React.FC<CircleOfLifeTabProps> = ({ births, deaths, lifec
         onApply={setExtra}
       />
     </Box>
+    </AnimalCardScope>
   )
 }
 

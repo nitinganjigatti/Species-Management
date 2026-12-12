@@ -188,7 +188,7 @@ const AdmissionsSection: React.FC<{ admissions: Admission[]; onAnimal: (aid: str
   // spans sites, ENCLOSURE once one site is in scope); the STAY is the one key figure
   // (coral past 7 days while still admitted — the old cell's rule); the condition and
   // the dates · hospital ride as two quiet lines. No column labels: the tab names the dates.
-  const showCardSite = !site && new Set(rows.map(r => r.site)).size > 1
+  const showCardSite = !site
   const animalCardCell = (a: Admission) => {
     const syn = synthAnimalIdentity(a.aid)
 

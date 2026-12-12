@@ -169,7 +169,7 @@ const MortalityTab: React.FC<MortalityTabProps> = ({ lifecycle }) => {
      2-col field grid, same colours / weights per field as the old cells ────────── */
 
   // Card shows site only when the visible list spans >1 site (hard site rule).
-  const cardShowsSite = multiSite && !site
+  const cardShowsSite = !site
 
   const necColor = (s: string) =>
     s === 'Completed' ? theme.palette.primary.dark : s === 'Pending' ? theme.palette.warning.main : cc.neutralSecondary

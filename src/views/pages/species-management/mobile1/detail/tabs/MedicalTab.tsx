@@ -822,7 +822,7 @@ const MostUsedMonthDrawer: React.FC<{
     .filter(x => !query || x.a.name.toLowerCase().includes(query) || x.a.site.toLowerCase().includes(query))
 
   // Card location rule (HARD, 2026-09-06): site line only while the VISIBLE list spans >1 site.
-  const multiSite = !site && new Set(shown.map(x => x.a.site)).size > 1
+  const multiSite = !site
 
   return (
     <SheetDrawer open={!!data} onClose={onClose} PaperProps={{ sx: sheetPaperSx('md') }}>
@@ -1299,7 +1299,7 @@ const MonthDosesDrawer: React.FC<{
   const shown = tab === 'given' ? shownGiven : shownMissed
   // Card location rule (HARD, 2026-09-06): site line only while the VISIBLE list spans >1 site;
   // a single site (picked or the only one left) → the enclosure line instead.
-  const multiSite = !site && new Set(shown.map(r => r.a.site)).size > 1
+  const multiSite = !site
   const tabs: { key: 'given' | 'missed'; label: string }[] = [
     { key: 'given', label: 'Administered' },
     { key: 'missed', label: 'Overdue' }
@@ -1411,7 +1411,7 @@ const BucketDrawer: React.FC<{
     .map(([s, n]) => ({ site: s, label: `${s} (${n.toLocaleString()})` }))
   const shown = site ? matched.filter(a => a.site === site) : matched
   // Card location rule (HARD, 2026-09-06): site line only while the VISIBLE list spans >1 site.
-  const multiSite = !site && new Set(shown.map(x => x.site)).size > 1
+  const multiSite = !site
 
   return (
     <SheetDrawer open={!!data} onClose={onClose} PaperProps={{ sx: sheetPaperSx('md') }}>
@@ -1663,7 +1663,7 @@ const PreventiveStatusSheet: React.FC<{
   const shown = bySite(lists[tab])
   // Card location rule (HARD, 2026-09-06): >1 site in the list → SITE line (no enclosure);
   // a single site (picked in the facet, or the only one present) → ENCLOSURE line (no site).
-  const multiSite = !siteSel && new Set(shown.map(x => x.a.site)).size > 1
+  const multiSite = !siteSel
 
   const tabs: { key: StatusSheetTab; label: string }[] = [
     { key: 'overdue', label: `${w.overdueLabel} • ${bySite(lists.overdue).length}` },
@@ -2658,7 +2658,7 @@ const RxMonthDrawer: React.FC<{
 
   // Card location rule (HARD, 2026-09-06): site line only while the VISIBLE list spans >1 site.
   const shownSites = tab === 'given' ? shownGiven.map(g => g.a.site) : shownMissed.map(m => m.site)
-  const multiSite = !site && new Set(shownSites).size > 1
+  const multiSite = !site
 
   const tabs: { key: 'given' | 'missed'; label: string }[] = [
     { key: 'given', label: `Administered • ${shownGiven.length}` },
@@ -3407,7 +3407,7 @@ const ClinicalMergedPanel: React.FC<{
             const filtered = !!query || !!sheetSite
             // Card location rule (HARD, 2026-09-06): site line only while the VISIBLE list
             // spans >1 site; a single site → the enclosure line instead (kit suppresses it).
-            const multiSite = !sheetSite && new Set(list.map(x => x.site)).size > 1
+            const multiSite = !sheetSite
 
             return (
               <Sheet>

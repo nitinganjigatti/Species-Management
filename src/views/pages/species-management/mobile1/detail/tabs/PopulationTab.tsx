@@ -536,7 +536,7 @@ const PopulationTab: React.FC<PopulationTabProps> = ({ animals, totalAnimals }) 
       </ListHeaderCard>
 
       {/* site-row rule lives in the kit: the scope is the FULL filtered list, not the page */}
-      <AnimalCardScope animals={filtered}>
+      <AnimalCardScope sitePicked={!!site}>
         <CardList empty='No animals match your filters'>{table.rows.map(a => animalCard(a))}</CardList>
       </AnimalCardScope>
 

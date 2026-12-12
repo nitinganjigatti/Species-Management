@@ -10,10 +10,14 @@
 //
 // Rules carried here, not per screen:
 //   · ID rows bold, every other row 14 medium (in the card).
-//   · Site row ONLY when the list spans >1 site (user rule): wrap the list in
-//     <AnimalCardScope animals={theFullFilteredList}> and every card inside decides by
-//     itself — one site picked, a one-site species, or filters narrowing to one site all
-//     hide it (the site is the same on every card). `showSite` still overrides.
+//   · Site row rule (user call 2026-12-12 — corrects the old "list spans >1 site" test):
+//     the card SHOWS its site, always — EXCEPT when the user has PICKED a single site
+//     (a site filter on this screen, or a site chosen on the screen that opened this
+//     sheet), because that site is then stated once above the list. Results that merely
+//     happen to sit in one site (other filters, a one-site species) still show it.
+//     The screen states the pick once: <AnimalCardScope sitePicked={!!site}> around its
+//     list / sheets; every animal card inside (AnimalCard, AnimalCardRow, AnimalIdCard)
+//     decides by itself. `showSite` still overrides.
 //   · Weight pill = the card's neutral (recent) style — the web has no weigh date.
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -25,15 +29,16 @@ import type { AnimalCardId } from 'src/views/pages/species-management/mobile1/de
 /** True when the animals sit in MORE than one site — the Site-row rule. */
 export const spansSites = (animals: { site?: string }[]): boolean => new Set(animals.map(a => a.site).filter(Boolean)).size > 1
 
-// The list scope the cards read the rule from (no scope = no Site row).
-const SiteRowCtx = React.createContext<boolean>(false)
+// true = the user has picked ONE site for the cards below (no scope = nothing picked).
+const SitePickedCtx = React.createContext<boolean>(false)
 
-/** Wrap a list of AnimalCards with the FULL list they come from (not just the page). */
-export const AnimalCardScope: React.FC<{ animals: { site?: string }[]; children: React.ReactNode }> = ({ animals, children }) => {
-  const multi = React.useMemo(() => spansSites(animals), [animals])
+/** Tell every animal card below that the user picked a single site (hide the Site row). */
+export const AnimalCardScope: React.FC<{ sitePicked: boolean; children: React.ReactNode }> = ({ sitePicked, children }) => (
+  <SitePickedCtx.Provider value={sitePicked}>{children}</SitePickedCtx.Provider>
+)
 
-  return <SiteRowCtx.Provider value={multi}>{children}</SiteRowCtx.Provider>
-}
+/** The cards' own read of the rule. */
+export const useSitePicked = (): boolean => React.useContext(SitePickedCtx)
 
 /** Our age ("47y, 9m, 20d" or decimal years) → the backend's "N Years N Months N Days",
  *  which the card's own shortener expects. */
@@ -62,8 +67,8 @@ export interface AnimalCardProps {
 }
 
 const AnimalCard: React.FC<AnimalCardProps> = ({ animal: a, identifiers = [], photo, showSite: showSiteProp, onClick }) => {
-  const scopeMulti = React.useContext(SiteRowCtx)
-  const showSite = showSiteProp ?? scopeMulti
+  const sitePicked = React.useContext(SitePickedCtx)
+  const showSite = showSiteProp ?? !sitePicked
   const ids = identifiers.filter(id => id.value && id.value !== a.antzId)
   const kg = String(a.weight ?? '')
     .trim()

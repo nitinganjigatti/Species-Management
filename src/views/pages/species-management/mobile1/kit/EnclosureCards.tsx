@@ -82,7 +82,8 @@ export const EnclosureAnimalsSheet: React.FC<{
       <SearchPill ground value={q} onChange={setQ} placeholder='Search animals…' sx={{ width: '100%', mb: `${skin.STACK_GAP}px` }} />
 
       {filtered.length ? (
-        <Box sx={{ ...skin.cardSx, px: `${skin.CARD_PAD}px` }}>
+        // the animal card is the ONLY card here — no white card behind it (user call 2026-12-12)
+        <Box sx={{ minWidth: 0 }}>
           {filtered.map((a, i) => (
             <RealAnimalCardRow key={a.antzId || i} a={a} last={i === filtered.length - 1} />
           ))}

@@ -86,3 +86,9 @@ Do NOT hardcode `fontSize` when a Typography variant already provides the right 
 ---
 
 > The Super Design (VS Code extension) prompt — role, styling rules, theme CSS dumps, workflow, and example — was moved to `.superdesign/SUPERDESIGN_PROMPT.md` so it isn't loaded on every turn. Reference that file only when explicitly running the superdesign HTML workflow.
+
+## Component-First (Species Management Mobile V1) — HARD RULE
+
+- A **component owns the look AND the rules** (show/hide, order, colour, size, width). Component homes: `src/views/pages/species-management/mobile1/kit/`, `mobile1/detail/detailUi.tsx`, `mobile1/skin.ts`, `mobile1/marks.tsx`.
+- A **screen passes facts only** (the animal, the picked site, the handler). It never decides how a component looks or what it shows. If the same condition is about to be written on a second screen, stop and move it into the component.
+- The check `python3 .claude/hooks/check-mobile1-components.py` must not get worse: it runs after every edit as a hook and blocks a screen file that gains a violation. Run it with no arguments for the full list before any commit.

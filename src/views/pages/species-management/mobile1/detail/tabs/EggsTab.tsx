@@ -827,10 +827,7 @@ const BreedingAnalytics: React.FC<{
 
   /* site rides the card ONLY when the list the user sees spans >1 site (hard rule):
      a site-filtered roster — or a species held at one site — omits it */
-  const rosterMultiSite = useMemo(
-    () => !siteFilter && new Set(roster.map(f => f.site).filter(Boolean)).size > 1,
-    [roster, siteFilter]
-  )
+  const rosterMultiSite = !siteFilter
 
   /* seasonal laying = the kit YearLinesChart (LINE, year-per-line, Jan–Dec — the
      2026-09-04 standard). Year lines built from the EGG RECORDS' lay dates (site-scoped),
@@ -902,7 +899,7 @@ const BreedingAnalytics: React.FC<{
     // Standard animal-card rows (2026-09-02): aid → AnimalCardRow in ListSheet; every
     // per-female list wears the female badge. Real enclosure rides the card; site only
     // when the list the user sees spans more than one site (the card's hard rule).
-    const multiSite = (list: FemaleRow[]) => new Set(list.map(f => f.site).filter(Boolean)).size > 1
+    const multiSite = (_list: FemaleRow[]) => !siteFilter
     const row = (f: FemaleRow, showSite: boolean, trailing?: React.ReactNode): ListRow => {
       // REAL identifier beats synthesis — same mapping as the roster table's card cell,
       // so a female's identity reads identically in the table and her drill sheets.
