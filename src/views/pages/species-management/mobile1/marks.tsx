@@ -12,6 +12,7 @@ import React, { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
+import Icon from 'src/@core/components/icon'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 
 export interface Slice {
@@ -586,16 +587,32 @@ export function RankRows({
 }
 
 /** Label / value rows (CC FactRows). */
-export function FactRows({ rows }: { rows: { label: string; value: React.ReactNode }[] }) {
+export function FactRows({ rows }: { rows: { label: string; value: React.ReactNode; onClick?: () => void }[] }) {
+  // A row with onClick opens its records (user call 2026-12-12): pointer + chevron.
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column' }}>
       {rows.map(r => (
         <Box
           key={r.label}
-          sx={{ display: 'flex', alignItems: 'center', gap: 3, borderBottom: `1px solid ${skin.HAIR}`, '&:last-of-type': { borderBottom: 'none' }, py: 2.5 }}
+          onClick={r.onClick}
+          role={r.onClick ? 'button' : undefined}
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 3,
+            borderBottom: `1px solid ${skin.HAIR}`,
+            '&:last-of-type': { borderBottom: 'none' },
+            py: 2.5,
+            cursor: r.onClick ? 'pointer' : 'default'
+          }}
         >
           <Typography sx={{ flex: 1, fontSize: '14px', lineHeight: '20px', color: skin.MUTED }}>{r.label}</Typography>
           <Typography sx={{ textAlign: 'right', fontSize: '14px', fontWeight: 600, color: skin.VALUE }}>{r.value}</Typography>
+          {r.onClick && (
+            <Box component='span' sx={{ display: 'flex', flexShrink: 0, color: 'customColors.Outline', ml: -1 }}>
+              <Icon icon='mdi:chevron-right' fontSize={20} />
+            </Box>
+          )}
         </Box>
       ))}
     </Box>

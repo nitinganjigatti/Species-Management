@@ -31,6 +31,8 @@ import {
   HeroPhotoContext,
   ListControls,
   ListHeaderCard,
+  PinControls,
+  PinDock,
   ListSheet,
   PillSelect,
   SignalsGrid,
@@ -190,8 +192,12 @@ const YearLinesBody: React.FC<{
   // Sparse guard (stakeholder call 2026-08-27): under 3 populated points the events
   // print as plain figures — a one-dot chart says nothing.
   if (cells.length < 3) {
-    const rows: { label: string; value: string }[] = []
-    series.forEach(sr => sr.values.forEach((v, m) => v > 0 && rows.push({ label: `${MONTHS_S[m]} ${sr.year}`, value: v.toLocaleString() })))
+    const rows: { label: string; value: string; onClick?: () => void }[] = []
+    series.forEach(sr =>
+      sr.values.forEach(
+        (v, m) => v > 0 && rows.push({ label: `${MONTHS_S[m]} ${sr.year}`, value: v.toLocaleString(), onClick: onPoint ? () => onPoint(sr.year, m) : undefined })
+      )
+    )
 
     return <FactRows rows={rows} />
   }
@@ -539,7 +545,7 @@ const AGE_BUCKETS: { label: string; lo: number; hi: number }[] = [
 ]
 
 // Age at Death — the clubbed Lifespan story (stakeholder call 2026-08-27: Death and
-// Lifespan are ONE section now). Phone: the BODY of its ChartSlot — the four figures 2 × 2,
+// Lifespan are ONE section now). Phone: the BODY of its ChartSlot — three figure blocks,
 // then the distribution columns, each bucket drilling to its animals.
 const AgeAtDeathBody: React.FC<{ deaths: LifecycleDeath[] }> = ({ deaths }) => {
   const theme = useTheme() as any
@@ -582,15 +588,22 @@ const AgeAtDeathBody: React.FC<{ deaths: LifecycleDeath[] }> = ({ deaths }) => {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.BAR_PAD}px` }}>
-      {/* the four figures, 2 × 2 — label over the headline figure, same inks as before */}
+      {/* three figure blocks, each on the light fill of its ink (user call 2026-12-12);
+          the record count left out — the bars below add up to it */}
       <SplitCells
         size='lg'
-        columns={2}
+        tiles
+        columns={3}
         cells={[
-          { key: 'adult', label: 'Avg Adult Lifespan', value: stats.avgAdult != null ? fmtY(stats.avgAdult) : null, color: theme.palette.secondary.main },
           { key: 'avg', label: 'Average', value: fmtY(stats.avgAll), color: cc.OnSurfaceVariant },
-          { key: 'max', label: 'Longest Lived', value: fmtY(stats.max), color: theme.palette.primary.main },
-          { key: 'n', label: 'Records', value: stats.count, color: cc.neutralSecondary }
+          {
+            key: 'adult',
+            label: 'Adult Avg',
+            value: stats.avgAdult != null ? fmtY(stats.avgAdult) : null,
+            color: theme.palette.secondary.main,
+            bg: cc.antzSecondaryBg
+          },
+          { key: 'max', label: 'Oldest', value: fmtY(stats.max), color: theme.palette.primary.main, bg: cc.OnBackground }
         ]}
       />
       <BarColumns
@@ -1182,6 +1195,18 @@ const CircleOfLifeTab: React.FC<CircleOfLifeTabProps> = ({ births, deaths, lifec
   )
 
   const bothEmpty = !filteredBirths.length && !filteredDeaths.length
+  // the page's filter row — shown on top, and again in the header dock under a long list
+  const filterRow = (
+    <ChipControls onFilter={() => setFilterOpen(true)} filterCount={extraCount}>
+      {periodChip}
+      <GenderChip selected={genders} onChange={setGenders} />
+    </ChipControls>
+  )
+  const tableCounts = {
+    births: filteredBirths.length,
+    deaths: filteredDeaths.length,
+    lifespan: filteredDeaths.filter(e => typeof e.a === 'number').length
+  }
 
   return (
     // site-row rule: one site picked in Other Filters → the animal cards drop their Site row
@@ -1189,12 +1214,10 @@ const CircleOfLifeTab: React.FC<CircleOfLifeTabProps> = ({ births, deaths, lifec
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px`, minWidth: 0 }}>
       {/* The page's controls — ONE white card, ONE row: Period + Gender drop chips sharing
           the width, Other Filters (Site / Enclosure / Breed / Cause) behind the square. */}
-      <ListHeaderCard>
-        <ChipControls onFilter={() => setFilterOpen(true)} filterCount={extraCount}>
-          {periodChip}
-          <GenderChip selected={genders} onChange={setGenders} />
-        </ChipControls>
-      </ListHeaderCard>
+      {/* filter row attached under the tab rail (this screen only, user call 2026-12-12) */}
+      <PinControls row={filterRow} attached>
+        <ListHeaderCard>{filterRow}</ListHeaderCard>
+      </PinControls>
 
       {/* Phone headline: the period's births vs deaths — the same totals the donuts centre on. */}
       {hasEvents && (
@@ -1271,7 +1294,7 @@ const CircleOfLifeTab: React.FC<CircleOfLifeTabProps> = ({ births, deaths, lifec
           views={[
             { key: 'survival', label: 'Survival' },
             { key: 'cause', label: 'Cause' },
-            { key: 'age', label: 'Age' }
+            { key: 'age', label: 'Age at Death' }
           ]}
         >
           {k =>
@@ -1287,14 +1310,13 @@ const CircleOfLifeTab: React.FC<CircleOfLifeTabProps> = ({ births, deaths, lifec
       </ChartStack>
 
       {/* Animal / Site list — one list; the Births/Deaths tabs swap the dataset */}
+      <PinDock
+        tabs={{ tabs: TABLE_MODES.map(m => ({ key: m.key, label: m.label, count: tableCounts[m.key] })), value: tableMode, onChange: setTableMode }}
+      >
       <AnimalEventsTable
         mode={tableMode}
         onModeChange={setTableMode}
-        counts={{
-          births: filteredBirths.length,
-          deaths: filteredDeaths.length,
-          lifespan: filteredDeaths.filter(e => typeof e.a === 'number').length
-        }}
+        counts={tableCounts}
         events={tableMode === 'births' ? filteredBirths : tableMode === 'lifespan' ? filteredDeaths.filter(e => typeof e.a === 'number') : filteredDeaths}
         viewMode={tableView}
         onViewModeChange={setTableView}
@@ -1303,6 +1325,7 @@ const CircleOfLifeTab: React.FC<CircleOfLifeTabProps> = ({ births, deaths, lifec
           setTableView('animal')
         }}
       />
+      </PinDock>
 
       <ListSheet view={sheet} onClose={() => setSheet(null)} />
 

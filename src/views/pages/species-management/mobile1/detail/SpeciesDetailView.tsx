@@ -16,6 +16,8 @@ import {
   HERO_PHOTOS,
   HERO_PHOTO_FRAMES,
   HeaderSubTabsProvider,
+  PinDockHostProvider,
+  PinDockSpot,
   Sheet,
   SheetDrawer,
   SheetHeader,
@@ -353,6 +355,12 @@ const SpeciesDetailView: React.FC<SpeciesDetailViewProps> = ({
   // <HeaderSubTabs> (Medical, Assessments) and the shell paints them here, attached
   // under the main tab track with a hairline between — one navigation block.
   const subTabsSlot = useHeaderSubTabsSlot()
+  const [dockHost, setDockHost] = useState<{ controls: HTMLElement | null; tabs: HTMLElement | null } | null>(null)
+  const [inlineHost, setInlineHost] = useState<HTMLDivElement | null>(null)
+  const dockCtx = React.useMemo(
+    () => ({ controls: dockHost?.controls ?? null, tabs: dockHost?.tabs ?? null, inline: inlineHost }),
+    [dockHost, inlineHost]
+  )
   const subTabsRow = subTabsSlot.spec ? (
     <DockedSubTabs
       tabs={subTabsSlot.spec.tabs}
@@ -493,6 +501,8 @@ const SpeciesDetailView: React.FC<SpeciesDetailViewProps> = ({
           <>
             <CCTabs tabs={TABS} active={activeTab} onChange={onTabChange} onMenu={openNav} flat />
             {subTabsRow}
+            {/* PinDock spot — the page's filter row + a long list's tabs dock here */}
+            <PinDockSpot onHost={setDockHost} />
           </>
         }
       />
@@ -781,10 +791,14 @@ const SpeciesDetailView: React.FC<SpeciesDetailViewProps> = ({
       >
         <CCTabs tabs={TABS} active={activeTab} onChange={onTabChange} onMenu={openNav} />
         {subTabsRow}
+        {/* a screen's filter row can attach here (PinControls attached) */}
+        <Box ref={setInlineHost} />
       </Box>
 
       {/* Active tab content */}
-      <Box sx={{ minWidth: 0 }}>{children}</Box>
+      <PinDockHostProvider value={dockCtx}>
+        <Box sx={{ minWidth: 0 }}>{children}</Box>
+      </PinDockHostProvider>
 
       {/* Tab navigator — the rail's menu button opens every tab as a searchable list. */}
       <SheetDrawer open={navOpen} onClose={() => setNavOpen(false)} PaperProps={{ sx: sheetPaperSx('md') }}>

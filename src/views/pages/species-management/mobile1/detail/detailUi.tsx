@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import TagHistoryAnimalCard from 'src/components/tags/TagHistoryAnimalCard'
 import { appAge, useSitePicked } from 'src/views/pages/species-management/mobile1/kit/AnimalCard'
 import { Avatar, Box, Button, Checkbox, Drawer, IconButton, TextField, Typography, Tooltip, useMediaQuery } from '@mui/material'
@@ -20,6 +21,7 @@ import {
 } from 'src/views/pages/species-management/mobile1/dashboard/DashboardDateRange'
 import type { AnimalRecord } from 'src/types/species-management/detail'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
+import { useScrollFold } from 'src/views/pages/species-management/mobile1/shell/StickyFold'
 import { BarColumns, Slices } from 'src/views/pages/species-management/mobile1/marks'
 import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
 
@@ -1108,11 +1110,12 @@ export function TabRail<K extends string = string>({
   inset?: number
 }) {
   const seg = variant === 'segment'
-  // segment wears the pill's filled cells, on a track, always in equal shares
+  // segment wears the pill's filled cells, on a track
   const pill = variant === 'pill' || seg
-  const equal = equalProp || seg
-  // underline (unless forced `equal`) = fit-by-label: equal shares, never below the label
-  const fit = variant === 'underline' && !equal
+  const equal = !!equalProp
+  // underline + segment (unless forced `equal`) = fit-by-label: equal shares, never below
+  // the label — a long label takes more room, never cut (user call 2026-12-12)
+  const fit = (variant === 'underline' || seg) && !equal
   const countOf = (t: TabRailItem<K>) =>
     t.count == null ? null : typeof t.count === 'number' ? t.count.toLocaleString() : t.count
 
@@ -1271,6 +1274,163 @@ export const useHeaderSubTabsSlot = () => {
 }
 
 export const HeaderSubTabsProvider = HeaderSubTabsCtx.Provider
+
+/* ── PinDock — page controls + a LONG list's tabs dock into the pinned header (user call
+   2026-12-12, Circle of Life). Two pieces, one dock:
+   · <PinControls> wraps the page's filter row: once that row has scrolled away, the same
+     row comes back in the header on a scroll UP only; scrolling down hides it.
+   · <PinDock> wraps a list section with its tabs: when the section is taller than the
+     screen and its top has reached the header, the tabs dock full width under the filter
+     row. Short lists never dock. Switching a docked tab lands the list at its top.
+   The shell gives the dock spot with PinDockHostProvider; outside it nothing docks. ── */
+/** controls / tabs = the pinned header's slots; inline = under the in-flow tab rail. */
+type PinDockHost = { controls: HTMLElement | null; tabs: HTMLElement | null; inline?: HTMLElement | null }
+const PinDockHostCtx = React.createContext<PinDockHost | null>(null)
+export const PinDockHostProvider = PinDockHostCtx.Provider
+
+/** The dock spot (shell side): controls slot over tabs slot. */
+export const PinDockSpot: React.FC<{ onHost: (h: PinDockHost) => void }> = ({ onHost }) => {
+  const c = useRef<HTMLDivElement | null>(null)
+  const t = useRef<HTMLDivElement | null>(null)
+  useEffect(() => onHost({ controls: c.current, tabs: t.current }), [onHost])
+
+  return (
+    <>
+      <Box ref={c} />
+      <Box ref={t} />
+    </>
+  )
+}
+
+/** Smooth in / out for a docked row (user call 2026-12-12): height via grid rows 0fr ↔ 1fr
+ *  (the row's real height, no magic numbers) + fade + a small slide. Stays mounted. */
+const DockReveal: React.FC<{ open: boolean; children: React.ReactNode }> = ({ open, children }) => (
+  <Box
+    aria-hidden={!open}
+    sx={{
+      display: 'grid',
+      gridTemplateRows: open ? '1fr' : '0fr',
+      opacity: open ? 1 : 0,
+      pointerEvents: open ? 'auto' : 'none',
+      transition: skin.phoneTransition(['grid-template-rows', 'opacity'])
+    }}
+  >
+    <Box
+      sx={{
+        minHeight: 0,
+        overflow: 'hidden',
+        visibility: open ? 'visible' : 'hidden',
+        transform: open ? 'translateY(0)' : 'translateY(-8px)',
+        transition: `${skin.phoneTransition(['transform'])}, visibility ${skin.DUR_PHONE}`
+      }}
+    >
+      {children}
+    </Box>
+  </Box>
+)
+
+/** True while `el`'s top is at/above the dock line (+ optional extra test on its rect). */
+const usePastDockLine = (el: React.RefObject<HTMLElement | null>, host: HTMLElement | null | undefined, test?: (r: DOMRect, line: number) => boolean) => {
+  const [past, setPast] = useState(false)
+  const testRef = useRef(test)
+  testRef.current = test
+  useEffect(() => {
+    if (!host) return
+    const onScroll = () => {
+      const node = el.current
+      if (!node) return
+      const r = node.getBoundingClientRect()
+      const line = host.getBoundingClientRect().top
+      setPast(r.top <= line && (testRef.current ? testRef.current(r, line) : true))
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [el, host])
+
+  return past
+}
+
+export const PinControls: React.FC<{
+  /** The bare filter row to show in the header (children = the page's own card around it). */
+  row: React.ReactNode
+  children?: React.ReactNode
+  /** Attach the row UNDER the page's in-flow tab rail (one block) instead of its own card. */
+  attached?: boolean
+}> = ({ row, children, attached }) => {
+  const host = React.useContext(PinDockHostCtx)
+  const ref = useRef<HTMLDivElement | null>(null)
+  // docks once the row's BOTTOM has gone under the header (it is fully hidden)
+  const past = usePastDockLine(ref, host?.controls, (r, line) => r.bottom <= line)
+  // only on the way back UP (user call 2026-12-12): scrolling down hides it
+  const folded = useScrollFold()
+
+  const inline = attached ? host?.inline : null
+  const dockRowSx = { bgcolor: 'common.white', borderTop: `1px solid ${skin.HAIR}`, px: `${skin.BAR_PAD}px`, py: `${skin.CARD_PAD}px` }
+
+  return (
+    <>
+      {inline ? (
+        createPortal(
+          <Box ref={ref} sx={{ ...dockRowSx, minWidth: 0 }}>
+            {row}
+          </Box>,
+          inline
+        )
+      ) : (
+        <Box ref={ref} sx={{ minWidth: 0 }}>
+          {children}
+        </Box>
+      )}
+      {host?.controls &&
+        createPortal(
+          <DockReveal open={past && !folded}>
+            <Box sx={dockRowSx}>{row}</Box>
+          </DockReveal>,
+          host.controls
+        )}
+    </>
+  )
+}
+
+export function PinDock<K extends string>({
+  tabs,
+  children
+}: {
+  tabs: { tabs: TabRailItem<K>[]; value: K; onChange: (k: K) => void }
+  children: React.ReactNode
+}) {
+  const host = React.useContext(PinDockHostCtx)
+  const secRef = useRef<HTMLDivElement | null>(null)
+  const docked = usePastDockLine(secRef, host?.tabs, (r, line) => r.height > window.innerHeight && r.bottom > line + window.innerHeight / 3)
+
+  const pickDocked = (k: K) => {
+    tabs.onChange(k)
+    // land the list at its top under the dock
+    const sec = secRef.current
+    if (sec && host?.tabs) window.scrollBy({ top: sec.getBoundingClientRect().top - host.tabs.getBoundingClientRect().top + 1 })
+  }
+
+  return (
+    <Box ref={secRef} sx={{ minWidth: 0 }}>
+      {children}
+      {host?.tabs &&
+        createPortal(
+          <DockReveal open={docked}>
+            <Box sx={{ bgcolor: 'common.white', borderTop: `1px solid ${skin.HAIR}` }}>
+              <TabRail tabs={tabs.tabs} value={tabs.value} onChange={pickDocked} equal />
+            </Box>
+          </DockReveal>,
+          host.tabs
+        )}
+    </Box>
+  )
+}
 
 export const HeaderSubTabs: React.FC<HeaderSubTabsSpec> = ({ tabs, value, onChange, onSettings }) => {
   const ctx = React.useContext(HeaderSubTabsCtx)
@@ -1817,7 +1977,17 @@ export const ListHeaderCard: React.FC<{
       </Box>
     )}
     {tabs != null && tabs !== false && (
-      <Box sx={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: `${skin.GAP_SM}px` }}>
+      <Box
+        sx={{
+          minWidth: 0,
+          display: 'flex',
+          alignItems: 'center',
+          gap: `${skin.GAP_SM}px`,
+          // tabs OPEN the card (no title row, no end action) → edge to edge, flush with the
+          // card's top (user call 2026-12-12)
+          ...(title == null && !action && !tabsAction ? { mx: `-${skin.CARD_PAD}px`, mt: `-${skin.CARD_PAD}px` } : {})
+        }}
+      >
         <Box sx={{ flex: 1, minWidth: 0 }}>{tabs}</Box>
         {tabsAction}
       </Box>
@@ -4047,15 +4217,18 @@ export function ChartSlot<K extends string = string, C extends string = string>(
               borderColor: 'customColors.SurfaceVariant', // light border (user call 2026-12-12)
               flex: '0 0 auto',
               height: skin.TAP,
-              px: `${skin.CARD_PAD}px`,
+              // compact (user call 2026-12-12): tight sides, primary-green icon + ▾
+              pl: `${skin.GAP_SM}px`,
+              pr: `${skin.GAP_XS}px`,
+              color: 'primary.main',
               display: 'flex',
               alignItems: 'center',
-              gap: '2px',
+              gap: 0,
               cursor: 'pointer'
             }}
           >
-            <Icon icon={chartNow.icon} fontSize={20} />
-            <Icon icon='mdi:chevron-down' fontSize={18} />
+            <Icon icon={chartNow.icon} fontSize={18} />
+            <Icon icon='mdi:chevron-down' fontSize={16} />
           </Box>
         </Box>
         <Box sx={{ mt: '12px', minWidth: 0 }}>

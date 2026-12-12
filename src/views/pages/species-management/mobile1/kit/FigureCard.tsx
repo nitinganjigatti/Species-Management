@@ -34,6 +34,8 @@ export interface SplitCell {
   sub?: string
   /** Tap → drill (only while the figure is live). */
   onClick?: () => void
+  /** Light fill of the figure's own hue — `tiles` cells sit on it (default FIELD_BG). */
+  bg?: string
 }
 
 const isLive = (v: SplitCell['value']) => v != null && v !== '' && v !== 0 && v !== '0'
@@ -41,7 +43,12 @@ const isLive = (v: SplitCell['value']) => v != null && v !== '' && v !== 0 && v 
 /** SplitCells — equal columns of label (12) over figure (14·600). Live tappable cells get a
  *  44px target and the card-press. `columns` defaults to the cell count (max 5 a row).
  *  `size='lg'` = headline figures (skin.FS_FIGURE / 700) — a card's figure row (Age at Death). */
-export const SplitCells: React.FC<{ cells: SplitCell[]; columns?: number; size?: 'md' | 'lg' }> = ({ cells, columns, size = 'md' }) => {
+export const SplitCells: React.FC<{ cells: SplitCell[]; columns?: number; size?: 'md' | 'lg'; tiles?: boolean }> = ({
+  cells,
+  columns,
+  size = 'md',
+  tiles
+}) => {
   const cols = columns ?? Math.min(Math.max(cells.length, 1), 5)
   const lg = size === 'lg'
 
@@ -57,6 +64,8 @@ export const SplitCells: React.FC<{ cells: SplitCell[]; columns?: number; size?:
             {...pressProps(tap ? c.onClick : undefined, true)}
             sx={{
               minWidth: 0,
+              // tiles (user call 2026-12-12): each figure a block on the light fill of its ink
+              ...(tiles && { bgcolor: c.bg ?? skin.FIELD_BG, borderRadius: `${skin.RADIUS}px`, p: `${skin.CARD_PAD}px` }),
               ...(tap && {
                 minHeight: skin.TAP,
                 mx: `-${skin.GAP_XS}px`,
@@ -200,8 +209,8 @@ export type { NecropsyStatus } from 'src/views/pages/species-management/mobile1/
 
 /* ── RankedFinding — a ranked list whose TOP item is the finding (user call 2026-12-12,
    Cause of Death): the leader as a tinted block (TOP <label> · name · big figure · "50% of
-   12 deaths"), then the rest as rank rows — rank in a small grey square, name, bold count,
-   % in a quiet pill; no divider lines, 12px rhythm. Ties share a rank (1,1 → 3…). Past 8
+   12 deaths"), then the rest as rows — name, bold count, % in a quiet pill, chevron;
+   48px tall with hairlines between (no rank numbers, user call 2026-12-12). Past 8
    rows the tail folds behind "View all N". The block and every row open their records. ── */
 export const RankedFinding: React.FC<{
   items: { key: string; label: string; count: number }[]
@@ -216,14 +225,17 @@ export const RankedFinding: React.FC<{
   if (!sorted.length) return null
   const total = sorted.reduce((n, i) => n + i.count, 0)
   const pct = (n: number) => `${Math.round((n / total) * 100)}%`
-  // competition ranking: ties share a rank, the next rank skips (6,2,1,1 → 1,2,3,3)
-  const rankOf = (i: number) => sorted.findIndex(x => x.count === sorted[i].count) + 1
-  const [top, ...rest] = sorted
+  // TOP block only when it means something (user call 2026-12-12): ≥5 records, >1 item,
+  // and the leader not tied. Otherwise every item is a plain row.
+  const lead = total >= 5 && sorted.length > 1 && sorted[0].count > sorted[1].count
+  const top = lead ? sorted[0] : null
+  const rest = lead ? sorted.slice(1) : sorted
   const CAP = 8
   const shown = all ? rest : rest.slice(0, CAP)
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.CARD_PAD}px` }}>
+      {top && (
       <Box
         {...pressProps(onOpen ? () => onOpen(top.key) : undefined)}
         sx={{
@@ -244,22 +256,37 @@ export const RankedFinding: React.FC<{
         </Box>
         <Typography sx={{ ...skin.bodySx, color: skin.MUTED, mt: '2px' }}>{`${pct(top.count)} of ${total.toLocaleString()} ${noun}`}</Typography>
       </Box>
-      {shown.map((r, i) => (
-        <Box
-          key={r.key}
-          {...pressProps(onOpen ? () => onOpen(r.key) : undefined)}
-          sx={{ display: 'flex', alignItems: 'center', gap: `${skin.CARD_PAD}px`, minWidth: 0, cursor: onOpen ? 'pointer' : 'default' }}
-        >
-          <Box sx={{ width: 24, height: 24, flexShrink: 0, borderRadius: `${skin.GAP_XS}px`, bgcolor: skin.FIELD_BG, display: 'grid', placeItems: 'center' }}>
-            <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 600, color: skin.MUTED, fontVariantNumeric: 'tabular-nums' }}>{rankOf(i + 1)}</Typography>
+      )}
+      {/* rows: no rank numbers (user call 2026-12-12); each row a full tap target — 48px tall,
+          hairline between, chevron when it opens records */}
+      <Box sx={{ display: 'flex', flexDirection: 'column', mt: `-${skin.GAP_XS}px` }}>
+        {shown.map((r, i) => (
+          <Box
+            key={r.key}
+            {...pressProps(onOpen ? () => onOpen(r.key) : undefined)}
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: `${skin.CARD_PAD}px`,
+              minWidth: 0,
+              minHeight: 48,
+              borderTop: i ? `1px solid ${skin.HAIR}` : 'none',
+              cursor: onOpen ? 'pointer' : 'default'
+            }}
+          >
+            <Typography sx={{ ...skin.bodySx, flex: 1, ...skin.ellipsisSx }}>{r.label}</Typography>
+            <Typography sx={{ ...skin.bodySx, fontWeight: 700, color: skin.INK, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{r.count.toLocaleString()}</Typography>
+            <Box sx={{ minWidth: 44, textAlign: 'center', flexShrink: 0, px: `${skin.GAP_SM}px`, py: '2px', borderRadius: `${skin.GAP_XS}px`, bgcolor: skin.FIELD_BG }}>
+              <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 500, color: skin.MUTED, fontVariantNumeric: 'tabular-nums' }}>{pct(r.count)}</Typography>
+            </Box>
+            {onOpen && (
+              <Box component='span' sx={{ display: 'flex', flexShrink: 0, color: 'customColors.Outline', ml: `-${skin.GAP_XS}px` }}>
+                <Icon icon='mdi:chevron-right' fontSize={20} />
+              </Box>
+            )}
           </Box>
-          <Typography sx={{ ...skin.bodySx, flex: 1, ...skin.ellipsisSx }}>{r.label}</Typography>
-          <Typography sx={{ ...skin.bodySx, fontWeight: 700, color: skin.INK, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{r.count.toLocaleString()}</Typography>
-          <Box sx={{ minWidth: 44, textAlign: 'center', flexShrink: 0, px: `${skin.GAP_SM}px`, py: '2px', borderRadius: `${skin.GAP_XS}px`, bgcolor: skin.FIELD_BG }}>
-            <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 500, color: skin.MUTED, fontVariantNumeric: 'tabular-nums' }}>{pct(r.count)}</Typography>
-          </Box>
-        </Box>
-      ))}
+        ))}
+      </Box>
       {rest.length > CAP && (
         <Box {...pressProps(() => setAll(v => !v))} sx={{ alignSelf: 'flex-start', cursor: 'pointer' }}>
           <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 600, color: skin.TAB_LINE_INK }}>{all ? 'View less' : `View all ${sorted.length}`}</Typography>
