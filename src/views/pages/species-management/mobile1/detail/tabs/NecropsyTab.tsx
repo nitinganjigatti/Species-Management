@@ -30,7 +30,7 @@ import { CardList, ListControls, ListHeaderCard, SiteFilterSelect, TabRail } fro
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
 import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
 import { SortButton } from 'src/views/pages/species-management/mobile1/list/SortSheet'
-import { DeathCard, DeathDateValue, DeathValue } from 'src/views/pages/species-management/mobile1/detail/tabs/deathCards'
+import { DeathCard } from 'src/views/pages/species-management/mobile1/detail/tabs/deathCards'
 import type { DeathField } from 'src/views/pages/species-management/mobile1/detail/tabs/deathCards'
 
 // TODO(route): the necropsy module's detail page is /necropsy/necropsy/[id] but [id] is a
@@ -71,7 +71,6 @@ const NEC_SORTS = [
 
 const NecropsyTab: React.FC<NecropsyTabProps> = ({ lifecycle }) => {
   const theme = useTheme() as any
-  const cc = theme.palette.customColors as Record<string, string>
   // Widened at use so TS keeps the union (the const's literal null otherwise narrows to never).
   const detailsRoute = NECROPSY_DETAILS_ROUTE as ((aid: string) => string) | null
 
@@ -170,27 +169,8 @@ const NecropsyTab: React.FC<NecropsyTabProps> = ({ lifecycle }) => {
   // Card shows site only when the visible list spans >1 site (hard site rule).
   const cardShowsSite = !site
 
-  const fieldsOf = (r: (typeof data)[number]): DeathField[] => [
-    { key: 'd', label: 'Date of Death', value: <DeathDateValue date={r.date} aid={r.aid} d={r.d} /> },
-    {
-      key: 'status',
-      label: 'Necropsy',
-      value: (
-        <DeathValue color={r.status === 'Completed' ? theme.palette.primary.dark : theme.palette.warning.main} weight={600}>
-          {r.status}
-        </DeathValue>
-      )
-    },
-    {
-      key: 'm',
-      label: 'Cause of Death',
-      value: (
-        <DeathValue color={cc.Tertiary} weight={600}>
-          {r.m}
-        </DeathValue>
-      )
-    }
-  ]
+  // date, sex and cause all live IN the animal card (its mortality condition)
+  const fieldsOf = (_r: (typeof data)[number]): DeathField[] => []
 
   /* ── controls — Population's phone header ─────────────────────────────────── */
 
@@ -264,6 +244,7 @@ const NecropsyTab: React.FC<NecropsyTabProps> = ({ lifecycle }) => {
             row={r}
             cardShowsSite={cardShowsSite}
             fields={fieldsOf(r)}
+            necropsy={r.status}
             onOpen={detailsRoute && r.aid ? () => window.location.assign(detailsRoute(r.aid as string)) : undefined}
           />
         ))}

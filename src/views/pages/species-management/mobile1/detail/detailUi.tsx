@@ -5,7 +5,7 @@ import TagHistoryAnimalCard from 'src/components/tags/TagHistoryAnimalCard'
 import { appAge, useSitePicked } from 'src/views/pages/species-management/mobile1/kit/AnimalCard'
 import { Avatar, Box, Button, Checkbox, Drawer, IconButton, TextField, Typography, Tooltip, useMediaQuery } from '@mui/material'
 import type { DrawerProps } from '@mui/material'
-import { useTheme, ThemeProvider, createTheme } from '@mui/material/styles'
+import { useTheme, ThemeProvider, createTheme, alpha } from '@mui/material/styles'
 import type { GridColDef } from '@mui/x-data-grid'
 import Icon from 'src/@core/components/icon'
 import ReactApexcharts from 'src/@core/components/react-apexcharts'
@@ -959,17 +959,29 @@ export const YearLinesChart: React.FC<{
   const theme = useTheme() as any
   const c = cc(theme)
 
-  const shade = (i: number) => skin.mixOverWhite(accent, [1, 0.72, 0.52, 0.36, 0.24][i] ?? 0.2)
+  // 5. years must read apart: newest solid at full strength, older years lighter AND dashed
+  const shade = (i: number) => skin.mixOverWhite(accent, [1, 0.55, 0.32, 0.22, 0.16][i] ?? 0.14)
 
   if (!series.length) return null
+
+  // 1. counts → whole-number steps only (no 0.5 ticks rounded into "1, 1, 2, 2")
+  const peak = Math.max(1, ...series.flatMap(sr => sr.values))
+  const steps = Math.min(4, peak)
+  const yMax = Math.ceil(peak / steps) * steps
 
   return (
     <Box sx={{ ...apexTooltipSx(theme), ...(onPoint ? { '& .apexcharts-marker, & .apexcharts-series': { cursor: 'pointer' } } : {}) }}>
       {/* year legend — the ladder's identity (axis labels never carry the year) */}
-      <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap', mb: 1 }}>
+      <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap', mb: 0 }}>
         {series.map((sr, i) => (
           <Box key={sr.year} sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Box sx={{ width: 18, height: 4, borderRadius: '2px', backgroundColor: shade(i) }} />
+            <Box
+              sx={{
+                width: 18,
+                height: 0,
+                borderTop: `${i === 0 ? 4 : 3}px ${i === 0 ? 'solid' : 'dashed'} ${shade(i)}`
+              }}
+            />
             <Typography sx={{ fontSize: '14px', fontWeight: 600, color: skin.INK2 }}>{sr.year}</Typography>
           </Box>
         ))}
@@ -999,7 +1011,9 @@ export const YearLinesChart: React.FC<{
           },
           colors: series.map((_, i) => shade(i)),
           // the SAME smooth curve as TrendAreaChart — one chart family, no sharp elbows
-          stroke: { curve: 'smooth', width: series.map((_, i) => (i === 0 ? 3 : 2)) },
+          // the SAME smooth curve as TrendAreaChart (user call 2026-12-12: keep the curve; this
+          // Apex 3.28 has no overshoot-free 'monotoneCubic')
+          stroke: { curve: 'smooth', width: series.map((_, i) => (i === 0 ? 3 : 2)), dashArray: series.map((_, i) => (i === 0 ? 0 : 5)) },
           legend: { show: false },
           dataLabels: { enabled: false },
           markers: { size: 4, strokeWidth: 1.5, strokeColors: theme.palette.common.white, hover: { size: 6 } },
@@ -1009,24 +1023,30 @@ export const YearLinesChart: React.FC<{
             strokeDashArray: 4,
             xaxis: { lines: { show: false } },
             yaxis: { lines: { show: true } },
-            padding: { top: 16, left: 12, right: 20 }
+            // no extra side inset — the plot sits on the card's own padding, flush with the
+            // year legend above (user call 2026-12-12); right keeps room for the Dec dot
+            padding: { top: 0, left: 0, right: 8, bottom: 0 }
           },
           xaxis: {
             categories: YL_MONTHS,
-            labels: { style: { colors: c.neutralSecondary, fontSize: '14px' }, rotate: 0, hideOverlappingLabels: false, trim: false },
+            // 2. 12 months must fit a phone: 10px (skin.FS_CHART_MONTH_AXIS); Apex drops a label only
+            //    if they still collide on a very narrow card
+            labels: { style: { colors: c.neutralSecondary, fontSize: `${skin.FS_CHART_MONTH_AXIS}px` }, rotate: 0, hideOverlappingLabels: true, trim: false },
             axisBorder: { show: false },
             axisTicks: { show: false },
             tooltip: { enabled: false }
           },
           yaxis: {
             min: 0,
-            tickAmount: 4,
+            max: yMax,
+            tickAmount: steps,
+            forceNiceScale: false,
             labels: {
-              style: { colors: c.neutralSecondary, fontSize: '14px' },
+              style: { colors: c.neutralSecondary, fontSize: `${skin.FS_SUB}px` },
               formatter: (v: number) => Math.round(v).toLocaleString(),
-              minWidth: 26,
+              minWidth: 16,
               align: 'left',
-              offsetX: -12
+              offsetX: -16
             }
           },
           // THE platform tooltip (trendTooltipHTML — Surface header + dot rows, 16px):
@@ -1055,11 +1075,16 @@ export const YearLinesChart: React.FC<{
    · 'pill' (detail-level status / class rails, sheet tabs): the picked tab fills
      slate-navy with white ink; resting tabs are bare ink. 44px tall, 8px corners.
    · 'segment' (user call 2026-12-12, the GRC Schedule-task "One time | Recurring"
-     switch): a quiet grey TRACK, 4px inside it, always EQUAL cells; the picked cell fills
+     switch): a quiet grey TRACK, NO inset (the picked cell fills the track edge to edge,
+     same height + corners — user call 2026-12-12), always EQUAL cells; the picked cell fills
      slate-navy with white ink. THE in-card view switch (ChartSlot views) — a choice
      between sibling views of one card, not navigation.
    Both: ONE row that scrolls sideways (the tab-rail exception), optional count after the
-   label (tabular-nums), `equal` shares the width in equal cells instead of scrolling,
+   label (tabular-nums), `equal` shares the width in equal cells instead of scrolling
+   ('underline' FITS by label, user call 2026-12-12: every tab gets an equal share of
+   the row but never less than its full label — all fit → equal cells edge to edge; one
+   label too long → it takes its width, the rest share what's left; can't fit → the row
+   scrolls. A label is NEVER cut. Pure CSS: flex 1 0 0 + min-width max-content),
    `inset` pads the rail's ends and bleeds it out by the same amount (so tabs slide out
    under the container's edge). Merged here: the old UnderlineTabs, SheetTabs' body,
    the Species List ClassTabs and the Necropsy status tabs. */
@@ -1086,6 +1111,8 @@ export function TabRail<K extends string = string>({
   // segment wears the pill's filled cells, on a track, always in equal shares
   const pill = variant === 'pill' || seg
   const equal = equalProp || seg
+  // underline (unless forced `equal`) = fit-by-label: equal shares, never below the label
+  const fit = variant === 'underline' && !equal
   const countOf = (t: TabRailItem<K>) =>
     t.count == null ? null : typeof t.count === 'number' ? t.count.toLocaleString() : t.count
 
@@ -1096,15 +1123,17 @@ export function TabRail<K extends string = string>({
         position: 'relative',
         display: 'flex',
         alignItems: 'stretch',
-        gap: seg ? '4px' : equal ? 0 : '8px',
+        gap: seg ? 0 : equal || fit ? 0 : '8px',
         flexWrap: 'nowrap',
         overflowX: equal ? 'hidden' : 'auto',
         scrollbarWidth: 'none',
         '&::-webkit-scrollbar': { display: 'none' },
         WebkitOverflowScrolling: 'touch',
-        ...(inset ? { mx: `-${inset}px`, px: `${inset}px` } : {}),
+        // Underline tabs carry no end padding: the cells (and the green line under the
+        // first / last) run edge to edge of the section; each tab's own padding spaces it.
+        ...(inset ? { mx: `-${inset}px`, px: pill ? `${inset}px` : 0 } : {}),
         ...(seg
-          ? { p: '4px', bgcolor: skin.FIELD_BG, borderRadius: `${skin.RADIUS}px` }
+          ? { p: 0, bgcolor: skin.FIELD_BG, borderRadius: `${skin.RADIUS}px` }
           : pill
           ? { py: '4px' }
           : { boxShadow: `inset 0 -1px 0 ${skin.TAB_HAIR}` })
@@ -1129,7 +1158,8 @@ export function TabRail<K extends string = string>({
               justifyContent: 'center',
               gap: '6px',
               minWidth: 0,
-              flex: equal ? '1 1 0' : '0 0 auto',
+              flex: equal ? '1 1 0' : fit ? '1 0 0' : '0 0 auto',
+              ...(fit ? { minWidth: 'max-content' } : {}),
               cursor: 'pointer',
               userSelect: 'none',
               ...(pill
@@ -1244,6 +1274,48 @@ export const HeaderSubTabsProvider = HeaderSubTabsCtx.Provider
 
 export const HeaderSubTabs: React.FC<HeaderSubTabsSpec> = ({ tabs, value, onChange, onSettings }) => {
   const ctx = React.useContext(HeaderSubTabsCtx)
+
+  // The picked secondary tab survives a refresh (user call 2026-12-12): it is written to
+  // the URL as ?sub= and restored on load — once the tab list holds it (lists can arrive
+  // after data loads). The component owns this; screens keep plain useState.
+  // key = page path + main tab, so each page's secondary pick is kept separately
+  const subKey = () => {
+    const q = new URLSearchParams(window.location.search)
+
+    return `sm-mobile1-sub-${window.location.pathname}-${q.get('tab') || ''}`
+  }
+  const pending = useRef<string | null>(
+    typeof window === 'undefined'
+      ? null
+      : (() => {
+          const fromUrl = new URLSearchParams(window.location.search).get('sub')
+          try {
+            return fromUrl || window.sessionStorage.getItem(subKey())
+          } catch {
+            return fromUrl
+          }
+        })()
+  )
+  const keys = tabs.map(t => t.key).join('|')
+  useEffect(() => {
+    const want = pending.current
+    if (!want || !tabs.some(t => t.key === want)) return
+    pending.current = null
+    if (want !== value) onChange(want)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keys])
+  useEffect(() => {
+    if (pending.current || typeof window === 'undefined') return
+    try {
+      window.sessionStorage.setItem(subKey(), value)
+    } catch {
+      /* storage off — the URL still carries it */
+    }
+    const u = new URL(window.location.href)
+    if (u.searchParams.get('sub') === value) return
+    u.searchParams.set('sub', value)
+    window.history.replaceState(window.history.state, '', u.toString())
+  }, [value])
 
   // Publish after every render — the slot dedupes, so only real changes land.
   useEffect(() => {
@@ -2072,6 +2144,38 @@ export interface AnimalCardId {
   value: string
 }
 
+/** A birth fact → the card's date line ("06 Feb 2026") and its age today ("10m", "1y 2m",
+ *  "12d" under a month). Accepts ISO (YYYY-MM-DD…) or an already-formatted date. */
+export const birthFactsOf = (raw?: string | null): { date: string; age: string | null } | null => {
+  if (!raw) return null
+  const d = /^\d{4}-\d{2}-\d{2}/.test(raw) ? new Date(`${raw.slice(0, 10)}T00:00:00`) : new Date(raw)
+  if (isNaN(d.getTime())) return { date: raw, age: null }
+  const date = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+  const now = new Date()
+  let months = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth())
+  if (now.getDate() < d.getDate()) months -= 1
+  if (months < 0) return { date, age: null }
+  if (months === 0) {
+    const days = Math.max(0, Math.floor((now.getTime() - d.getTime()) / 86400000))
+
+    return { date, age: `${days}d` }
+  }
+  const y = Math.floor(months / 12)
+  const m = months % 12
+
+  return { date, age: y > 0 ? (m > 0 ? `${y}y ${m}m` : `${y}y`) : `${m}m` }
+}
+
+/** Age at death (years, decimal) → the card's age text: "51y 8m", "8m", "12d"-free. */
+export const deathAgeText = (years?: number | null): string | null => {
+  if (years == null || !Number.isFinite(years) || years < 0) return null
+  const y = Math.floor(years)
+  const m = Math.round((years - y) * 12)
+  if (m === 12) return `${y + 1}y`
+
+  return y > 0 ? (m > 0 ? `${y}y ${m}m` : `${y}y`) : `${m}m`
+}
+
 export const AnimalIdCard: React.FC<{
   /** Ordered identifiers, PRIMARY FIRST — only the first two render (AID included). */
   identifiers: AnimalCardId[]
@@ -2103,7 +2207,17 @@ export const AnimalIdCard: React.FC<{
    *  "Probable (N)" as the stack's first row (4-row card, photo top-aligned). THE grammar;
    *  never hand-roll the marker on a surface. */
   probable?: number
-}> = ({ identifiers, enclosure, site, tag, groupCount, photo, photoPos, size = 94, titleExtra, name, age, weight, topLine, probable }) => {
+  /** Lifecycle CONDITIONS of the global card (user call 2026-12-12): `mortalityDate` →
+   *  the app's mortality look (dark-red sex chip + death icon, red photo box, no pills,
+   *  "Mortality: <date>" row); `birthDate` → a "Birth: <date>" row. The card owns how
+   *  they look; a screen only passes the date. */
+  birthDate?: string
+  mortalityDate?: string
+  /** Mortality facts — raw values; the card formats + places them (age pill on the photo,
+   *  age + cause in the expanded details). */
+  ageAtDeath?: number | null
+  causeOfDeath?: string | null
+}> = ({ identifiers, enclosure, site, tag, groupCount, photo, photoPos, size = 94, titleExtra, name, age, weight, topLine, probable, birthDate, mortalityDate, ageAtDeath, causeOfDeath }) => {
   const theme = useTheme() as any
   const c = cc(theme)
   const ids = identifiers.slice(0, 2)
@@ -2141,6 +2255,9 @@ export const AnimalIdCard: React.FC<{
       <TagHistoryAnimalCard
         surface='bare'
         showSite={!!site && !sitePicked}
+        // a dead animal → the app's mortality look; the card owns it, screens only say 'mortality'
+        mortality={tag === 'mortality' || mortalityDate ? { date: mortalityDate, age: deathAgeText(ageAtDeath), cause: causeOfDeath } : false}
+        birth={birthDate ? { date: birthFactsOf(birthDate)?.date, age: birthFactsOf(birthDate)?.age } : false}
         animal={{
           animal_id: aidVal,
           sex: tag === 'indetermined' ? 'indeterminate' : tag === 'group' || tag === 'mortality' ? '' : tag,
@@ -2285,7 +2402,19 @@ export const AnimalCardRow: React.FC<{
   last?: boolean
   onClick?: () => void
   size?: number
-}> = ({ aid, site, enclosure, tag, identifiers, titleExtra, name, age, weight, trailing, meta, chevron, last, onClick, size = 75 }) => {
+  /** Lifecycle CONDITIONS of the global card (user call 2026-12-12): `mortalityDate` →
+   *  the app's mortality look (dark-red sex chip + death icon, red photo box, no pills,
+   *  "Mortality: <date>" row); `birthDate` → a "Birth: <date>" row. The card owns how
+   *  they look; a screen only passes the date. */
+  birthDate?: string
+  mortalityDate?: string
+  /** Mortality facts — raw values; the card formats + places them (age pill on the photo,
+   *  age + cause in the expanded details). */
+  ageAtDeath?: number | null
+  causeOfDeath?: string | null
+  /** Necropsy status — the card draws the app's NecropsyStrip along its bottom edge. */
+  necropsy?: string | null
+}> = ({ aid, site, enclosure, tag, identifiers, titleExtra, name, age, weight, trailing, meta, chevron, last, onClick, size = 75, birthDate, mortalityDate, ageAtDeath, causeOfDeath, necropsy }) => {
   const theme = useTheme() as any
   const c = cc(theme)
   const heroPhoto = React.useContext(HeroPhotoContext)
@@ -2310,6 +2439,10 @@ export const AnimalCardRow: React.FC<{
       surface='paper'
       onClick={onClick}
       showSite={!!site && !sitePicked}
+      // a dead animal → the app's mortality look; the card owns it, screens only say 'mortality'
+      mortality={t === 'mortality' || mortalityDate ? { date: mortalityDate, age: deathAgeText(ageAtDeath), cause: causeOfDeath } : false}
+      strip={necropsy ? <NecropsyStrip status={necropsy} /> : undefined}
+      birth={birthDate ? { date: birthFactsOf(birthDate)?.date, age: birthFactsOf(birthDate)?.age } : false}
       animal={{
         animal_id: aid,
         sex: t === 'indetermined' ? 'indeterminate' : t === 'group' || t === 'mortality' ? '' : t,
@@ -2725,51 +2858,18 @@ export const SheetHeader: React.FC<{
 ;(SheetHeader as any).__sheet = 'header'
 
 /** Standard side-sheet SEARCH box (rounded, magnify adornment). */
+/** THE sheet search = the kit SearchPill (the antz app's task-module search — user call
+ *  2026-12-09 "reuse the task module's tabs / search / filter"; corrected 2026-12-12: the old
+ *  grey 999px pill here was off-standard). Sits in the sheet's white chrome, full width. */
 export const SheetSearch: React.FC<{ value: string; onChange: (v: string) => void; placeholder?: string }> = ({
   value,
   onChange,
   placeholder = 'Search…'
-}) => {
-  const theme = useTheme() as any
-  const c = cc(theme)
-
-  return (
-    <Box sx={{ px: SHEET_PX, pt: 2 }}>
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1.5,
-          px: 4,
-          height: skin.CONTROL_H,
-          borderRadius: '999px',
-          // contextual search rule (fixed at source 2026-09-02): the fill follows the
-          // SURFACE — sheet bodies are WHITE, so the search is the grey FIELD_BG
-          // borderless pill (white+hairline is only for the mint ground).
-          backgroundColor: skin.FIELD_BG
-        }}
-      >
-        <Icon icon='mdi:magnify' fontSize={18} color={skin.FAINT} />
-        <Box
-          component='input'
-          value={value}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
-          placeholder={placeholder}
-          sx={{
-            border: 'none',
-            outline: 'none',
-            flex: 1,
-            fontFamily: 'inherit',
-            fontSize: '14px',
-            color: c.OnSurfaceVariant,
-            backgroundColor: 'transparent',
-            '&::placeholder': { color: c.neutralSecondary }
-          }}
-        />
-      </Box>
-    </Box>
-  )
-}
+}) => (
+  <Box sx={{ px: SHEET_PX, pt: `${skin.GAP_SM}px`, pb: `${skin.CARD_PAD}px` }}>
+    <SearchPill value={value} onChange={onChange} placeholder={placeholder} sx={{ width: '100%' }} />
+  </Box>
+)
 ;(SheetSearch as any).__sheet = 'search'
 
 /** Shared dropdown caret (2026-09-01) — every dropdown trigger in iPad 3 wears the same
@@ -3624,7 +3724,20 @@ export const Sheet: React.FC<{ children: React.ReactNode; sx?: object }> = ({ ch
     return k.props.divider === undefined ? React.cloneElement(k, { divider: !followedByOwnBoundary }) : k
   })
 
-  return <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', ...sx }}>{patched}</Box>
+  // Bottom sheets (user call 2026-12-12): the chrome (header / search / tabs) stays WHITE,
+  // the body sits on the page ground so the white cards inside read as cards.
+  const CHROME = ['header', 'search', 'tabs']
+  const framed = patched.map((k, i) =>
+    CHROME.includes((k.type as any)?.__sheet) ? (
+      <Box key={k.key ?? `chrome-${i}`} sx={{ bgcolor: 'common.white', flexShrink: 0 }}>
+        {k}
+      </Box>
+    ) : (
+      k
+    )
+  )
+
+  return <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', bgcolor: skin.GROUND, ...sx }}>{framed}</Box>
 }
 
 /** Centered empty-state line for a sheet body. */
@@ -3665,6 +3778,13 @@ export type ListRow = {
   titleExtra?: React.ReactNode
   /** Real display name — renders only when AID is the sole identifier (card's hard rule). */
   name?: string
+  /** Lifecycle facts → the STANDARD card's conditions (birth row / mortality look, age
+   *  pill, cause when expanded, necropsy strip). Given → the row shows no trailing date. */
+  birthDate?: string
+  mortalityDate?: string
+  ageAtDeath?: number | null
+  causeOfDeath?: string | null
+  necropsy?: string | null
 }
 
 export type SheetView = {
@@ -3681,15 +3801,35 @@ export type SheetView = {
 /** THE generic list side sheet (promoted from EggsTab 2026-08-07): standard header
  *  (+ optional tabs) over a SheetRow list. Use this for every "chart datapoint → list"
  *  drill; never hand-roll a list drawer again. */
-export const ListSheet: React.FC<{ view: SheetView | null; onClose: () => void }> = ({ view, onClose }) => (
+/** STANDARD (user call 2026-12-12): a bottom-sheet LIST with more than this many items
+ *  carries a search field automatically — the sheet owns it, screens add nothing. */
+export const SHEET_SEARCH_MIN = 5
+
+const listRowHaystack = (r: ListRow) =>
+  [r.title, r.caption, r.subline, r.aid, r.name, r.enclosure, r.site, r.causeOfDeath, r.necropsy, ...(r.identifiers ?? []).map(id => id.value)]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+
+export const ListSheet: React.FC<{ view: SheetView | null; onClose: () => void }> = ({ view, onClose }) => {
+  const [q, setQ] = useState('')
+  // a new list (or a new tab of it) starts unsearched
+  useEffect(() => setQ(''), [view?.title, view?.tab])
+  const all = view?.rows ?? []
+  const searchable = all.length > SHEET_SEARCH_MIN
+  const query = q.trim().toLowerCase()
+  const rows = searchable && query ? all.filter(r => listRowHaystack(r).includes(query)) : all
+
+  return (
   <SheetDrawer open={!!view} onClose={onClose} PaperProps={{ sx: sheetPaperSx('md') }}>
     {view && (
       <Sheet>
         <SheetHeader icon={view.icon} title={view.title} stats={view.stats} onClose={onClose} />
         {view.tabs && view.tab && view.onTab && <SheetTabs tabs={view.tabs} value={view.tab} onPick={view.onTab} />}
+        {searchable && <SheetSearch value={q} onChange={setQ} placeholder='Search…' />}
         <Box sx={{ flex: 1, overflowY: 'auto', px: SHEET_PX, pb: 3, pt: 1 }}>
-          {view.rows.length ? (
-            view.rows.map((r, i) =>
+          {rows.length ? (
+            rows.map((r, i) =>
               r.isAnimal && r.aid ? (
                 <AnimalCardRow
                   key={r.key}
@@ -3713,8 +3853,14 @@ export const ListSheet: React.FC<{ view: SheetView | null; onClose: () => void }
                       ))}
                     </>
                   }
-                  last={i === view.rows.length - 1}
-                  trailing={r.trailing}
+                  last={i === rows.length - 1}
+                  // the card states its own date (Birth / Mortality row) — no trailing date
+                  trailing={r.birthDate || r.mortalityDate ? undefined : r.trailing}
+                  birthDate={r.birthDate}
+                  mortalityDate={r.mortalityDate}
+                  ageAtDeath={r.ageAtDeath}
+                  causeOfDeath={r.causeOfDeath}
+                  necropsy={r.necropsy}
                   onClick={r.onOpen}
                   chevron={!!r.onOpen}
                 />
@@ -3725,7 +3871,7 @@ export const ListSheet: React.FC<{ view: SheetView | null; onClose: () => void }
                   title={r.title}
                   caption={r.caption}
                   subline={r.subline}
-                  last={i === view.rows.length - 1}
+                  last={i === rows.length - 1}
                   trailing={r.trailing}
                   onClick={r.onOpen}
                   chevron={!!r.onOpen}
@@ -3733,13 +3879,14 @@ export const ListSheet: React.FC<{ view: SheetView | null; onClose: () => void }
               )
             )
           ) : (
-            <EmptyState message='Nothing to list here.' />
+            <EmptyState message={query ? 'No matches for your search' : 'Nothing to list here.'} />
           )}
         </Box>
       </Sheet>
     )}
   </SheetDrawer>
-)
+  )
+}
 
 export const SectionCard: React.FC<{
   title?: React.ReactNode
@@ -3825,12 +3972,13 @@ export const chartScrollWidth = (n: number, fit = 12, slot = CHART_POINT_W) => (
    stories are separate ChartSlots stacked in a ChartStack — never side by side.
    `children` is either a node or a render function of the picked view key. `minWidth`
    (or a per-view function) turns on the in-card sideways scroll (ChartScroll). ── */
-export function ChartSlot<K extends string = string>({
+export function ChartSlot<K extends string = string, C extends string = string>({
   title,
   action,
   views,
   value,
   onChange,
+  charts,
   minWidth,
   children,
   sx
@@ -3838,15 +3986,23 @@ export function ChartSlot<K extends string = string>({
   title?: React.ReactNode
   /** Right side of the title row (a period/site chip, a count). Hidden when 4+ views take it. */
   action?: React.ReactNode
-  views?: { key: K; label: string }[]
+  views?: { key: K; label: string; count?: number }[]
+  /** CHART PICKER (user call 2026-12-12): two+ charts of the SAME data (Over time / By
+   *  gender). Given → no title: the views become underline tabs (with counts) and a boxed
+   *  icon + ▾ at the row's end opens the chart choice (OptionSheet). The slot owns it. */
+  charts?: { key: C; label: string; icon: string }[]
   /** Controlled pick; omit to let the slot keep its own. */
   value?: K
   onChange?: (k: K) => void
   minWidth?: number | ((k: K | undefined) => number | undefined)
-  children: React.ReactNode | ((k: K | undefined) => React.ReactNode)
+  children: React.ReactNode | ((k: K | undefined, chart: C | undefined) => React.ReactNode)
   sx?: object
 }) {
   const [own, setOwn] = useState<K | undefined>(views?.[0]?.key)
+  const [chart, setChart] = useState<C | undefined>(charts?.[0]?.key)
+  const [chartSheet, setChartSheet] = useState(false)
+  const picker = !!charts && charts.length > 1
+  const chartNow = charts?.find(c => c.key === chart) ?? charts?.[0]
   const picked = value ?? own
   const pick = (k: K) => {
     if (value === undefined) setOwn(k)
@@ -3855,7 +4011,8 @@ export function ChartSlot<K extends string = string>({
   const many = (views?.length ?? 0) > 3
   const tabs = views && views.length > 1 && !many
   const width = typeof minWidth === 'function' ? minWidth(picked) : minWidth
-  const body = typeof children === 'function' ? (children as (k: K | undefined) => React.ReactNode)(picked) : children
+  const body =
+    typeof children === 'function' ? (children as (k: K | undefined, c: C | undefined) => React.ReactNode)(picked, chartNow?.key) : children
   const headAction =
     many && views ? (
       <PillSelect
@@ -3868,6 +4025,56 @@ export function ChartSlot<K extends string = string>({
     ) : (
       action
     )
+
+  if (picker && views && chartNow) {
+    return (
+      <Box sx={{ ...skin.phoneCardSx, display: 'flex', flexDirection: 'column', ...sx, minWidth: 0 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: `${skin.GAP_SM}px`, minWidth: 0 }}>
+          {/* the in-card view switch = the segment toggle (counts ride its cells) */}
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <TabRail variant='segment' tabs={views} value={picked as K} onChange={pick} />
+          </Box>
+          {/* chart picker: current-chart icon + ▾ on the drop chip's mint (user call 2026-12-12) */}
+          <Box
+            {...pressProps(() => setChartSheet(true))}
+            aria-label={`Chart: ${chartNow.label}`}
+            sx={{
+              // the drop chip's shape (dropChipSx) on the theme Surface green (user call
+              // 2026-12-12: "light green means Surface"), as tall as the segment (TAP)
+              ...dropChipSx(true),
+              bgcolor: 'customColors.Surface',
+              border: '1px solid',
+              borderColor: 'customColors.SurfaceVariant', // light border (user call 2026-12-12)
+              flex: '0 0 auto',
+              height: skin.TAP,
+              px: `${skin.CARD_PAD}px`,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '2px',
+              cursor: 'pointer'
+            }}
+          >
+            <Icon icon={chartNow.icon} fontSize={20} />
+            <Icon icon='mdi:chevron-down' fontSize={18} />
+          </Box>
+        </Box>
+        <Box sx={{ mt: '12px', minWidth: 0 }}>
+          <ChartScroll minWidth={width}>{body}</ChartScroll>
+        </Box>
+        <OptionSheet<C>
+          open={chartSheet}
+          onClose={() => setChartSheet(false)}
+          title='Chart'
+          options={charts!.map(c => ({ value: c.key, label: c.label }))}
+          value={chartNow.key}
+          onChange={c => {
+            setChart(c)
+            setChartSheet(false)
+          }}
+        />
+      </Box>
+    )
+  }
 
   return (
     <Box sx={{ ...skin.phoneCardSx, display: 'flex', flexDirection: 'column', ...sx, minWidth: 0 }}>
@@ -5862,7 +6069,7 @@ export function TrendAreaChart({
           xaxis: {
             categories,
             labels: {
-              style: { colors: c.neutralSecondary, fontSize: '14px' },
+              style: { colors: c.neutralSecondary, fontSize: `${skin.FS_CHART_MONTH_AXIS}px` },
               rotate: 0,
               hideOverlappingLabels: false,
               trim: false,
@@ -6094,7 +6301,7 @@ export function SeasonalColumnChart({
           xaxis: {
             categories,
             labels: {
-              style: { colors: c.neutralSecondary, fontSize: '14px' },
+              style: { colors: c.neutralSecondary, fontSize: `${skin.FS_CHART_MONTH_AXIS}px` },
               rotate: 0,
               hideOverlappingLabels: false,
               trim: false,
@@ -6140,5 +6347,45 @@ export function SeasonalColumnChart({
     </Box>
   ) : (
     <Box ref={tooltipScrollRef}>{chart}</Box>
+  )
+}
+/* ── NecropsyStrip — the antz app's necropsy status strip (CarcassTransferAnimalCard /
+   Mortality list), brought over 2026-12-12. The strip owns every rule: status → fill,
+   icon, ink. Completed = onBackground + green check (+ the necropsy code on the right);
+   Pending = moderateSecondary @ 10% + yellow clock, onTertiaryContainer ink; Not required
+   = 5% black + grey icon. Icons 16px (user call 2026-12-12); label 14/500
+   (app Antz_Body_Medium). Anything else → no strip. ── */
+export type NecropsyStatus = 'completed' | 'pending' | 'not required'
+
+export const NecropsyStrip: React.FC<{ status?: string | null; code?: string | null }> = ({ status, code }) => {
+  const theme = useTheme() as any
+  const cc = theme.palette.customColors
+  const k = String(status || '').toLowerCase() as NecropsyStatus
+  const spec =
+    k === 'completed'
+      ? { label: 'Necropsy Completed', icon: 'approved_request', size: 16, bg: cc.OnBackground, ink: cc.OnSurface }
+      : k === 'pending'
+      ? { label: 'Necropsy Pending', icon: 'awaiting_approval_request', size: 16, bg: alpha(cc.moderateSecondary, 0.1), ink: cc.OnTertiaryContainer }
+      : k === 'not required'
+      ? { label: 'Necropsy Not Required', icon: 'notIcon', size: 16, bg: alpha(theme.palette.common.black, 0.05), ink: cc.OnTertiaryContainer }
+      : null
+  if (!spec) return null
+
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: `${skin.GAP_SM}px`, px: '16px', py: `${skin.GAP_SM}px`, bgcolor: spec.bg }}>
+      <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: `${skin.GAP_XS}px` }}>
+        <Box component='img' src={`/images/species-management/${spec.icon}.svg`} alt='' sx={{ width: spec.size, height: spec.size, flexShrink: 0 }} />
+        <Typography sx={{ ...skin.bodySx, fontWeight: 500, color: spec.ink, ...skin.ellipsisSx }}>{spec.label}</Typography>
+      </Box>
+      {k === 'completed' && code && (
+        <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 600, color: spec.ink, flexShrink: 0 }}>{code}</Typography>
+      )}
+      {/* PLACEHOLDER (user call 2026-12-12): every Pending strip reads "Transfer pending"
+          (the app's tertiary reason). Our data has no carcass-transfer fields (on-site /
+          in transit / at facility) — swap for the real reason once the backend sends them. */}
+      {k === 'pending' && (
+        <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 600, color: cc.Tertiary, flexShrink: 0 }}>Transfer pending</Typography>
+      )}
+    </Box>
   )
 }

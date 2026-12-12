@@ -70,7 +70,35 @@ const IpadDetailContainer = () => {
 
     return q && VALID_TABS.includes(q) ? q : 'profile'
   })()
-  const [tab, setTab] = useState<SpeciesDetailTab>(initialTab)
+  const [tab, setTabState] = useState<SpeciesDetailTab>(initialTab)
+  // The open tab lives in the URL (?tab=) so a refresh lands on the same tab (user call
+  // 2026-12-12). Switching main tab drops the old page's secondary tab (?sub=).
+  const tabKey = `sm-mobile1-tab-${id}`
+  const setTab = (t: SpeciesDetailTab) => {
+    setTabState(t)
+    if (typeof window === 'undefined') return
+    try {
+      window.sessionStorage.setItem(tabKey, t)
+    } catch {
+      /* storage off — the URL still carries it */
+    }
+    const u = new URL(window.location.href)
+    u.searchParams.set('tab', t)
+    u.searchParams.delete('sub')
+    window.history.replaceState(window.history.state, '', u.toString())
+  }
+  // Restore after mount from the URL, else this browser tab's last pick for this species
+  // (survives a refresh even if a redirect drops the query).
+  useEffect(() => {
+    let want: string | null = null
+    try {
+      want = new URLSearchParams(window.location.search).get('tab') || window.sessionStorage.getItem(tabKey)
+    } catch {
+      want = new URLSearchParams(window.location.search).get('tab')
+    }
+    if (want && VALID_TABS.includes(want as SpeciesDetailTab) && want !== tab) setTab(want as SpeciesDetailTab)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id])
 
   const header = useQuery({
     queryKey: ['sm-detail-header', id],

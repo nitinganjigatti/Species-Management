@@ -21,6 +21,12 @@ import { getAnimalCardInfo } from 'src/lib/api/housing/animal'
 // critically damped) is approximated with a 500ms ease-out curve.
 
 const IMAGE_COLLAPSED = 100 // Species Management (user call 2026-12-11); app default 115
+// App: cards with an extra row (mortality date, necropsy) grow taller (115 → 150); ours
+// scales the same step (100 → 130) whenever the collapsed text needs a 5th row.
+const IMAGE_COLLAPSED_TALL = 130
+// CONDITION — a mortality card takes the app's mortality photo WIDTH (NewAnimalCustomCard
+// phone: 115); its height is elastic to the text (user call 2026-12-12).
+const MORTALITY_W = 115
 const IMAGE_HEIGHT_EXPANDED = 150
 const GAP = 8 // Spacing.small
 const MAX_IDENTIFIERS = 5
@@ -103,9 +109,33 @@ export interface TagHistoryAnimalCardProps {
   // meta lines (dates, medicine names) under the card body, full width.
   trailing?: ReactNode
   footer?: ReactNode
+  // Mobile `showMortality` (Species Management, 2026-12-12): the animal is dead → the
+  // sex chip turns onErrorContainer with the app's death icon, the photo box turns
+  // errorContainer @ 70%, the Age / Weight pills hide, and a "Mortality: <date>" row
+  // (tertiary ink) is added when a date is known. Omitted → a live animal, unchanged.
+  mortality?: { date?: string | null; age?: string | null; cause?: string | null } | false
+  // Birth (Species Management, 2026-12-12 — no mobile equivalent): a "Birth: <date>" row in
+  // the same place as the mortality row, primary-dark ink (green = an addition). Nothing
+  // else on the card changes.
+  birth?: { date?: string | null; age?: string | null } | false
+  // A status strip along the card's bottom edge (e.g. the necropsy strip) — full width,
+  // bleeding past the card's padding to its edges and bottom corners.
+  strip?: ReactNode
 }
 
-const TagHistoryAnimalCard = ({ animal, onClick, surface = 'tinted', info: preloaded, showSite = false, trailing, footer }: TagHistoryAnimalCardProps) => {
+const TagHistoryAnimalCard = ({ animal, onClick, surface = 'tinted', info: preloaded, showSite = false, trailing, footer, mortality, birth, strip }: TagHistoryAnimalCardProps) => {
+  const dead = !!mortality
+  const mortalityDate = mortality ? mortality.date ?? null : null
+  // Species Management mortality condition (user call 2026-12-12): age at death rides the
+  // collapsed PHOTO (the app's Age pill, bottom edge, beside the expand icon); age and
+  // cause of death are listed in the expanded details — never as a big figure upfront.
+  const deathAge = mortality ? mortality.age ?? null : null
+  const deathCause = mortality ? mortality.cause ?? null : null
+  const birthDate = birth ? birth.date ?? null : null
+  // Birth cards (user call 2026-12-12): the animal's age today rides the collapsed photo,
+  // like the mortality age pill — only on birth / mortality cards, never a normal card.
+  const birthAge = birth ? birth.age ?? null : null
+  const photoAge = dead ? deathAge : birthAge
   const theme = useTheme()
   const { t } = useTranslation()
   // this branch's theme typing marks some customColors optional — same values at runtime
@@ -117,6 +147,19 @@ const TagHistoryAnimalCard = ({ animal, onClick, surface = 'tinted', info: prelo
   const [infoLoading, setInfoLoading] = useState(false)
   // Failed detail fetch → error line + Retry (clearing infoError re-runs the fetch).
   const [infoError, setInfoError] = useState(false)
+
+  // Collapsed text block, measured live (elastic mortality / birth height).
+  const rowsRef = useRef<HTMLDivElement>(null)
+  const [rowsH, setRowsH] = useState(0)
+  useLayoutEffect(() => {
+    const el = rowsRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setRowsH(el.offsetHeight))
+    ro.observe(el)
+    setRowsH(el.offsetHeight)
+
+    return () => ro.disconnect()
+  }, [])
 
   // Expanded height = banner + gap + details; details are measured live.
   const detailsRef = useRef<HTMLDivElement>(null)
@@ -175,7 +218,9 @@ const TagHistoryAnimalCard = ({ animal, onClick, surface = 'tinted', info: prelo
     : sex === 'indeterminate'
     ? 'I'
     : ''
-  const sexBg = isGroup
+  const sexBg = dead
+    ? c.rusticRed // mobile onErrorContainer (the web theme's name for that ink)
+    : isGroup
     ? c.addPrimary // mobile `skyblue` — the web's sky-blue token
     : sex === 'male'
     ? theme.palette.secondary.main
@@ -212,9 +257,21 @@ const TagHistoryAnimalCard = ({ animal, onClick, surface = 'tinted', info: prelo
     !!commonName,
     !!scientificName,
     !!animal?.user_enclosure_name,
-    showSite && !!animal?.site_name
+    showSite && !!animal?.site_name,
+    !!mortalityDate,
+    !!birthDate
   ].filter(Boolean).length
 
+  // 5+ text rows don't fit 100px → the app's taller card (photo grows with it, width stays)
+  // Mortality / birth cards (user call 2026-12-12): ELASTIC — the photo's height follows
+  // the text beside it (never below the standard square); its width stays fixed.
+  const elastic = dead || !!birthDate
+  const collapsedH = elastic
+    ? Math.max(IMAGE_COLLAPSED, rowsH)
+    : collapsedRowCount > 4
+    ? IMAGE_COLLAPSED_TALL
+    : IMAGE_COLLAPSED
+  const collapsedW = dead ? MORTALITY_W : IMAGE_COLLAPSED
   const expandedHeight = IMAGE_HEIGHT_EXPANDED + GAP + detailsH
   const tr = (prop: string) => `${prop} ${DURATION}ms ${EASE}`
 
@@ -275,9 +332,9 @@ const TagHistoryAnimalCard = ({ animal, onClick, surface = 'tinted', info: prelo
 
   // Keyboard: Enter / Space act like a click on a role='button' element.
   const isActivateKey = (e: KeyboardEvent) => e.key === 'Enter' || e.key === ' '
-  const focusRing = {
-    '&:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 }
-  }
+  // Photo button: NO outline (user call 2026-12-12) — it drew outside the photo and the
+  // card clipped it to a stray green line under the expanded image.
+  const focusRing = { outline: 'none', '&:focus-visible': { outline: 'none' } }
   // Drawn inside the edge — the wrapper's overflow: hidden would clip an outer ring.
   const innerFocusRing = {
     borderRadius: '6px',
@@ -317,7 +374,7 @@ const TagHistoryAnimalCard = ({ animal, onClick, surface = 'tinted', info: prelo
     >
       <Box
         sx={{ position: 'relative', overflow: 'hidden', width: '100%' }}
-        style={{ height: expanded ? expandedHeight : IMAGE_COLLAPSED, transition: tr('height') }}
+        style={{ height: expanded ? expandedHeight : collapsedH, transition: tr('height') }}
       >
         {/* Image — 115² thumbnail that grows into the full-width banner */}
         <Box
@@ -344,11 +401,11 @@ const TagHistoryAnimalCard = ({ animal, onClick, surface = 'tinted', info: prelo
             borderRadius: '8px',
             overflow: 'hidden',
             cursor: 'pointer',
-            bgcolor: alpha(c.SecondaryContainer, 0.5)
+            bgcolor: dead ? alpha(c.ErrorContainer, 0.7) : alpha(c.SecondaryContainer, 0.5)
           }}
           style={{
-            width: expanded ? '100%' : IMAGE_COLLAPSED,
-            height: expanded ? IMAGE_HEIGHT_EXPANDED : IMAGE_COLLAPSED,
+            width: expanded ? '100%' : collapsedW,
+            height: expanded ? IMAGE_HEIGHT_EXPANDED : collapsedH,
             transition: `${tr('width')}, ${tr('height')}`
           }}
         >
@@ -369,7 +426,7 @@ const TagHistoryAnimalCard = ({ animal, onClick, surface = 'tinted', info: prelo
           </Box>
 
           {/* Sex chip — 4px inset collapsed, 8px expanded */}
-          {sexLabel && (
+          {(sexLabel || dead) && (
             <Box
               sx={{
                 position: 'absolute',
@@ -385,9 +442,23 @@ const TagHistoryAnimalCard = ({ animal, onClick, surface = 'tinted', info: prelo
               }}
               style={{ top: expanded ? 8 : 4, left: expanded ? 8 : 4, transition: `${tr('top')}, ${tr('left')}` }}
             >
-              <Typography variant='caption' sx={{ fontWeight: 500, color: 'common.white' }}>
-                {sexLabel}
-              </Typography>
+              {sexLabel && (
+                <Typography variant='caption' sx={{ fontWeight: 500, color: 'common.white' }}>
+                  {sexLabel}
+                </Typography>
+              )}
+              {dead && (
+                // the app's death icon (assets/death.svg), white on the dark-red chip
+                <Box component='img' src='/images/species-management/death.svg' alt='Dead' sx={{ width: 12, height: 12, ml: sexLabel ? 1 : 0, display: 'block' }} />
+              )}
+            </Box>
+          )}
+
+          {/* Mortality: age at death on the collapsed photo, bottom-left (expand icon is
+              bottom-right). Hidden once expanded — the details list it. */}
+          {photoAge && (
+            <Box sx={{ position: 'absolute', left: 4, bottom: 4, pointerEvents: 'none' }} style={fade(!expanded, 0, 0.35)}>
+              {pill(<Icon icon='mdi:calendar-blank-outline' fontSize={14} color={c.OnPrimaryContainer} />, photoAge, c.displaybgPrimary, c.OnPrimaryContainer)}
             </Box>
           )}
 
@@ -395,7 +466,7 @@ const TagHistoryAnimalCard = ({ animal, onClick, surface = 'tinted', info: prelo
           <Box
             sx={{ position: 'absolute', display: 'flex' }}
             style={{
-              top: expanded ? 8 : IMAGE_COLLAPSED - 16,
+              top: expanded ? 8 : collapsedH - 16,
               right: expanded ? 8 : 1,
               transition: `${tr('top')}, ${tr('right')}`
             }}
@@ -429,21 +500,25 @@ const TagHistoryAnimalCard = ({ animal, onClick, surface = 'tinted', info: prelo
               {aaid}
             </Typography>
             {/* Mobile: the Age pill is hidden for groups; Weight always shows. */}
+            {/* Species Management (user call 2026-12-12): mortality cards KEEP the pills —
+                Age = age at death; Weight only when one is recorded (never "-- --"). */}
             <Box sx={{ display: 'flex' }}>
               {!isGroup &&
+                (!dead || deathAge) &&
                 pill(
                   <Icon icon='mdi:calendar-blank-outline' fontSize={14} color={c.OnPrimaryContainer} />,
-                  ageText || '--',
+                  (dead ? deathAge : ageText || birthAge) || '--',
                   c.displaybgPrimary,
                   c.OnPrimaryContainer
                 )}
-              {pill(
-                <WeightIcon color={isWeightRecent ? c.OnPrimaryContainer : c.Tertiary} />,
-                weightText || '-- --',
-                isWeightRecent ? c.displaybgPrimary : c.TertiaryContainer,
-                isWeightRecent ? c.OnPrimaryContainer : c.OnTertiaryContainer,
-                isGroup ? 0 : 2
-              )}
+              {(!dead || weightText) &&
+                pill(
+                  <WeightIcon color={isWeightRecent ? c.OnPrimaryContainer : c.Tertiary} />,
+                  weightText || '-- --',
+                  isWeightRecent ? c.displaybgPrimary : c.TertiaryContainer,
+                  isWeightRecent ? c.OnPrimaryContainer : c.OnTertiaryContainer,
+                  isGroup || (dead && !deathAge) ? 0 : 2
+                )}
             </Box>
           </Box>
         </Box>
@@ -455,8 +530,8 @@ const TagHistoryAnimalCard = ({ animal, onClick, surface = 'tinted', info: prelo
             position: 'absolute',
             top: 0,
             right: 0,
-            left: IMAGE_COLLAPSED + GAP,
-            height: IMAGE_COLLAPSED,
+            left: collapsedW + GAP,
+            height: collapsedH,
             display: 'flex',
             alignItems: 'center',
             minWidth: 0,
@@ -479,14 +554,24 @@ const TagHistoryAnimalCard = ({ animal, onClick, surface = 'tinted', info: prelo
               justifyContent: collapsedRowCount <= 3 ? 'center' : 'flex-start'
             }}
           >
+            {/* measured: mortality / birth cards size the photo to this block's height */}
+            <Box ref={rowsRef} sx={{ display: 'flex', flexDirection: 'column', gap: '2px', flexShrink: 0, minWidth: 0 }}>
             <Typography variant='body2' noWrap sx={{ fontWeight: 600, color: 'customColors.OnPrimaryContainer' }}>
               {aaid}
             </Typography>
+            {/* app order: the Mortality line sits RIGHT under the AAID, label + date all orange */}
+            {mortalityDate && (
+              <Typography variant='body2' noWrap sx={{ fontWeight: 500, color: 'customColors.Tertiary', py: '1px' }}>
+                Mortality: {mortalityDate}
+              </Typography>
+            )}
             {primaryIdentifier && row(primaryIdentifier.name, primaryIdentifier.value, undefined, true)}
             {row(null, commonName)}
             {row(null, scientificName, scientificSx)}
             {row(t('encl'), animal?.user_enclosure_name)}
             {showSite && row(t('site'), animal?.site_name)}
+            {row('Birth', birthDate, { color: 'primary.dark' })}
+            </Box>
           </Box>
           {trailing != null && (
             <Box
@@ -521,6 +606,8 @@ const TagHistoryAnimalCard = ({ animal, onClick, surface = 'tinted', info: prelo
               {row(t('tags_module.sci_name'), scientificName, scientificSx)}
               {row(t('breed'), animal?.breed_name)}
               {row(t('variant'), animal?.morph_name)}
+              {row('Age at death', deathAge)}
+              {row('Cause of death', deathCause, { color: 'customColors.Tertiary' })}
               {row(t('enclosure'), animal?.user_enclosure_name)}
               {row(t('section'), animal?.section_name)}
               {showSite && row(t('site'), animal?.site_name)}
@@ -554,6 +641,9 @@ const TagHistoryAnimalCard = ({ animal, onClick, surface = 'tinted', info: prelo
       </Box>
       {footer != null && (
         <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 0.5, minWidth: 0 }}>{footer}</Box>
+      )}
+      {strip != null && strip !== false && (
+        <Box sx={{ mt: 2, ...(surface === 'bare' ? {} : { mx: -2, mb: -2 }) }}>{strip}</Box>
       )}
     </Box>
   )

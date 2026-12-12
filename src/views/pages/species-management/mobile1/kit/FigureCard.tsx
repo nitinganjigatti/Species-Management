@@ -120,8 +120,11 @@ export const FigureCard: React.FC<{
   /** Trailing chevron. Default OFF — the figure owns the top-right and the whole card taps
    *  (user call on SpeciesCard: no arrow). CountRows keep their chevron. */
   chevron?: boolean
+  /** A status strip along the card's bottom edge (e.g. NecropsyStrip) — full width,
+   *  bleeding to the card's edges, the card's bottom corners. */
+  strip?: React.ReactNode
   sx?: Record<string, unknown>
-}> = ({ title, head, lines = [], figure, figureColor, figureSub, details, onClick, chevron, sx }) => {
+}> = ({ title, head, lines = [], figure, figureColor, figureSub, details, onClick, chevron, strip, sx }) => {
   const quiet = lines.filter(l => l != null && l !== false && l !== '')
   const showChevron = chevron ?? false
 
@@ -162,6 +165,11 @@ export const FigureCard: React.FC<{
         )}
       </Box>
       {details != null && details !== false && <Box sx={detailsRuleSx}>{details}</Box>}
+      {strip != null && strip !== false && (
+        <Box sx={{ mx: `-${skin.CARD_PAD}px`, mb: `-${skin.CARD_PAD}px`, borderRadius: `0 0 ${skin.RADIUS}px ${skin.RADIUS}px`, overflow: 'hidden' }}>
+          {strip}
+        </Box>
+      )}
     </CardListItem>
   )
 }
@@ -185,3 +193,78 @@ export const ChipControls: React.FC<{ children?: React.ReactNode; onFilter?: () 
     )}
   </Box>
 )
+
+// NecropsyStrip lives in detailUi (the animal card row uses it); re-exported for kit users.
+export { NecropsyStrip } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+export type { NecropsyStatus } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+
+/* ── RankedFinding — a ranked list whose TOP item is the finding (user call 2026-12-12,
+   Cause of Death): the leader as a tinted block (TOP <label> · name · big figure · "50% of
+   12 deaths"), then the rest as rank rows — rank in a small grey square, name, bold count,
+   % in a quiet pill; no divider lines, 12px rhythm. Ties share a rank (1,1 → 3…). Past 8
+   rows the tail folds behind "View all N". The block and every row open their records. ── */
+export const RankedFinding: React.FC<{
+  items: { key: string; label: string; count: number }[]
+  /** What the counts are ("deaths") — the block's "of N deaths" line. */
+  noun: string
+  /** The block's caps label ("Top cause"). */
+  topLabel: string
+  onOpen?: (key: string) => void
+}> = ({ items, noun, topLabel, onOpen }) => {
+  const [all, setAll] = React.useState(false)
+  const sorted = [...items].filter(i => i.count > 0).sort((a, b) => b.count - a.count)
+  if (!sorted.length) return null
+  const total = sorted.reduce((n, i) => n + i.count, 0)
+  const pct = (n: number) => `${Math.round((n / total) * 100)}%`
+  // competition ranking: ties share a rank, the next rank skips (6,2,1,1 → 1,2,3,3)
+  const rankOf = (i: number) => sorted.findIndex(x => x.count === sorted[i].count) + 1
+  const [top, ...rest] = sorted
+  const CAP = 8
+  const shown = all ? rest : rest.slice(0, CAP)
+
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.CARD_PAD}px` }}>
+      <Box
+        {...pressProps(onOpen ? () => onOpen(top.key) : undefined)}
+        sx={{
+          bgcolor: 'customColors.BgTeritary',
+          borderRadius: `${skin.RADIUS}px`,
+          p: `${skin.CARD_PAD}px`,
+          cursor: onOpen ? 'pointer' : 'default'
+        }}
+      >
+        <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'customColors.neutralSecondary' }}>
+          {topLabel}
+        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: `${skin.CARD_PAD}px`, mt: `${skin.GAP_XS}px` }}>
+          <Typography sx={{ ...skin.titleSx, minWidth: 0 }}>{top.label}</Typography>
+          <Typography sx={{ fontSize: `${skin.FS_FIGURE}px`, fontWeight: 700, lineHeight: 1.1, color: 'customColors.Tertiary', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+            {top.count.toLocaleString()}
+          </Typography>
+        </Box>
+        <Typography sx={{ ...skin.bodySx, color: skin.MUTED, mt: '2px' }}>{`${pct(top.count)} of ${total.toLocaleString()} ${noun}`}</Typography>
+      </Box>
+      {shown.map((r, i) => (
+        <Box
+          key={r.key}
+          {...pressProps(onOpen ? () => onOpen(r.key) : undefined)}
+          sx={{ display: 'flex', alignItems: 'center', gap: `${skin.CARD_PAD}px`, minWidth: 0, cursor: onOpen ? 'pointer' : 'default' }}
+        >
+          <Box sx={{ width: 24, height: 24, flexShrink: 0, borderRadius: `${skin.GAP_XS}px`, bgcolor: skin.FIELD_BG, display: 'grid', placeItems: 'center' }}>
+            <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 600, color: skin.MUTED, fontVariantNumeric: 'tabular-nums' }}>{rankOf(i + 1)}</Typography>
+          </Box>
+          <Typography sx={{ ...skin.bodySx, flex: 1, ...skin.ellipsisSx }}>{r.label}</Typography>
+          <Typography sx={{ ...skin.bodySx, fontWeight: 700, color: skin.INK, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{r.count.toLocaleString()}</Typography>
+          <Box sx={{ minWidth: 44, textAlign: 'center', flexShrink: 0, px: `${skin.GAP_SM}px`, py: '2px', borderRadius: `${skin.GAP_XS}px`, bgcolor: skin.FIELD_BG }}>
+            <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 500, color: skin.MUTED, fontVariantNumeric: 'tabular-nums' }}>{pct(r.count)}</Typography>
+          </Box>
+        </Box>
+      ))}
+      {rest.length > CAP && (
+        <Box {...pressProps(() => setAll(v => !v))} sx={{ alignSelf: 'flex-start', cursor: 'pointer' }}>
+          <Typography sx={{ fontSize: `${skin.FS_SUB}px`, fontWeight: 600, color: skin.TAB_LINE_INK }}>{all ? 'View less' : `View all ${sorted.length}`}</Typography>
+        </Box>
+      )}
+    </Box>
+  )
+}

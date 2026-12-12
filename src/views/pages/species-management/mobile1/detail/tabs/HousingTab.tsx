@@ -21,7 +21,8 @@ import {
   TabRail
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
-import { EnclosureAnimalsSheet, EnclosureCard } from 'src/views/pages/species-management/mobile1/kit/EnclosureCards'
+import { AnimalCardScope } from 'src/views/pages/species-management/mobile1/kit/AnimalCard'
+import { EnclosureAnimalsSheet, EnclosureCard, SiteCard } from 'src/views/pages/species-management/mobile1/kit/EnclosureCards'
 
 // Mobile V1 phone pass (2026-12-10): ONE white header card — grain tabs Sites · Sections ·
 // Enclosures (with counts) over the control row; every table row is a kit EnclosureCard
@@ -268,30 +269,44 @@ const HousingTab: React.FC<HousingTabProps> = ({ housing, animals = [] }) => {
       {/* One card per row: name, ONE quiet line, the Total animals figure, and the FULL
           sex anatomy under the hairline. Site / section → that grain's enclosures sheet;
           enclosure → its animals. */}
-      <CardList empty={isSite ? 'No sites match your search' : isSection ? 'No sections match your search' : 'No enclosures match your search'}>
-        {pageRows.map(r => (
-          <EnclosureCard
-            key={`${r.site}||${r.name}`}
-            name={r.name}
-            facts={
-              isSite
-                ? [enc(r.nEncl)]
-                : isSection
-                  ? [multiSite && !siteFilter && r.site, enc(r.nEncl)]
-                  : [r.composition, multiSite && !siteFilter && r.site]
-            }
-            total={Number(r.total || 0)}
-            male={Number(r.male || 0)}
-            female={Number(r.female || 0)}
-            ud={r.ud}
-            ind={r.ind}
-            grp={r.grp}
-            onClick={() =>
-              isSite ? setEnclSheet({ site: r.name }) : isSection ? setEnclSheet({ site: r.site, section: r.name }) : openAnimals(r.site, r)
-            }
-          />
-        ))}
-      </CardList>
+      {/* the pick is stated ONCE; the cards apply the Site rule themselves */}
+      <AnimalCardScope sitePicked={!!siteFilter}>
+        <CardList empty={isSite ? 'No sites match your search' : isSection ? 'No sections match your search' : 'No enclosures match your search'}>
+          {pageRows.map(r =>
+            isSite || isSection ? (
+              // the app shows sections with its site card too (SiteDetails → CustomSiteCard)
+              <SiteCard
+                key={`${r.site}||${r.name}`}
+                name={r.name}
+                total={Number(r.total || 0)}
+                sections={isSite ? sectionRows.filter(sr => sr.site === r.name).length : undefined}
+                enclosures={r.nEncl}
+                male={Number(r.male || 0)}
+                female={Number(r.female || 0)}
+                ud={r.ud}
+                ind={r.ind}
+                grp={r.grp}
+                onClick={() => (isSite ? setEnclSheet({ site: r.name }) : setEnclSheet({ site: r.site, section: r.name }))}
+              />
+            ) : (
+            <EnclosureCard
+              key={`${r.site}||${r.name}`}
+              name={r.name}
+              site={r.site}
+              total={Number(r.total || 0)}
+              male={Number(r.male || 0)}
+              female={Number(r.female || 0)}
+              ud={r.ud}
+              ind={r.ind}
+              grp={r.grp}
+              onClick={() =>
+                isSection ? setEnclSheet({ site: r.site, section: r.name }) : openAnimals(r.site, r)
+              }
+            />
+            )
+          )}
+        </CardList>
+      </AnimalCardScope>
       <CardPager total={filtered.length} paginationModel={pm} onChange={setPm} />
 
       {/* Sheet 1 — the enclosures within a picked site / section: search on the ground,
@@ -310,7 +325,6 @@ const HousingTab: React.FC<HousingTabProps> = ({ housing, animals = [] }) => {
               <EnclosureCard
                 key={e.name}
                 name={e.name}
-                facts={[e.composition]}
                 total={Number(e.total || 0)}
                 male={Number(e.male || 0)}
                 female={Number(e.female || 0)}

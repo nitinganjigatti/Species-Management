@@ -23,7 +23,6 @@
 
 import React, { useMemo, useState } from 'react'
 import { Box } from '@mui/material'
-import { useTheme } from '@mui/material/styles'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import type { LifecycleDeath, SpeciesLifecycle } from 'src/types/species-management/detail'
 import SpeciesFilterSheet from 'src/views/pages/species-management/mobile1/SpeciesFilterSheet'
@@ -31,7 +30,7 @@ import { CardList, ListControls, ListHeaderCard, SiteFilterSelect } from 'src/vi
 import { useSortableTable } from 'src/views/pages/species-management/mobile1/detail/useSortableTable'
 import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
 import { SortButton } from 'src/views/pages/species-management/mobile1/list/SortSheet'
-import { DeathCard, DeathDateValue, DeathValue } from 'src/views/pages/species-management/mobile1/detail/tabs/deathCards'
+import { DeathCard } from 'src/views/pages/species-management/mobile1/detail/tabs/deathCards'
 import type { DeathField } from 'src/views/pages/species-management/mobile1/detail/tabs/deathCards'
 
 // TODO(route): set to the app's mortality-details path pattern (e.g. id => `/animals/mortality/${id}`)
@@ -86,8 +85,6 @@ const MORT_SORTS = [
 /* ── the tab ─────────────────────────────────────────────────────────────── */
 
 const MortalityTab: React.FC<MortalityTabProps> = ({ lifecycle }) => {
-  const theme = useTheme() as any
-  const cc = theme.palette.customColors as Record<string, string>
   // Widened at use so TS keeps the union (the const's literal null otherwise narrows to never).
   const detailsRoute = MORTALITY_DETAILS_ROUTE as ((aid: string) => string) | null
 
@@ -171,40 +168,9 @@ const MortalityTab: React.FC<MortalityTabProps> = ({ lifecycle }) => {
   // Card shows site only when the visible list spans >1 site (hard site rule).
   const cardShowsSite = !site
 
-  const necColor = (s: string) =>
-    s === 'Completed' ? theme.palette.primary.dark : s === 'Pending' ? theme.palette.warning.main : cc.neutralSecondary
 
-  const fieldsOf = (r: (typeof data)[number]): DeathField[] => [
-    {
-      key: 'a',
-      label: 'Age at Death',
-      value: (
-        <DeathValue color={theme.palette.secondary.main} weight={700}>
-          {r.a != null ? `${r.a}y` : ''}
-        </DeathValue>
-      )
-    },
-    { key: 'd', label: 'Date of Death', value: <DeathDateValue date={r.date} aid={r.aid} d={r.d} /> },
-    { key: 'sex', label: 'Gender', value: <DeathValue>{r.sex}</DeathValue> },
-    {
-      key: 'm',
-      label: 'Cause of Death',
-      value: (
-        <DeathValue color={cc.Tertiary} weight={600}>
-          {r.m}
-        </DeathValue>
-      )
-    },
-    {
-      key: 'necropsy',
-      label: 'Necropsy',
-      value: (
-        <DeathValue color={necColor(r.necropsy)} weight={600}>
-          {r.necropsy}
-        </DeathValue>
-      )
-    }
-  ]
+  // date, sex, age and cause all live IN the animal card (its mortality condition)
+  const fieldsOf = (_r: (typeof data)[number]): DeathField[] => []
 
   /* ── controls — Population's phone header ─────────────────────────────────── */
 
@@ -252,6 +218,7 @@ const MortalityTab: React.FC<MortalityTabProps> = ({ lifecycle }) => {
             row={r}
             cardShowsSite={cardShowsSite}
             fields={fieldsOf(r)}
+            necropsy={r.necropsy}
             onOpen={detailsRoute && r.aid ? () => window.location.assign(detailsRoute(r.aid as string)) : undefined}
           />
         ))}

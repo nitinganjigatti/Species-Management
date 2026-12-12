@@ -48,8 +48,8 @@ import {
 import { EMPTY_ANALYSIS, type AnalysisFilter } from 'src/views/pages/species-management/mobile1/list/speciesListing.utils'
 import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
 import { TrendPeriodChip, type PeriodKey } from 'src/views/pages/species-management/mobile1/kit/TrendPeriodChip'
-import { ChipControls, FigureCard, SplitCells, sexSplitCells } from 'src/views/pages/species-management/mobile1/kit/FigureCard'
-import { CountRows, factLine, ToneText } from 'src/views/pages/species-management/mobile1/kit/RecordHead'
+import { ChipControls, FigureCard, NecropsyStrip, RankedFinding, SplitCells, sexSplitCells } from 'src/views/pages/species-management/mobile1/kit/FigureCard'
+import { factLine } from 'src/views/pages/species-management/mobile1/kit/RecordHead'
 
 // Mobile V1 phone pass (2026-12-10): ONE controls card (Period + Gender drop chips, Other
 // Filters square) → Births / Deaths SignalsGrid (the donut totals) → ChartStack: Births vs
@@ -254,7 +254,9 @@ const birthRow = (e: LifecycleBirth, i: number): ListRow => {
           enclosure: e.e,
           site: e.s,
           tag: genderTag(e.g),
-          name: e.idv && e.idv !== e.aid ? e.idv : undefined
+          name: e.idv && e.idv !== e.aid ? e.idv : undefined,
+          // the standard card states the birth date itself
+          birthDate: e.d
         }
       : null)
   }
@@ -268,8 +270,9 @@ const deathRow = (e: LifecycleDeath, i: number): ListRow => {
     title: e.idv || e.e || e.s || 'Unrecorded animal',
     // card list rows: ONE item per right-side row (kit splits on the bullet) —
     // date leads (trailing), then Cause, then Necropsy ONLY when one exists (no NA row).
+    // card rows: date, age, cause and necropsy all ride the STANDARD card (facts only here)
     caption: card
-      ? [e.m ? `Cause: ${e.m}` : null, e.y && e.y !== 'NA' ? `Necropsy: ${e.y}` : null].filter(Boolean).join(' • ') || undefined
+      ? undefined
       : [e.m, e.y && e.y !== 'NA' ? `Necropsy ${e.y}` : null, (e.k || 1) > 1 ? `${e.k} animals` : null].filter(Boolean).join(' • ') ||
         undefined,
     subline: !card && (e.idv || e.aid) ? e.e : undefined,
@@ -279,8 +282,12 @@ const deathRow = (e: LifecycleDeath, i: number): ListRow => {
           aid: e.aid,
           enclosure: e.e,
           site: e.s,
-          tag: 'mortality' as const,
-          name: e.idv && e.idv !== e.aid ? e.idv : undefined
+          tag: genderTag(e.g),
+          name: e.idv && e.idv !== e.aid ? e.idv : undefined,
+          mortalityDate: fmtD(e.d),
+          ageAtDeath: typeof e.a === 'number' ? e.a : undefined,
+          causeOfDeath: e.m,
+          necropsy: e.y && e.y !== 'NA' ? e.y : undefined
         }
       : null)
   }
@@ -369,31 +376,18 @@ const SurvivalBody: React.FC<{
   )
 }
 
-// Cause of Death — ranked label · count rows (the kit CountRows), each opening its deaths
+// Cause of Death — the kit RankedFinding (top cause block + ranked rows), each opening its deaths
 // sheet; the first 8 show, the rest behind "View all".
 const CauseOfDeathBody: React.FC<{ deaths?: SpeciesDeaths; onOpenCause: (manner: string) => void }> = ({ deaths, onOpenCause }) => {
-  const [showAllCauses, setShowAllCauses] = useState(false)
-
   if (!deaths?.byManner?.length) return <EmptyState message='No cause-of-death data for this period' />
 
-  const all = deaths.byManner.map(m => ({ label: m.manner, count: m.count })).sort((a, b) => b.count - a.count)
-  const data = showAllCauses ? all : all.slice(0, 8)
-
+  // the kit ranked finding (user call 2026-12-12): top cause as the block, the rest ranked
   return (
-    <CountRows
-      rows={[
-        ...data.map(d => ({ key: d.label, label: d.label, value: d.count, onClick: () => onOpenCause(d.label) })),
-        ...(all.length > 8
-          ? [
-              {
-                key: '__more',
-                label: <ToneText tone='accent'>{showAllCauses ? 'View less' : `View all ${all.length}`}</ToneText>,
-                value: '',
-                onClick: () => setShowAllCauses(v => !v)
-              }
-            ]
-          : [])
-      ]}
+    <RankedFinding
+      items={deaths.byManner.map(m => ({ key: m.manner, label: m.manner, count: m.count }))}
+      noun='deaths'
+      topLabel='Top cause'
+      onOpen={onOpenCause}
     />
   )
 }
@@ -655,7 +649,12 @@ const AnimalCardCell: React.FC<{ row: any; mode: CircleSubTab; showSite: boolean
       identifiers={identifiers}
       enclosure={row.e}
       site={showSite ? row.s : undefined}
-      tag={mode === 'births' ? genderTag(row.g) : 'mortality'}
+      // the card shows the sex on both lists, and the date as its own Birth / Mortality row
+      tag={genderTag(row.g)}
+      birthDate={mode === 'births' ? row.d : undefined}
+      mortalityDate={mode === 'deaths' ? fmtD(row.d) : undefined}
+      ageAtDeath={mode === 'deaths' && typeof row.a === 'number' ? row.a : undefined}
+      causeOfDeath={mode === 'deaths' ? row.m : undefined}
       name={named && name && name !== row.aid ? String(name) : undefined}
       photo={s.hasPhoto ? heroPhoto?.src : undefined}
       photoPos={heroPhoto?.bgPos}
@@ -813,7 +812,6 @@ const AnimalEventsTable: React.FC<{
   const start = pm.page * pm.pageSize
   const page = (filtered as any[]).slice(start, start + pm.pageSize)
 
-  const necInk = (s: string) => (s === 'Completed' ? theme.palette.primary.dark : s === 'Pending' ? theme.palette.warning.main : cc.neutralSecondary)
   const parentName = (p?: { aid?: string; idv?: string }) => (p ? p.idv || (p.aid ? `AID ${p.aid}` : null) : null)
 
   const head = (row: any) =>
@@ -829,7 +827,7 @@ const AnimalEventsTable: React.FC<{
           key={`${row.aid || 'b'}-${row.d}-${start + i}`}
           head={head(row)}
           lines={[
-            factLine([`Born ${fmtD(row.d)}`, !allAid && genderLabel(row.g), row.b, (row.k || 1) > 1 && `${row.k} animals`]),
+            factLine([!allAid && `Born ${fmtD(row.d)}`, !allAid && genderLabel(row.g), row.b, (row.k || 1) > 1 && `${row.k} animals`]),
             factLine([mother && `Mother: ${mother}`, father && `Father: ${father}`])
           ]}
         />
@@ -841,24 +839,19 @@ const AnimalEventsTable: React.FC<{
       <FigureCard
         key={`${row.aid || 'd'}-${row.d}-${start + i}`}
         head={head(row)}
-        figure={row.a != null ? `${row.a}y` : undefined}
-        figureColor={theme.palette.secondary.main}
-        figureSub={row.a != null ? 'Age' : undefined}
+        // age + cause live IN the animal card (photo pill / expanded details) — no big figure
         lines={[
-          factLine([fmtD(row.d), genderLabel(row.g)]),
+          factLine([!allAid && fmtD(row.d), !allAid && genderLabel(row.g)]),
           factLine([
-            row.m && (
+            !allAid && row.m && (
               <Box component='span' sx={{ color: cc.Tertiary, fontWeight: 600 }}>
                 {row.m}
-              </Box>
-            ),
-            nec !== 'NA' && (
-              <Box component='span' sx={{ color: necInk(nec), fontWeight: 600 }}>
-                Necropsy {nec}
               </Box>
             )
           ])
         ]}
+        // the app's necropsy strip along the card's foot (kit owns fill / icon / ink)
+        strip={nec !== 'NA' && <NecropsyStrip status={nec} />}
       />
     )
   }
@@ -1221,16 +1214,42 @@ const CircleOfLifeTab: React.FC<CircleOfLifeTabProps> = ({ births, deaths, lifec
         {bothEmpty ? (
           <CardList empty='No births or deaths in this period' />
         ) : (
-          <ChartSlot<'births' | 'deaths'>
-            title='Births vs Deaths'
+          // ONE card for Births / Deaths (user call 2026-12-12): tabs pick the data, the
+          // slot's chart picker flips Over time ↔ By gender — the slot owns both controls
+          <ChartSlot<'births' | 'deaths', 'time' | 'gender'>
             views={[
-              { key: 'births', label: 'Births' },
-              { key: 'deaths', label: 'Deaths' }
+              { key: 'births', label: 'Births', count: sumK(filteredBirths) },
+              { key: 'deaths', label: 'Deaths', count: sumK(filteredDeaths) }
+            ]}
+            charts={[
+              { key: 'time', label: 'Over time', icon: 'mdi:chart-line' },
+              { key: 'gender', label: 'By gender', icon: 'mdi:chart-donut' }
             ]}
             minWidth={k => yearLinesWidth(k === 'deaths' ? deathSeries : birthSeries)}
           >
-            {k =>
-              k === 'deaths' ? (
+            {(k, chart) =>
+              chart === 'gender' ? (
+                k === 'deaths' ? (
+                  <GenderPie
+                    centerLabel='Deaths'
+                    accent={cc.Tertiary}
+                    male={(deathsData as any)?.byGender?.male || 0}
+                    female={(deathsData as any)?.byGender?.female || 0}
+                    other={(deathsData as any)?.byGender?.unsexed || 0}
+                    onSlice={label => openGenderSlice('deaths', label)}
+                  />
+                ) : (
+                  <GenderPie
+                    centerLabel='Births'
+                    accent={theme.palette.primary.main}
+                    male={birthsData?.byGender?.male || 0}
+                    female={birthsData?.byGender?.female || 0}
+                    other={birthsData?.byGender?.undetermined || 0}
+                    otherLabel='Undetermined'
+                    onSlice={label => openGenderSlice('births', label)}
+                  />
+                )
+              ) : k === 'deaths' ? (
                 <YearLinesBody series={deathSeries} accent={cc.Tertiary} noun='deaths' empty='No deaths recorded in this period' onPoint={openDeathYM} />
               ) : (
                 <YearLinesBody
@@ -1245,47 +1264,25 @@ const CircleOfLifeTab: React.FC<CircleOfLifeTabProps> = ({ births, deaths, lifec
           </ChartSlot>
         )}
 
-        <ChartSlot<'births' | 'deaths'>
-          title='By Gender'
+        {/* Deaths — detail analytics (lifespan clubbed IN, stakeholder call 2026-08-27):
+            three different stories = three stacked slots. */}
+        {/* ONE Deaths card (user call 2026-12-12): the same segment tabs pick the view */}
+        <ChartSlot<'survival' | 'cause' | 'age'>
           views={[
-            { key: 'births', label: 'Births' },
-            { key: 'deaths', label: 'Deaths' }
+            { key: 'survival', label: 'Survival' },
+            { key: 'cause', label: 'Cause' },
+            { key: 'age', label: 'Age' }
           ]}
         >
           {k =>
-            k === 'deaths' ? (
-              <GenderPie
-                centerLabel='Deaths'
-                accent={cc.Tertiary}
-                male={(deathsData as any)?.byGender?.male || 0}
-                female={(deathsData as any)?.byGender?.female || 0}
-                other={(deathsData as any)?.byGender?.unsexed || 0}
-                onSlice={label => openGenderSlice('deaths', label)}
-              />
+            k === 'cause' ? (
+              <CauseOfDeathBody deaths={deathsData} onOpenCause={openCause} />
+            ) : k === 'age' ? (
+              <AgeAtDeathBody deaths={hasEvents ? filteredDeaths : []} />
             ) : (
-              <GenderPie
-                centerLabel='Births'
-                accent={theme.palette.primary.main}
-                male={birthsData?.byGender?.male || 0}
-                female={birthsData?.byGender?.female || 0}
-                other={birthsData?.byGender?.undetermined || 0}
-                otherLabel='Undetermined'
-                onSlice={label => openGenderSlice('births', label)}
-              />
+              <SurvivalBody deaths={deathsData} onBarClick={openSurvivalBucket} yearRowsOf={survYearRows} />
             )
           }
-        </ChartSlot>
-
-        {/* Deaths — detail analytics (lifespan clubbed IN, stakeholder call 2026-08-27):
-            three different stories = three stacked slots. */}
-        <ChartSlot title='Survival Analysis'>
-          <SurvivalBody deaths={deathsData} onBarClick={openSurvivalBucket} yearRowsOf={survYearRows} />
-        </ChartSlot>
-        <ChartSlot title='Cause of Death'>
-          <CauseOfDeathBody deaths={deathsData} onOpenCause={openCause} />
-        </ChartSlot>
-        <ChartSlot title='Age at Death'>
-          <AgeAtDeathBody deaths={hasEvents ? filteredDeaths : []} />
         </ChartSlot>
       </ChartStack>
 

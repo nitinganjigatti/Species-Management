@@ -9,6 +9,7 @@
 
 import React from 'react'
 import { Box, Typography } from '@mui/material'
+import { NecropsyStrip } from 'src/views/pages/species-management/mobile1/kit/FigureCard'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
 import type { LifecycleDeath } from 'src/types/species-management/detail'
 import {
@@ -18,7 +19,8 @@ import {
   HeroPhotoContext,
   idTypeLabel,
   isApproxDeathDate,
-  synthAnimalIdentity
+  synthAnimalIdentity,
+  genderTagOf
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 
 /** One grid field under the card — label (12) over value (14). */
@@ -50,12 +52,21 @@ export const DeathDateValue: React.FC<{ date: string; aid?: string; d?: string }
 
 /** One death record as a card: identity block + field grid. Tappable only when a details
  *  route exists (still unwired — rows stay non-navigational, same as the table). */
+const fmtDeathDate = (iso?: string) => {
+  if (!iso) return null
+  const d = new Date(iso)
+
+  return isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
 export const DeathCard: React.FC<{
   row: LifecycleDeath & { animal: string }
   cardShowsSite: boolean
   fields: DeathField[]
+  /** Necropsy status — the card draws the app's NecropsyStrip along its foot. */
+  necropsy?: string | null
   onOpen?: () => void
-}> = ({ row, cardShowsSite, fields, onOpen }) => {
+}> = ({ row, cardShowsSite, fields, necropsy, onOpen }) => {
   const heroPhoto = React.useContext(HeroPhotoContext)
 
   const identity = (() => {
@@ -78,7 +89,12 @@ export const DeathCard: React.FC<{
         identifiers={identifiers}
         enclosure={cardShowsSite ? undefined : row.e || s.enclosure}
         site={cardShowsSite ? row.s : undefined}
-        tag='mortality' // death list: the maroon badge, never gender
+        // the card's mortality condition owns the look: sex + death icon on the chip, the
+        // orange Mortality date row, age pill on the photo, age + cause when expanded
+        tag={genderTagOf(row.g)}
+        mortalityDate={fmtDeathDate(row.d) ?? undefined}
+        ageAtDeath={typeof row.a === 'number' ? row.a : undefined}
+        causeOfDeath={row.m}
         size={75}
         photo={s.hasPhoto ? heroPhoto?.src : undefined}
         photoPos={heroPhoto?.bgPos}
@@ -97,6 +113,11 @@ export const DeathCard: React.FC<{
               {f.value}
             </Box>
           ))}
+        </Box>
+      )}
+      {necropsy && (
+        <Box sx={{ mx: `-${skin.CARD_PAD}px`, mb: `-${skin.CARD_PAD}px`, borderRadius: `0 0 ${skin.RADIUS}px ${skin.RADIUS}px`, overflow: 'hidden' }}>
+          <NecropsyStrip status={necropsy} />
         </Box>
       )}
     </CardListItem>

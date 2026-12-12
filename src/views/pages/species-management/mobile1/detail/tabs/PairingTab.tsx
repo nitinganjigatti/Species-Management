@@ -9,8 +9,8 @@
 // enclosures-per-readiness-type, died with the buckets).
 //
 // Mobile V1 phone pass (2026-12-10): ONE white header card (Sites · Enclosures underline
-// tabs with counts, the control row). Site view → one FigureCard per site
-// (enclosures figure, animals line, the occupied composition buckets as SplitCells);
+// tabs with counts, the control row). Site view → one kit SiteCard per site (photo box
+// inset, one chip per enclosure type below via SiteTypeChips);
 // enclosure view → kit EnclosureCard (composition · site line, Total, M · F · UD · ID · G).
 // The composition chip strip became a multi-select Composition drop chip (same counts).
 
@@ -33,9 +33,8 @@ import {
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import type { EnclosureSexKinds } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
-import { FigureCard, SplitCells } from 'src/views/pages/species-management/mobile1/kit/FigureCard'
-import type { SplitCell } from 'src/views/pages/species-management/mobile1/kit/FigureCard'
-import { EnclosureAnimalsSheet, EnclosureCard } from 'src/views/pages/species-management/mobile1/kit/EnclosureCards'
+import { AnimalCardScope } from 'src/views/pages/species-management/mobile1/kit/AnimalCard'
+import { EnclosureAnimalsSheet, EnclosureCard, SiteCard, SiteTypeChips } from 'src/views/pages/species-management/mobile1/kit/EnclosureCards'
 
 interface EncRow {
   name: string
@@ -114,26 +113,12 @@ interface SiteRow {
   buckets: Record<Bucket, BucketCell>
   totalE: number
   totalA: number
+  sections: number
 }
 
-// Quiet-line grammar: fixed segment order M · F · UD · ID · G, zero classes OMITTED
-// (never dashed); one segment breathes ("62 M"), several compact and join on a full
-// bullet ("12M • 3F" — user call 2026-09-09: the separator must be clearly visible).
-const animalsLineOf = (c: BucketCell): string => {
-  const segs = (
-    [
-      [c.m, 'M'],
-      [c.f, 'F'],
-      [c.ud, 'UD'],
-      [c.ind, 'ID'],
-      [c.grp, 'G']
-    ] as [number, string][]
-  ).filter(([n]) => n > 0)
-  if (!segs.length) return '—'
-  if (segs.length === 1) return `${segs[0][0].toLocaleString()} ${segs[0][1]}`
+// A site's animals of one class, summed over its types.
+const sumOf = (r: SiteRow, k: keyof BucketCell) => BUCKETS.reduce((n, b) => n + r.buckets[b][k], 0)
 
-  return segs.map(([n, t]) => `${n.toLocaleString()}${t}`).join(' • ')
-}
 
 const PairingTab: React.FC<{ housing?: SpeciesHousing; animals?: AnimalRecord[] }> = ({ housing, animals = [] }) => {
   const [encDrill, setEncDrill] = useState<EncRow | null>(null)
@@ -225,6 +210,7 @@ const PairingTab: React.FC<{ housing?: SpeciesHousing; animals?: AnimalRecord[] 
      (the bold figure) AND the class-wise animal counts inside (the quiet line). ── */
   const siteRows: SiteRow[] = useMemo(() => {
     const by = new Map<string, SiteRow>()
+    const secs = new Map<string, Set<string>>()
     for (const r of allRows) {
       let s = by.get(r.site)
       if (!s) {
@@ -232,10 +218,13 @@ const PairingTab: React.FC<{ housing?: SpeciesHousing; animals?: AnimalRecord[] 
           site: r.site,
           buckets: Object.fromEntries(BUCKETS.map(b => [b, emptyCell()])) as Record<Bucket, BucketCell>,
           totalE: 0,
-          totalA: 0
+          totalA: 0,
+          sections: 0
         }
         by.set(r.site, s)
+        secs.set(r.site, new Set())
       }
+      if (r.section) secs.get(r.site)!.add(r.section)
       const c = s.buckets[bucketOf(r)]
       c.e += 1
       c.m += r.male
@@ -246,6 +235,8 @@ const PairingTab: React.FC<{ housing?: SpeciesHousing; animals?: AnimalRecord[] 
       s.totalE += 1
       s.totalA += r.total
     }
+
+    for (const s of by.values()) s.sections = secs.get(s.site)?.size ?? 0
 
     return [...by.values()].sort((a, b) => b.totalA - a.totalA)
   }, [allRows])
@@ -269,41 +260,11 @@ const PairingTab: React.FC<{ housing?: SpeciesHousing; animals?: AnimalRecord[] 
 
   if (!housing || !housing.sites?.length) return <CardList empty='No enclosure data available' />
 
-  // Site-wise card details — the buckets that HOLD enclosures (a phone card lists what is
-  // there; an empty bucket is a silence, never a row of dashes). Figure = enclosures,
-  // quiet line = the animals in them. SINGLE-CLASS buckets say "62 animals" (the label
-  // already names the class); Dominance / Mixed itemize "12M • 3F" (user call 2026-09-09).
-  const SINGLE_CLASS: Bucket[] = ['maleOnly', 'femaleOnly', 'undet', 'indet', 'groupB']
-  const BUCKET_LABEL: Record<Bucket, string> = {
-    maleOnly: 'Male Only',
-    femaleOnly: 'Female Only',
-    maleDom: 'Male Dominant',
-    femaleDom: 'Female Dominant',
-    pair: 'Pair',
-    undet: 'UD',
-    indet: 'ID',
-    groupB: 'Group',
-    mixedB: 'Mixed',
-    emptyB: 'Empty'
-  }
-  const bucketCells = (r: SiteRow): SplitCell[] =>
-    BUCKETS.filter(b => r.buckets[b].e > 0).map(b => {
-      const c = r.buckets[b]
-      const a = c.m + c.f + c.ud + c.ind + c.grp
-
-      return {
-        key: b,
-        label: BUCKET_LABEL[b],
-        value: c.e,
-        sub: b === 'emptyB' ? undefined : SINGLE_CLASS.includes(b) ? `${a.toLocaleString()} animals` : animalsLineOf(c)
-      }
-    })
 
   const resetPage = () => setPm(p => ({ ...p, page: 0 }))
   const start = pm.page * pm.pageSize
   const encPage = filtered.slice(start, start + pm.pageSize)
   const sitePage = siteRowsFiltered.slice(start, start + pm.pageSize)
-  const showSiteLine = !site && siteNames.length > 1
 
   // Site-Wise | Enclosure-Wise — underline tabs in the header card (multi-site only; a
   // single-site species has no site story and opens straight on enclosures).
@@ -390,39 +351,45 @@ const PairingTab: React.FC<{ housing?: SpeciesHousing; animals?: AnimalRecord[] 
         // enclosures (the enclosure view, site-filtered) — unchanged.
         <CardList empty='No sites match your search'>
           {sitePage.map(r => (
-            <FigureCard
+            <SiteCard
               key={r.site}
-              title={r.site}
-              lines={[`${r.totalA.toLocaleString()} animals`]}
-              figure={r.totalE.toLocaleString()}
-              figureColor={skin.LIST_GREEN}
-              figureSub={r.totalE === 1 ? 'enclosure' : 'enclosures'}
+              name={r.site}
+              total={r.totalA}
+              sections={r.sections}
+              enclosures={r.totalE}
+              male={sumOf(r, 'm')}
+              female={sumOf(r, 'f')}
+              ud={sumOf(r, 'ud')}
+              ind={sumOf(r, 'ind')}
+              grp={sumOf(r, 'grp')}
               onClick={() => {
                 setSite(r.site)
                 setView('enclosure')
                 resetPage()
               }}
-              details={<SplitCells cells={bucketCells(r)} columns={3} />}
+              details={<SiteTypeChips rows={BUCKETS.map(b => ({ key: b, ...r.buckets[b] }))} />}
             />
           ))}
         </CardList>
       ) : (
-        <CardList empty='No enclosures match your filters'>
-          {encPage.map(r => (
-            <EnclosureCard
-              key={`${r.site}||${r.name}`}
-              name={r.name}
-              facts={[r.composition, showSiteLine && r.site]}
-              total={r.total}
-              male={r.male}
-              female={r.female}
-              ud={r.ud}
-              ind={r.ind}
-              grp={r.grp}
-              onClick={() => setEncDrill(r)}
-            />
-          ))}
-        </CardList>
+        <AnimalCardScope sitePicked={!!site}>
+          <CardList empty='No enclosures match your filters'>
+            {encPage.map(r => (
+              <EnclosureCard
+                key={`${r.site}||${r.name}`}
+                name={r.name}
+                site={r.site}
+                total={r.total}
+                male={r.male}
+                female={r.female}
+                ud={r.ud}
+                ind={r.ind}
+                grp={r.grp}
+                onClick={() => setEncDrill(r)}
+              />
+            ))}
+          </CardList>
+        </AnimalCardScope>
       )}
 
       <CardPager total={view === 'site' ? siteRowsFiltered.length : filtered.length} paginationModel={pm} onChange={setPm} />

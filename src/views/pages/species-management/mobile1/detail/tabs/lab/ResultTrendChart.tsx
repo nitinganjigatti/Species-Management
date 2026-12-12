@@ -121,10 +121,10 @@ const ResultTrendChart: React.FC<{ points: TrendPoint[]; measure: TestMeasure; h
                 >
                   {fmtVal(p.value, measure.decimals)}
                 </text>
-                <text x={x(i)} y={PAD.t + plotH + 18} textAnchor='middle' fontSize={12} fill={skin.FAINT}>
+                <text x={x(i)} y={PAD.t + plotH + 18} textAnchor='middle' fontSize={skin.FS_CHART_MONTH_AXIS} fill={skin.FAINT}>
                   {dl1}
                 </text>
-                <text x={x(i)} y={PAD.t + plotH + 33} textAnchor='middle' fontSize={12} fill={skin.FAINT}>
+                <text x={x(i)} y={PAD.t + plotH + 33} textAnchor='middle' fontSize={skin.FS_CHART_MONTH_AXIS} fill={skin.FAINT}>
                   {dl2}
                 </text>
               </g>

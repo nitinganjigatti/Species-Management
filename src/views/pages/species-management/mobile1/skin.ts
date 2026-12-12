@@ -98,6 +98,14 @@ export const BANNER_GRAD = 'linear-gradient(119.68089465958582deg, rgb(37,93,104
 // (the Figma layer is exactly this 0.9-alpha gradient over the full-bleed photo).
 export const BANNER_GRAD_SCRIM =
   'linear-gradient(119.68089465958582deg, rgba(37,93,104,0.9) 3.3851%, rgba(22,54,79,0.9) 67.734%)'
+// Site card photo overlay (user call 2026-12-12): plain black at 20% (not the navy ramp)
+// so the photo keeps its own colour while the white name + figures stay legible.
+export const SITE_PHOTO_SCRIM = 'linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.2))'
+/** The app's enclosure glyph for the EnclosureCard icon well. */
+export const ENCLOSURE_ICON = '/images/housing/enclosure-icon-colored.svg'
+/** Placeholder site photos = the antz mobile app's own background photos (assets/images/
+ *  background/Background1–4) until real antz `site_image`s reach our data. */
+export const SITE_PHOTOS = [1, 2, 3, 4].map(i => `/images/species-management/sites/site-${i}.png`)
 export const BANNER_YELLOW = '#ffe86e' // = antz customColors.antzNotes80 — Animals
 export const BANNER_GREEN = '#52f990' // = antz customColors.PrimaryContainer — Male / Female
 export const BANNER_TEAL = '#00d6c9' // = antz customColors.Secondary — Site / Enclosure
@@ -226,6 +234,9 @@ export const RADIUS = 8
 export const FS_TITLE = 16
 export const FS_BODY = 14
 export const FS_SUB = 12
+/** Chart MONTH-AXIS labels (Jan…Dec) ONLY — 10px. The user's single named exception to the
+ *  12px floor (2026-12-12): nothing else in the module may use it. */
+export const FS_CHART_MONTH_AXIS = 10
 /** App header title (antz mobile app Header.tsx Antz_Medium_Medium 20/500) — the ONE agreed exception to the 16 title cap. */
 export const FS_HEADER = 20
 /** THE key-figure size (px) — stat cells (SignalsGrid / StatCell), the record card's figure
