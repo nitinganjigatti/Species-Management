@@ -34,6 +34,7 @@ export const GRID = 'rgba(0,0,0,0.05)' // chart gridlines (neutral05)
  *  any accent that is also type/stroke wears the deep ink. */
 export const ACCENT_FILL = '#37bd69' // = antz primary.main
 export const ACCENT_INK = '#006d35' // = antz primary.dark — THE accent text ink
+export const ADD_PRIMARY = '#00afd6' // = antz customColors.addPrimary — the antz blue (info / neutral-positive counts)
 
 /** Semantic tones — split between type and marks on purpose (brand amber/error
  *  fail contrast at caption sizes). */

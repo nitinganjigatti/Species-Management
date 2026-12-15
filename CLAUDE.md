@@ -91,4 +91,5 @@ Do NOT hardcode `fontSize` when a Typography variant already provides the right 
 
 - A **component owns the look AND the rules** (show/hide, order, colour, size, width). Component homes: `src/views/pages/species-management/mobile1/kit/`, `mobile1/detail/detailUi.tsx`, `mobile1/skin.ts`, `mobile1/marks.tsx`.
 - A **screen passes facts only** (the animal, the picked site, the handler). It never decides how a component looks or what it shows. If the same condition is about to be written on a second screen, stop and move it into the component.
+- **Every piece of work is built AS a component, its conditions live INSIDE that component, and every later edit happens IN that component** (Nitin, 2026-12-15). Need it on another screen → reuse the same component (e.g. Live Birth's filter row = the same kit `PinControls` as Circle of Life), never rebuild it. A new case → add the condition to the component, not to the screen.
 - The check `python3 .claude/hooks/check-mobile1-components.py` must not get worse: it runs after every edit as a hook and blocks a screen file that gains a violation. Run it with no arguments for the full list before any commit.

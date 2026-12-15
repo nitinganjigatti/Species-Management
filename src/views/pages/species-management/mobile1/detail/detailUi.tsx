@@ -962,7 +962,7 @@ export const YearLinesChart: React.FC<{
   const c = cc(theme)
 
   // 5. years must read apart: newest solid at full strength, older years lighter AND dashed
-  const shade = (i: number) => skin.mixOverWhite(accent, [1, 0.55, 0.32, 0.22, 0.16][i] ?? 0.14)
+  const shade = (i: number) => skin.mixOverWhite(accent, [1, 0.75, 0.55, 0.42, 0.34][i] ?? 0.3)
 
   if (!series.length) return null
 
@@ -5062,9 +5062,9 @@ export const pressProps = (fn?: () => void, stop?: boolean) =>
    `mark` adds the check / alert mark on the label row; `note` (one line in the bad-tone
    ink) shows only when the mark is 'alert'. `bare` = no own white fill / padding (cells
    inside a padded card grid, e.g. ProfileStatsCard). ── */
-export type StatTone = 'critical' | 'neutral' | 'good' | 'warn'
+export type StatTone = 'critical' | 'neutral' | 'good' | 'warn' | 'info'
 const statToneInk = (tone?: StatTone) =>
-  tone === 'neutral' ? skin.VALUE : tone === 'good' ? skin.LIST_GREEN : tone === 'warn' ? skin.strokeOf(skin.TONE_FILL.warn) : skin.CORAL
+  tone === 'neutral' ? skin.VALUE : tone === 'good' ? skin.ACCENT_FILL : tone === 'info' ? skin.ADD_PRIMARY : tone === 'warn' ? skin.strokeOf(skin.TONE_FILL.warn) : skin.CORAL
 
 export const StatCell: React.FC<{
   label: React.ReactNode

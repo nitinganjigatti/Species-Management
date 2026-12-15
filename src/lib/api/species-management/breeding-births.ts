@@ -148,6 +148,32 @@ const parentPick = (pool: AnimalRecord[], seed: number, knownP: number, probable
   return { kind: 'unknown', ids: [] }
 }
 
+/* ------------------------------------------------------------------ birth date
+   antz stamps a migrated (bulk-uploaded) animal's ACCESSION date with the upload day, so
+   ~200 "births" can land on one day (e.g. 2150: 195 on 2024-01-04, ages 25–60y). The
+   animal's age (measured on the dump's snapshot day) is the truth: accession date stands
+   only when it agrees with the age; otherwise birth = snapshot − age. */
+const AGE_SNAPSHOT = Date.UTC(2026, 4, 20) // ages in the dump are measured on 2026-05-20
+const DAY = 86400000
+const ageDays = (age?: string): number | null => {
+  const m = /^\s*(?:(\d+)y)?\s*,?\s*(?:(\d+)m)?\s*,?\s*(?:(\d+)d)?\s*$/.exec(age || '')
+  if (!m || !(m[1] || m[2] || m[3])) return null
+
+  return Number(m[1] || 0) * 365.25 + Number(m[2] || 0) * 30.44 + Number(m[3] || 0)
+}
+const bornOn = (a: AnimalRecord): string => {
+  const acc = String(a.accessionDate).slice(0, 10)
+  const days = ageDays(a.age)
+  if (days == null) return acc
+  const dob = AGE_SNAPSHOT - Math.round(days) * DAY
+  // a junk age (born before 1900) proves nothing → keep the accession date
+  if (dob < Date.UTC(1900, 0, 1)) return acc
+  // within ~6 weeks of the age → the accession date IS the birth (keeps exact days)
+  if (Math.abs(Date.parse(acc) - dob) <= 45 * DAY) return acc
+
+  return new Date(dob).toISOString().slice(0, 10)
+}
+
 /* ------------------------------------------------------------------ the build */
 
 export async function getSpeciesLiveBirths(id: number | string, animals: AnimalRecord[]): Promise<LiveBirths> {
@@ -159,7 +185,8 @@ export async function getSpeciesLiveBirths(id: number | string, animals: AnimalR
   // the REAL births: birth-accessioned animals; accession date IS the birth date
   const born = all
     .filter(a => a.accessionType === 'Birth' && a.accessionDate)
-    .sort((a, b) => String(a.accessionDate).localeCompare(String(b.accessionDate)))
+    .map(a => ({ ...a, bornOn: bornOn(a) }))
+    .sort((a, b) => a.bornOn.localeCompare(b.bornOn))
 
   const babySet = new Set(born.map(a => a.antzId))
 
@@ -171,9 +198,9 @@ export async function getSpeciesLiveBirths(id: number | string, animals: AnimalR
 
   // ---- litters: same day + same enclosure = one birth event (the antz litter unit).
   // A share of singletons stays UNLINKED (antz offspring can exist without a litter).
-  const groups = new Map<string, AnimalRecord[]>()
+  const groups = new Map<string, (AnimalRecord & { bornOn: string })[]>()
   born.forEach(a => {
-    const k = `${a.accessionDate}|${a.enclosure || a.site || ''}`
+    const k = `${a.bornOn}|${a.enclosure || a.site || ''}`
     const g = groups.get(k)
     if (g) g.push(a)
     else groups.set(k, [a])
@@ -199,8 +226,8 @@ export async function getSpeciesLiveBirths(id: number | string, animals: AnimalR
       litter = {
         litterId: `L-${speciesId}-${litterNo}`,
         litterNo,
-        start: String(first.accessionDate),
-        end: String(g[g.length - 1].accessionDate),
+        start: first.bornOn,
+        end: g[g.length - 1].bornOn,
         site: first.site,
         enclosure: first.enclosure,
         babyIds: g.map(a => a.antzId),
@@ -223,7 +250,7 @@ export async function getSpeciesLiveBirths(id: number | string, animals: AnimalR
         antzId: a.antzId,
         name: a.name,
         sex,
-        birthDate: String(a.accessionDate),
+        birthDate: a.bornOn,
         site: a.site,
         enclosure: a.enclosure,
         alive,

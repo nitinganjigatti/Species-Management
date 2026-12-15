@@ -34,11 +34,11 @@ import {
   IconSquare,
   ListControls,
   ListHeaderCard,
+  PinControls,
   SignalsGrid,
   StatusChip,
   YearLinesChart,
   ListSheet,
-  ColumnSettingsSheet,
   TabRail
 } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 import CardPager from 'src/views/pages/species-management/mobile1/list/CardPager'
@@ -404,7 +404,6 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
   // a tapped mother swaps the tab to her full page (the egg FemalePage pattern)
   const [openMother, setOpenMother] = useState<string | null>(null)
 
-  const [colsOpen, setColsOpen] = useState(false)
   const [birthPrefs, setBirthPrefs] = useState<ColumnPref[]>(BIRTH_DEFAULT_COLS)
   const [motherPrefs, setMotherPrefs] = useState<ColumnPref[]>(MOTHER_DEFAULT_COLS)
   React.useEffect(() => {
@@ -770,8 +769,8 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
   const bandCells = [
     { key: 'born', label: 'Born', count: scopedBabies.length, tone: 'neutral' as const, onOpen: () => setSheet({ kind: 'babies', mode: 'all' }) },
     { key: 'alive', label: 'Alive', count: aliveN, tone: 'good' as const, onOpen: () => setSheet({ kind: 'babies', mode: 'alive' }) },
-    { key: 'lost', label: 'Lost', count: lostN, tone: 'neutral' as const, onOpen: () => setSheet({ kind: 'babies', mode: 'dead' }) },
-    { key: 'litters', label: 'Litters', count: scopedLitters.length, tone: 'neutral' as const, onOpen: () => setSheet({ kind: 'litters' }) }
+    { key: 'lost', label: 'Lost', count: lostN, tone: 'critical' as const, onOpen: () => setSheet({ kind: 'babies', mode: 'dead' }) },
+    { key: 'litters', label: 'Litters', count: scopedLitters.length, tone: 'info' as const, onOpen: () => setSheet({ kind: 'litters' }) }
   ]
 
   if (!data) return <EmptyState message='Loading…' />
@@ -785,41 +784,48 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
      chip row holds the page scope — the window (governs every number; 3Y default) and the
      site. Then the birth rhythm (scrolls inside its card) and ONE list with two faces
      (Mothers | Births rail; Births adds the lifecycle pill rail), each record its own card. */
+  // the page's filter row — attached under the tab rail, again in the header dock on scroll up
+  const filterRow = (
+    <ChipControls>
+      <TrendPeriodChip
+        fill
+        defaultKey='last_3y'
+        value={periodMode === 'range' ? 'custom' : preset}
+        onChange={k => {
+          if (k === 'custom') enterCustom()
+          else {
+            setPeriodMode('quick')
+            setPreset(k)
+          }
+        }}
+        yearFrom={yearFrom}
+        yearTo={yearTo}
+        onFrom={setYearFrom}
+        onTo={setYearTo}
+        years={years}
+        cap={CAP}
+      />
+      {siteOpts.length > 1 && (
+        <SiteFilterControl
+          fill
+          sites={siteOpts as any}
+          tracked={babiesAll.length}
+          value={siteFilter}
+          onChange={v => setSiteFilter(v)}
+          overdueWord='overdue'
+          caption={(x: any) => `${x.n} births`}
+        />
+      )}
+    </ChipControls>
+  )
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.STACK_GAP}px` }}>
-      <PageHead title='Live Births'>
-        <ChipControls>
-          <TrendPeriodChip
-            fill
-            defaultKey='last_3y'
-            value={periodMode === 'range' ? 'custom' : preset}
-            onChange={k => {
-              if (k === 'custom') enterCustom()
-              else {
-                setPeriodMode('quick')
-                setPreset(k)
-              }
-            }}
-            yearFrom={yearFrom}
-            yearTo={yearTo}
-            onFrom={setYearFrom}
-            onTo={setYearTo}
-            years={years}
-            cap={CAP}
-          />
-          {siteOpts.length > 1 && (
-            <SiteFilterControl
-              fill
-              sites={siteOpts as any}
-              tracked={babiesAll.length}
-              value={siteFilter}
-              onChange={v => setSiteFilter(v)}
-              overdueWord='overdue'
-              caption={(x: any) => `${x.n} births`}
-            />
-          )}
-        </ChipControls>
-      </PageHead>
+      {/* filter row attached under the top tab rail — same kit PinControls as Circle of Life
+          (user call 2026-12-15: no 'Live Births' title) */}
+      <PinControls row={filterRow} attached>
+        <ListHeaderCard>{filterRow}</ListHeaderCard>
+      </PinControls>
 
       <SignalsGrid cells={bandCells} />
 
@@ -843,8 +849,6 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
 
       {/* ONE list, two faces — Mothers leads (user call 2026-09-11) */}
       <ListHeaderCard
-        title='Mothers & Births'
-        action={<IconSquare icon='mdi:cog-outline' onClick={() => setColsOpen(true)} ariaLabel='Card settings' />}
         tabs={
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.CARD_PAD}px` }}>
             <TabRail
@@ -928,33 +932,6 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
 
       <ListSheet view={sheetView} onClose={() => setSheet(null)} />
 
-      {/* Card Settings — fields per face (choose + order), saved per user */}
-      <ColumnSettingsSheet
-        open={colsOpen}
-        onClose={() => setColsOpen(false)}
-        labels={view === 'births' ? BIRTH_COL_LABELS : MOTHER_COL_LABELS}
-        value={view === 'births' ? birthPrefs : motherPrefs}
-        defaults={view === 'births' ? BIRTH_DEFAULT_COLS : MOTHER_DEFAULT_COLS}
-        title='Card Settings'
-        noun='Fields'
-        onApply={cols => {
-          if (view === 'births') {
-            setBirthPrefs(cols)
-            try {
-              globalThis.localStorage.setItem(BIRTH_PREFS_STORE, JSON.stringify(cols))
-            } catch {
-              /* prefs just don't persist */
-            }
-          } else {
-            setMotherPrefs(cols)
-            try {
-              globalThis.localStorage.setItem(MOTHER_PREFS_STORE, JSON.stringify(cols))
-            } catch {
-              /* prefs just don't persist */
-            }
-          }
-        }}
-      />
     </Box>
   )
 }
