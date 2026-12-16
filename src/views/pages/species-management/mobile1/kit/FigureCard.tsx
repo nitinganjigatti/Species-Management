@@ -122,7 +122,7 @@ export type StatStripProps = {
   empty?: string
   /** A side fact that lives in the box (e.g. Probable N): after the empty message on the
    *  same line, or on its own line under the cells. */
-  aside?: React.ReactNode
+  aside?: React.ReactNode | React.ReactNode[]
 }
 /** The bigger separator dot (user call 2026-12-16) — a 5px circle, not a "·" glyph. */
 const SepDot = () => (
@@ -130,7 +130,15 @@ const SepDot = () => (
 )
 export const StatStrip: React.FC<StatStripProps> = ({ cells, empty, aside }) => {
   const allZero = cells.every(c => !(c.value > 0))
-  const hasAside = aside != null && aside !== false
+  // an array of facts → joined with the big dot here (the strip owns the separator)
+  const parts = (Array.isArray(aside) ? aside : [aside]).filter(x => x != null && x !== false && x !== '')
+  const hasAside = parts.length > 0
+  const asideNode = parts.map((x, i) => (
+    <React.Fragment key={i}>
+      {i > 0 && <SepDot />}
+      {x}
+    </React.Fragment>
+  ))
   const boxSx = { bgcolor: skin.FIELD_BG, borderRadius: `${skin.RADIUS}px`, p: `${skin.GAP_SM}px` }
 
   // nothing to count → one line, not a row of dashes
@@ -142,7 +150,7 @@ export const StatStrip: React.FC<StatStripProps> = ({ cells, empty, aside }) => 
           {hasAside && (
             <>
               <SepDot />
-              {aside}
+              {asideNode}
             </>
           )}
         </Typography>
@@ -170,7 +178,7 @@ export const StatStrip: React.FC<StatStripProps> = ({ cells, empty, aside }) => 
           </Box>
         ))}
       </Box>
-      {hasAside && <Typography sx={{ ...skin.bodySx, color: skin.MUTED, px: `${skin.GAP_SM}px`, mt: `${skin.GAP_SM}px` }}>{aside}</Typography>}
+      {hasAside && <Typography sx={{ ...skin.bodySx, color: skin.MUTED, px: `${skin.GAP_SM}px`, mt: `${skin.GAP_SM}px` }}>{asideNode}</Typography>}
     </Box>
   )
 }
