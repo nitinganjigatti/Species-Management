@@ -22,6 +22,7 @@
 import React, { useMemo, useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
+import { AnimalCardScope } from 'src/views/pages/species-management/mobile1/kit/AnimalCard'
 import {
   AnimalIdCard,
   HeroPhotoContext,
@@ -588,15 +589,16 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
   /* site rides the card ONLY when the visible list spans >1 site (hard rule) */
   const babiesMultiSite = useMemo(() => !siteFilter && new Set(visibleBabies.map(b => b.site).filter(Boolean)).size > 1, [visibleBabies, siteFilter])
   const fetalMultiSite = useMemo(() => !siteFilter && new Set(visibleFetal.map(f => f.site).filter(Boolean)).size > 1, [visibleFetal, siteFilter])
-  const mothersMultiSite = useMemo(() => !siteFilter && new Set(motherRows.map(m => m.site).filter(Boolean)).size > 1, [motherRows, siteFilter])
 
   /* ── cells ── */
 
-  const animalCardCell = (aid: string, opts: { name?: string; site?: string; enclosure?: string; sex?: string; multiSite: boolean; identifier?: string; idType?: string; probable?: number; lastBirth?: string }) => (
+  const animalCardCell = (aid: string, opts: { name?: string; site?: string; enclosure?: string; sex?: string; multiSite?: boolean; identifier?: string; idType?: string; probable?: number; lastBirth?: string }) => (
     <AnimalIdCard
       identifiers={realIdentifiers(aid, opts.identifier, opts.idType)}
+      // multiSite omitted (mother cards, user call 2026-12-16) → Site AND Encl always; the
+      // card hides Site only when one site is picked (AnimalCardScope)
       enclosure={opts.multiSite ? undefined : opts.enclosure}
-      site={opts.multiSite ? opts.site : undefined}
+      site={opts.multiSite === false ? undefined : opts.site}
       tag={opts.sex ? genderTagOf(opts.sex) : undefined}
       name={opts.name && opts.name !== opts.identifier && opts.name !== aid ? opts.name : undefined}
       size={75}
@@ -858,6 +860,8 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
 
       {view === 'mothers' ? (
         <>
+          {/* site-row rule: the card drops Site only when one site is picked */}
+          <AnimalCardScope sitePicked={!!siteFilter}>
           <CardList empty='No mothers in this window.'>
             {motherTable.rows.map(m => (
               <FigureCard
@@ -869,7 +873,6 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
                   site: m.site,
                   enclosure: m.enclosure,
                   sex: 'female',
-                  multiSite: mothersMultiSite,
                   identifier: m.identifier,
                   idType: m.idType,
                   lastBirth: m.lastBirth || undefined
@@ -886,6 +889,7 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
               />
             ))}
           </CardList>
+          </AnimalCardScope>
           <CardPager total={motherTable.total} paginationModel={motherTable.paginationModel} onChange={motherTable.setPaginationModel} scrollTop={false} />
         </>
       ) : fetalMode ? (
