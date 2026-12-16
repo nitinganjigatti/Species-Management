@@ -120,8 +120,8 @@ export type StatStripProps = {
   cells: StatStripCell[]
   /** Shown INSTEAD of the cells when every cell is 0 (e.g. "No confirmed births"). */
   empty?: string
-  /** A side fact that lives in the box (e.g. Probable N): after the empty message on the
-   *  same line, or on its own line under the cells. */
+  /** A side fact (e.g. Probable N): after the empty message inside the box, or — when
+   *  there are counts — on its own line BELOW the box. */
   aside?: React.ReactNode | React.ReactNode[]
 }
 /** The bigger separator dot (user call 2026-12-16) — a 5px circle, not a "·" glyph. */
@@ -158,6 +158,7 @@ export const StatStrip: React.FC<StatStripProps> = ({ cells, empty, aside }) => 
     )
 
   return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.GAP_SM}px`, minWidth: 0 }}>
     <Box sx={boxSx}>
       <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
         {cells.map(c => (
@@ -178,7 +179,9 @@ export const StatStrip: React.FC<StatStripProps> = ({ cells, empty, aside }) => 
           </Box>
         ))}
       </Box>
-      {hasAside && <Typography sx={{ ...skin.bodySx, color: skin.MUTED, px: `${skin.GAP_SM}px`, mt: `${skin.GAP_SM}px` }}>{asideNode}</Typography>}
+    </Box>
+      {/* with counts, the side fact sits BELOW the box, not inside (user call 2026-12-16) */}
+      {hasAside && <Typography sx={{ ...skin.bodySx, color: skin.MUTED }}>{asideNode}</Typography>}
     </Box>
   )
 }
