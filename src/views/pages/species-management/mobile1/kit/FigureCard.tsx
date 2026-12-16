@@ -115,6 +115,11 @@ export const FigureCard: React.FC<{
   title?: React.ReactNode
   /** Custom identity node (an event chip, a name + tag). */
   head?: React.ReactNode
+  /** THE animal card as the identity (kit AnimalIdCard / AnimalIdCell). It takes the full
+   *  width — the figure never sits beside it (it squeezed the card, user-caught 2026-12-16
+   *  on Live Birth): the figure + its unit ride at the START of the first quiet line, in the
+   *  figure's ink ("1 litter · 1 born · …"). Wins over `head`. */
+  animal?: React.ReactNode
   /** Up to two quiet lines under the identity (14, muted, one line each). */
   lines?: (React.ReactNode | null | undefined | false)[]
   /** The ONE key figure, top-right. */
@@ -133,15 +138,36 @@ export const FigureCard: React.FC<{
    *  bleeding to the card's edges, the card's bottom corners. */
   strip?: React.ReactNode
   sx?: Record<string, unknown>
-}> = ({ title, head, lines = [], figure, figureColor, figureSub, details, onClick, chevron, strip, sx }) => {
-  const quiet = lines.filter(l => l != null && l !== false && l !== '')
+}> = ({ title, head, animal, lines = [], figure, figureColor, figureSub, details, onClick, chevron, strip, sx }) => {
+  const given = lines.filter(l => l != null && l !== false && l !== '')
   const showChevron = chevron ?? false
+  // animal card leads → the figure goes inline on the first quiet line (see `animal`)
+  const inlineFig =
+    animal != null && figure != null && figure !== '' ? (
+      <Box component='span' sx={{ color: figureColor ?? skin.VALUE, fontWeight: 600 }}>
+        {figure}
+        {figureSub != null && <> {figureSub}</>}
+      </Box>
+    ) : null
+  const quiet = inlineFig
+    ? given.length
+      ? [
+          <>
+            {inlineFig}
+            {' · '}
+            {given[0]}
+          </>,
+          ...given.slice(1)
+        ]
+      : [inlineFig]
+    : given
+  const sideFigure = animal == null ? figure : undefined
 
   return (
     <CardListItem onClick={onClick} sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.CARD_PAD}px`, ...sx }}>
       <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: `${skin.CARD_PAD}px`, minWidth: 0 }}>
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: `${skin.GAP_XS}px`, alignItems: 'flex-start' }}>
-          {head ?? (
+          {animal ?? head ?? (
             <Typography sx={{ ...skin.cardHeadingSx, ...skin.ellipsisSx, display: 'block', maxWidth: '100%' }}>{title}</Typography>
           )}
           {quiet.map((l, i) => (
@@ -150,7 +176,7 @@ export const FigureCard: React.FC<{
             </Typography>
           ))}
         </Box>
-        {figure != null && (
+        {sideFigure != null && (
           <Box sx={{ flexShrink: 0, textAlign: 'right', maxWidth: '45%' }}>
             <Typography
               sx={{

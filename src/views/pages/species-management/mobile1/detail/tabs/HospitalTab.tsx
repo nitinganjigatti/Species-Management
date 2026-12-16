@@ -245,7 +245,6 @@ const AdmissionsSection: React.FC<{ admissions: Admission[]; onAnimal: (aid: str
               setTab(k)
               resetPage()
             }}
-            inset={skin.CARD_PAD}
           />
         }
       >

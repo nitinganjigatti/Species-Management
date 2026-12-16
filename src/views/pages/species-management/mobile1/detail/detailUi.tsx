@@ -1092,13 +1092,16 @@ export const YearLinesChart: React.FC<{
    the Species List ClassTabs and the Necropsy status tabs. */
 export type TabRailItem<K extends string = string> = { key: K; label: React.ReactNode; count?: number | string }
 
+/** True inside a container that already runs its tabs edge to edge (ListHeaderCard). */
+const TabRailEdgeCtx = React.createContext(false)
+
 export function TabRail<K extends string = string>({
   tabs,
   value,
   onChange,
   variant = 'underline',
   equal: equalProp = false,
-  inset = 0
+  inset: insetProp = 0
 }: {
   tabs: TabRailItem<K>[]
   value: K
@@ -1109,6 +1112,8 @@ export function TabRail<K extends string = string>({
   /** Horizontal padding (px) at the rail's ends, bled out of the parent by the same amount. */
   inset?: number
 }) {
+  // the container already bleeds the rail to its edges → never bleed twice
+  const inset = React.useContext(TabRailEdgeCtx) ? 0 : insetProp
   const seg = variant === 'segment'
   // segment wears the pill's filled cells, on a track
   const pill = variant === 'pill' || seg
@@ -1986,7 +1991,11 @@ export const ListHeaderCard: React.FC<{
   tabsAction?: React.ReactNode
   /** The control row (kit ListControls). */
   children?: React.ReactNode
-}> = ({ title, count, action, tabs, tabsAction, children }) => (
+}> = ({ title, count, action, tabs, tabsAction, children }) => {
+  // tabs OPEN the card → the card runs them edge to edge itself
+  const bleed = title == null && !action && !tabsAction
+
+  return (
   <Box sx={{ ...skin.phoneCardSx, minWidth: 0, display: 'flex', flexDirection: 'column', gap: `${skin.CARD_PAD}px` }}>
     {(title != null || action) && (
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minWidth: 0, minHeight: action ? skin.CHIP_H : undefined }}>
@@ -2011,16 +2020,21 @@ export const ListHeaderCard: React.FC<{
           gap: `${skin.GAP_SM}px`,
           // tabs OPEN the card (no title row, no end action) → edge to edge, flush with the
           // card's top (user call 2026-12-12)
-          ...(title == null && !action && !tabsAction ? { mx: `-${skin.CARD_PAD}px`, mt: `-${skin.CARD_PAD}px` } : {})
+          ...(bleed ? { mx: `-${skin.CARD_PAD}px`, mt: `-${skin.CARD_PAD}px` } : {})
         }}
       >
-        <Box sx={{ flex: 1, minWidth: 0 }}>{tabs}</Box>
+        {/* …so a rail inside must not bleed again (a screen's `inset` doubled it and the
+            underline ran past the card, user-caught 2026-12-16) */}
+        <TabRailEdgeCtx.Provider value={bleed}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>{tabs}</Box>
+        </TabRailEdgeCtx.Provider>
         {tabsAction}
       </Box>
     )}
     {children}
   </Box>
-)
+  )
+}
 
 /* ── PillSelect — compact required single-choice dropdown (the space-saving stand-in for
    a ViewToggle when a header row is crowded — user call 2026-09-05). Always has a value;

@@ -314,36 +314,33 @@ const ScopePage: React.FC<{
 
       <ListHeaderCard
         tabs={
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.CARD_PAD}px` }}>
-            <TabRail
-              tabs={[
-                { key: 'animals', label: 'Animal Wise', count: animalsAll.length },
-                { key: 'requests', label: 'Request Wise', count: requestsAll.length }
-              ]}
-              value={tab}
-              onChange={k => setTab(k as 'animals' | 'requests')}
-              equal
-              inset={skin.CARD_PAD}
-            />
-            {/* Single | Pool — a pool is ONE request for several animals, one shared result */}
-            {tab === 'requests' && (
-              <TabRail
-                variant='pill'
-                equal
-                tabs={[
-                  { key: 'single', label: 'Single', count: singles.length },
-                  { key: 'pool', label: 'Pool', count: pools.length }
-                ]}
-                value={reqKind}
-                onChange={k => {
-                  setReqKind(k as typeof reqKind)
-                  setReqPm({ page: 0, pageSize: 10 })
-                }}
-              />
-            )}
-          </Box>
+          <TabRail
+            tabs={[
+              { key: 'animals', label: 'Animal Wise', count: animalsAll.length },
+              { key: 'requests', label: 'Request Wise', count: requestsAll.length }
+            ]}
+            value={tab}
+            onChange={k => setTab(k as 'animals' | 'requests')}
+            equal
+          />
         }
       >
+        {/* Single | Pool — a pool is ONE request for several animals, one shared result */}
+        {tab === 'requests' && (
+          <TabRail
+            variant='pill'
+            equal
+            tabs={[
+              { key: 'single', label: 'Single', count: singles.length },
+              { key: 'pool', label: 'Pool', count: pools.length }
+            ]}
+            value={reqKind}
+            onChange={k => {
+              setReqKind(k as typeof reqKind)
+              setReqPm({ page: 0, pageSize: 10 })
+            }}
+          />
+        )}
         <ListControls
           search={q}
           onSearch={v => {
@@ -371,7 +368,7 @@ const ScopePage: React.FC<{
             {pageSlice(animals, animPm).map(a => (
               <FigureCard
                 key={a.id}
-                head={<AnimalIdCell {...a} showSite={multiSite} />}
+                animal={<AnimalIdCell {...a} showSite={multiSite} />}
                 lines={[factLine([`${a.tests.toLocaleString()} ${a.tests === 1 ? 'test' : 'tests'}`, fmtDMY(a.last)])]}
                 figure={a.requests.toLocaleString()}
                 figureSub={a.requests === 1 ? 'request' : 'requests'}

@@ -849,29 +849,27 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
 
       {/* ONE list, two faces — Mothers leads (user call 2026-09-11) */}
       <ListHeaderCard
+        // the same full-width tabs as Circle of Life: the card runs them edge to edge
         tabs={
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: `${skin.CARD_PAD}px` }}>
-            <TabRail
-              tabs={[
-                { key: 'mothers', label: 'Mothers', count: motherRows.length },
-                { key: 'births', label: 'Births', count: scopedBabies.length }
-              ]}
-              value={view}
-              onChange={k => setView(k as 'births' | 'mothers')}
-              equal
-              inset={skin.CARD_PAD}
-            />
-            {view === 'births' && birthTabs.length > 0 && (
-              <TabRail
-                variant='pill'
-                tabs={birthTabs.map(t => ({ key: t.key, label: t.label, count: t.n }))}
-                value={activeBirthTab as BirthTabKey}
-                onChange={k => setBirthTab(k as BirthTabKey)}
-              />
-            )}
-          </Box>
+          <TabRail
+            tabs={[
+              { key: 'mothers', label: 'Mothers', count: motherRows.length },
+              { key: 'births', label: 'Births', count: scopedBabies.length }
+            ]}
+            value={view}
+            onChange={k => setView(k as 'births' | 'mothers')}
+            equal
+          />
         }
       >
+        {view === 'births' && birthTabs.length > 0 && (
+          <TabRail
+            variant='pill'
+            tabs={birthTabs.map(t => ({ key: t.key, label: t.label, count: t.n }))}
+            value={activeBirthTab as BirthTabKey}
+            onChange={k => setBirthTab(k as BirthTabKey)}
+          />
+        )}
         <ListControls search={q} onSearch={setQ} searchPlaceholder={view === 'births' ? 'Search animals…' : 'Search mothers…'} />
       </ListHeaderCard>
 
@@ -883,7 +881,7 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
                 key={m.antzId}
                 // NO probable marker on aggregated mother cards (user call 2026-09-11):
                 // probability is per BIRTH EVENT — it lives one tap in, on her page
-                head={animalCardCell(m.antzId, {
+                animal={animalCardCell(m.antzId, {
                   name: m.name,
                   site: m.site,
                   enclosure: m.enclosure,

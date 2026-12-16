@@ -1273,7 +1273,7 @@ const BreedingAnalytics: React.FC<{
         {femaleRows.map(f => (
           <FigureCard
             key={f.antzId}
-            head={femaleCardCell(f)}
+            animal={femaleCardCell(f)}
             lines={femaleLines(f)}
             figure={picked.includes('eggs') ? f.eggs.toLocaleString() : undefined}
             figureSub={picked.includes('eggs') ? (f.eggs === 1 ? 'egg' : 'eggs') : undefined}
