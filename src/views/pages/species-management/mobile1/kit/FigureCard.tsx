@@ -112,26 +112,21 @@ export const sexSplitCells = (r: { male: number; female: number; ud: number; ind
 ]
 
 /** StatStrip — the Species List card's stats row (label 12 over figure 14·600, equal
- *  columns, a zero = the pale dash) in its LIGHT version: one rounded box on the light
- *  green fill, hairline dividers between the cells (user call 2026-12-16, Live Birth
- *  mother cards). Tone = the meaning of the number (good green, critical red…). */
+ *  columns, a zero = the pale dash) in its LIGHT version: one rounded box on the quiet
+ *  FIELD_BG fill, no dividers, no border (user call 2026-12-16, Live Birth mother cards —
+ *  light green read wrong, dividers not needed). Tone = the meaning of the number (good green, critical red…). */
 export type StatStripCell = { label: string; value: number; tone?: StatTone }
 export const StatStrip: React.FC<{ cells: StatStripCell[] }> = ({ cells }) => (
   <Box
     sx={{
       display: 'grid',
       gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))`,
-      gap: '1px',
-      // the 1px gaps show the divider ink through the cells
-      bgcolor: 'customColors.SurfaceVariant',
-      border: 1,
-      borderColor: 'customColors.SurfaceVariant',
-      borderRadius: `${skin.RADIUS}px`,
-      overflow: 'hidden'
+      bgcolor: skin.FIELD_BG,
+      borderRadius: `${skin.RADIUS}px`
     }}
   >
     {cells.map(c => (
-      <Box key={c.label} sx={{ minWidth: 0, bgcolor: 'customColors.Surface', px: `${skin.GAP_SM}px`, py: `${skin.GAP_SM}px` }}>
+      <Box key={c.label} sx={{ minWidth: 0, px: `${skin.GAP_SM}px`, py: `${skin.GAP_SM}px` }}>
         <Typography sx={{ ...skin.subSx, ...skin.ellipsisSx, display: 'block' }}>{c.label}</Typography>
         <Typography
           sx={{
