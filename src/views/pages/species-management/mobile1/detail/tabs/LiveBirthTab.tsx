@@ -530,7 +530,6 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
       alive: number
       lost: number
       probableEvents: Set<string>
-      lastProbable?: string
       lastBirth?: string
       lastAny: string
     }
@@ -555,11 +554,7 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
         else row.lost += 1
         if (!row.lastBirth || b.birthDate > row.lastBirth) row.lastBirth = b.birthDate
       } else if (b.mother.kind === 'probable') {
-        b.mother.ids.forEach(mid => {
-          const row = at(mid, b.birthDate)
-          row.probableEvents.add(eventKey)
-          if (!row.lastProbable || b.birthDate > row.lastProbable) row.lastProbable = b.birthDate
-        })
+        b.mother.ids.forEach(mid => at(mid, b.birthDate).probableEvents.add(eventKey))
       }
     })
 
@@ -580,7 +575,6 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
           alive: r.alive,
           lost: r.lost,
           probable: r.probableEvents.size,
-          lastProbable: r.lastProbable,
           lastBirth: r.lastBirth,
           lastBirthMs: new Date(r.lastAny).getTime()
         }
@@ -893,8 +887,8 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
                     { label: 'Lost', value: m.lost, tone: 'critical' }
                   ],
                   empty: 'No confirmed births',
-                  // Probable N · its latest date (never shown as 'Last birth' — not confirmed)
-                  aside: m.probable > 0 && [<ToneText key='p' tone='accent'>Probable {m.probable}</ToneText>, m.lastProbable && fmtD(m.lastProbable)]
+                  // probable dates live on her mother page, not on this card (user call 2026-12-16)
+                  aside: m.probable > 0 && <ToneText tone='accent'>Probable {m.probable}</ToneText>
                 }}
                 onClick={() => setOpenMother(m.antzId)}
               />
