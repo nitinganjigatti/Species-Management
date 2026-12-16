@@ -89,7 +89,8 @@ const rowOfBaby = (b: BabyRecord, rec: AnimalRecord | undefined, showSite: boole
   enclosure: b.enclosure,
   site: showSite ? b.site : undefined,
   identifiers: realIdentifiers(b.antzId, rec?.ring || rec?.chip || undefined, rec?.idType),
-  caption: withDate ? fmtD(b.birthDate) : undefined,
+  // the card's own Birth row + age pill (same as Circle of Life births), not a loose caption
+  birthDate: withDate ? b.birthDate : undefined,
   trailing: b.alive ? undefined : <StatusChip label='Dead' tone='error' />
 })
 
