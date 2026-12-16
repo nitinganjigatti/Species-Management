@@ -1398,16 +1398,42 @@ export const PinControls: React.FC<{
   )
 }
 
+/** A link from elsewhere on the page (e.g. a stat cell) to a PinDock list: `go(k)` picks
+ *  tab k and scrolls the list's top up under the header (user call 2026-12-16, Circle of
+ *  Life Births / Deaths stats). Make it with usePinJump, hand it to <PinDock jump>. */
+export type PinJump<K extends string> = { go: (k: K) => void; ref: React.MutableRefObject<((k: K) => void) | null> }
+export function usePinJump<K extends string>(): PinJump<K> {
+  const ref = useRef<((k: K) => void) | null>(null)
+
+  return React.useMemo(() => ({ ref, go: (k: K) => ref.current?.(k) }), [])
+}
+
 export function PinDock<K extends string>({
   tabs,
+  jump,
   children
 }: {
   tabs: { tabs: TabRailItem<K>[]; value: K; onChange: (k: K) => void }
+  /** Lets another control open a tab of this list and scroll to it (see usePinJump). */
+  jump?: PinJump<K>
   children: React.ReactNode
 }) {
   const host = React.useContext(PinDockHostCtx)
   const secRef = useRef<HTMLDivElement | null>(null)
   const docked = usePastDockLine(secRef, host?.tabs, (r, line) => r.height > window.innerHeight && r.bottom > line + window.innerHeight / 3)
+
+  if (jump) {
+    jump.ref.current = (k: K) => {
+      tabs.onChange(k)
+      // after the tab's list has rendered: glide the section's top to the dock line
+      window.requestAnimationFrame(() => {
+        const sec = secRef.current
+        if (!sec) return
+        const line = host?.tabs ? host.tabs.getBoundingClientRect().top : 0
+        window.scrollBy({ top: sec.getBoundingClientRect().top - line + 1, behavior: 'smooth' })
+      })
+    }
+  }
 
   const pickDocked = (k: K) => {
     tabs.onChange(k)
@@ -5060,7 +5086,8 @@ export const pressProps = (fn?: () => void, stop?: boolean) =>
    never taps. One construct for SignalsGrid, ProfileStatsCard and the dashboard
    StatusGrid — label style, figure style, zero → dash and press behaviour live here.
    `mark` adds the check / alert mark on the label row; `note` (one line in the bad-tone
-   ink) shows only when the mark is 'alert'. `bare` = no own white fill / padding (cells
+   ink) shows only when the mark is 'alert'. A live cell with onOpen shows a quiet
+   chevron on the label row (no mark). `bare` = no own white fill / padding (cells
    inside a padded card grid, e.g. ProfileStatsCard). ── */
 export type StatTone = 'critical' | 'neutral' | 'good' | 'warn' | 'info'
 const statToneInk = (tone?: StatTone) =>
@@ -5109,6 +5136,8 @@ export const StatCell: React.FC<{
             style={{ flexShrink: 0 }}
           />
         )}
+        {/* a tappable cell says so (user call 2026-12-16): quiet chevron, zero cells never get it */}
+        {tap && !mark && <Icon icon='mdi:chevron-right' fontSize={18} color={skin.FAINT} style={{ flexShrink: 0 }} />}
       </Box>
       <Typography
         sx={{

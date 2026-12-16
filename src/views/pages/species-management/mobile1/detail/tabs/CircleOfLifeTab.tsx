@@ -33,6 +33,7 @@ import {
   ListHeaderCard,
   PinControls,
   PinDock,
+  usePinJump,
   ListSheet,
   PillSelect,
   SignalsGrid,
@@ -972,6 +973,8 @@ const CircleOfLifeTab: React.FC<CircleOfLifeTabProps> = ({ births, deaths, lifec
   const [tableView, setTableView] = useState<'animal' | 'site'>('animal')
   const [tableMode, setTableMode] = useState<CircleSubTab>('births')
   const [sheet, setSheet] = useState<SheetView | null>(null)
+  // the Births / Deaths stats open that tab of the list below and scroll to it
+  const toList = usePinJump<CircleSubTab>()
 
   const birthEvents = lifecycle?.births || []
   const deathEvents = lifecycle?.deaths || []
@@ -1202,9 +1205,11 @@ const CircleOfLifeTab: React.FC<CircleOfLifeTabProps> = ({ births, deaths, lifec
       <GenderChip selected={genders} onChange={setGenders} />
     </ChipControls>
   )
+  // animals, not records (a record can carry k animals) — so the tab counts equal the
+  // Births / Deaths stats above, which jump here
   const tableCounts = {
-    births: filteredBirths.length,
-    deaths: filteredDeaths.length,
+    births: sumK(filteredBirths),
+    deaths: sumK(filteredDeaths),
     lifespan: filteredDeaths.filter(e => typeof e.a === 'number').length
   }
 
@@ -1223,8 +1228,8 @@ const CircleOfLifeTab: React.FC<CircleOfLifeTabProps> = ({ births, deaths, lifec
       {hasEvents && (
         <SignalsGrid
           cells={[
-            { key: 'births', label: 'Births', count: sumK(filteredBirths), tone: 'good' },
-            { key: 'deaths', label: 'Deaths', count: sumK(filteredDeaths), tone: 'critical' }
+            { key: 'births', label: 'Births', count: sumK(filteredBirths), tone: 'good', onOpen: () => toList.go('births') },
+            { key: 'deaths', label: 'Deaths', count: sumK(filteredDeaths), tone: 'critical', onOpen: () => toList.go('deaths') }
           ]}
         />
       )}
@@ -1311,6 +1316,7 @@ const CircleOfLifeTab: React.FC<CircleOfLifeTabProps> = ({ births, deaths, lifec
 
       {/* Animal / Site list — one list; the Births/Deaths tabs swap the dataset */}
       <PinDock
+        jump={toList}
         tabs={{ tabs: TABLE_MODES.map(m => ({ key: m.key, label: m.label, count: tableCounts[m.key] })), value: tableMode, onChange: setTableMode }}
       >
       <AnimalEventsTable
