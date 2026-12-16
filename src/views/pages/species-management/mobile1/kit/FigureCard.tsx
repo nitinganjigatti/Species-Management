@@ -181,7 +181,7 @@ export const StatStrip: React.FC<StatStripProps> = ({ cells, empty, aside }) => 
       </Box>
     </Box>
       {/* with counts, the side fact sits BELOW the box, not inside (user call 2026-12-16) */}
-      {hasAside && <Typography sx={{ ...skin.bodySx, color: skin.MUTED }}>{asideNode}</Typography>}
+      {hasAside && <Typography sx={{ ...skin.bodySx, color: skin.MUTED, textAlign: 'center' }}>{asideNode}</Typography>}
     </Box>
   )
 }
