@@ -117,7 +117,8 @@ export interface TagHistoryAnimalCardProps {
   // Birth (Species Management, 2026-12-12 — no mobile equivalent): a "Birth: <date>" row in
   // the same place as the mortality row, primary-dark ink (green = an addition). Nothing
   // else on the card changes.
-  birth?: { date?: string | null; age?: string | null } | false
+  // `label` swaps the row's label (e.g. "Last birth" on a mother's card, 2026-12-16).
+  birth?: { date?: string | null; age?: string | null; label?: string } | false
   // A status strip along the card's bottom edge (e.g. the necropsy strip) — full width,
   // bleeding past the card's padding to its edges and bottom corners.
   strip?: ReactNode
@@ -570,7 +571,7 @@ const TagHistoryAnimalCard = ({ animal, onClick, surface = 'tinted', info: prelo
             {row(null, scientificName, scientificSx)}
             {row(t('encl'), animal?.user_enclosure_name)}
             {showSite && row(t('site'), animal?.site_name)}
-            {row('Birth', birthDate, { color: 'primary.dark' })}
+            {row((birth && birth.label) || 'Birth', birthDate, { color: 'primary.dark' })}
             </Box>
           </Box>
           {trailing != null && (

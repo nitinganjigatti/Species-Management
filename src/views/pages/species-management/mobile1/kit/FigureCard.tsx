@@ -15,7 +15,8 @@ import React from 'react'
 import { Box, Typography } from '@mui/material'
 import Icon from 'src/@core/components/icon'
 import * as skin from 'src/views/pages/species-management/mobile1/skin'
-import { CardListItem, IconSquare, pressProps } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import { CardListItem, IconSquare, pressProps, statToneInk } from 'src/views/pages/species-management/mobile1/detail/detailUi'
+import type { StatTone } from 'src/views/pages/species-management/mobile1/detail/detailUi'
 
 /** Alias of skin.FS_FIGURE (the value lives once, in the skin). */
 export const FIGURE_FS = skin.FS_FIGURE
@@ -110,6 +111,45 @@ export const sexSplitCells = (r: { male: number; female: number; ud: number; ind
   { key: 'g', label: 'G', value: r.grp }
 ]
 
+/** StatStrip — the Species List card's stats row (label 12 over figure 14·600, equal
+ *  columns, a zero = the pale dash) in its LIGHT version: one rounded box on the light
+ *  green fill, hairline dividers between the cells (user call 2026-12-16, Live Birth
+ *  mother cards). Tone = the meaning of the number (good green, critical red…). */
+export type StatStripCell = { label: string; value: number; tone?: StatTone }
+export const StatStrip: React.FC<{ cells: StatStripCell[] }> = ({ cells }) => (
+  <Box
+    sx={{
+      display: 'grid',
+      gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))`,
+      gap: '1px',
+      // the 1px gaps show the divider ink through the cells
+      bgcolor: 'customColors.SurfaceVariant',
+      border: 1,
+      borderColor: 'customColors.SurfaceVariant',
+      borderRadius: `${skin.RADIUS}px`,
+      overflow: 'hidden'
+    }}
+  >
+    {cells.map(c => (
+      <Box key={c.label} sx={{ minWidth: 0, bgcolor: 'customColors.Surface', px: `${skin.GAP_SM}px`, py: `${skin.GAP_SM}px` }}>
+        <Typography sx={{ ...skin.subSx, ...skin.ellipsisSx, display: 'block' }}>{c.label}</Typography>
+        <Typography
+          sx={{
+            fontSize: `${skin.FS_BODY}px`,
+            fontWeight: c.value > 0 ? 600 : 400,
+            lineHeight: 1.4,
+            mt: '2px',
+            fontVariantNumeric: 'tabular-nums',
+            color: c.value > 0 ? (c.tone ? statToneInk(c.tone) : skin.INK2) : skin.DASH_INK
+          }}
+        >
+          {c.value > 0 ? c.value.toLocaleString() : '—'}
+        </Typography>
+      </Box>
+    ))}
+  </Box>
+)
+
 export const FigureCard: React.FC<{
   /** Identity line (16/500, one line). Ignored when `head` is given. */
   title?: React.ReactNode
@@ -130,6 +170,9 @@ export const FigureCard: React.FC<{
   figureSub?: React.ReactNode
   /** Under a hairline: the split / facts row (usually SplitCells). */
   details?: React.ReactNode
+  /** Counts under the identity as the light StatStrip (no hairline — the strip's own fill
+   *  frames it). */
+  stats?: StatStripCell[]
   onClick?: () => void
   /** Trailing chevron. Default OFF — the figure owns the top-right and the whole card taps
    *  (user call on SpeciesCard: no arrow). CountRows keep their chevron. */
@@ -138,7 +181,7 @@ export const FigureCard: React.FC<{
    *  bleeding to the card's edges, the card's bottom corners. */
   strip?: React.ReactNode
   sx?: Record<string, unknown>
-}> = ({ title, head, animal, lines = [], figure, figureColor, figureSub, details, onClick, chevron, strip, sx }) => {
+}> = ({ title, head, animal, lines = [], figure, figureColor, figureSub, details, stats, onClick, chevron, strip, sx }) => {
   const given = lines.filter(l => l != null && l !== false && l !== '')
   const showChevron = chevron ?? false
   // animal card leads → the figure goes inline on the first quiet line (see `animal`)
@@ -199,6 +242,7 @@ export const FigureCard: React.FC<{
           </Box>
         )}
       </Box>
+      {stats && stats.length > 0 && <StatStrip cells={stats} />}
       {details != null && details !== false && <Box sx={detailsRuleSx}>{details}</Box>}
       {strip != null && strip !== false && (
         <Box sx={{ mx: `-${skin.CARD_PAD}px`, mb: `-${skin.CARD_PAD}px`, borderRadius: `0 0 ${skin.RADIUS}px ${skin.RADIUS}px`, overflow: 'hidden' }}>

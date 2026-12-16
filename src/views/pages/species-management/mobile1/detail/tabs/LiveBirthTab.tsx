@@ -592,7 +592,7 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
 
   /* ── cells ── */
 
-  const animalCardCell = (aid: string, opts: { name?: string; site?: string; enclosure?: string; sex?: string; multiSite: boolean; identifier?: string; idType?: string; probable?: number }) => (
+  const animalCardCell = (aid: string, opts: { name?: string; site?: string; enclosure?: string; sex?: string; multiSite: boolean; identifier?: string; idType?: string; probable?: number; lastBirth?: string }) => (
     <AnimalIdCard
       identifiers={realIdentifiers(aid, opts.identifier, opts.idType)}
       enclosure={opts.multiSite ? undefined : opts.enclosure}
@@ -604,6 +604,7 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
       photoPos={heroPhoto?.bgPos}
       // the GLOBAL probable condition (kit AnimalIdCard, user call 2026-09-11)
       probable={opts.probable}
+      lastBirthDate={opts.lastBirth}
     />
   )
 
@@ -652,7 +653,6 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
      rides as THE animal card under a hairline (user call 2026-09-11). */
   const labelOf = (aid: string) => byId[aid]?.ring || byId[aid]?.chip || aid
   const birthPicked = birthPrefs.filter(p => p.on).map(p => p.key)
-  const motherPicked = motherPrefs.filter(p => p.on).map(p => p.key)
 
   const babyLines = (b: BabyRecord): React.ReactNode[] => {
     const one: React.ReactNode[] = []
@@ -672,23 +672,6 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
             <ParentRefText parent={b[k]} labelOf={labelOf} onProbable={ids => setSheet({ kind: 'parents', which: k, ids })} />
           </>
         )
-    })
-
-    return [factLine(one), factLine(two)]
-  }
-
-  type MotherRow = (typeof motherRows)[number]
-  const motherLines = (m: MotherRow): React.ReactNode[] => {
-    const one: React.ReactNode[] = []
-    const two: React.ReactNode[] = []
-    motherPicked.forEach(k => {
-      if (k === 'born') one.push(`${m.born} born`)
-      else if (k === 'alive') one.push(m.alive ? <ToneText tone='good'>{m.alive} alive</ToneText> : '0 alive')
-      else if (k === 'lost') one.push(`${m.lost} lost`)
-      else if (k === 'probable' && m.probable > 0) two.push(<ToneText tone='accent'>Probable {m.probable}</ToneText>)
-      else if (k === 'lastBirth' && m.lastBirth) two.push(`Last birth ${fmtD(m.lastBirth)}`)
-      else if (k === 'site' && m.site) two.push(m.site)
-      else if (k === 'enclosure' && m.enclosure) two.push(m.enclosure)
     })
 
     return [factLine(one), factLine(two)]
@@ -888,11 +871,17 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
                   sex: 'female',
                   multiSite: mothersMultiSite,
                   identifier: m.identifier,
-                  idType: m.idType
+                  idType: m.idType,
+                  lastBirth: m.lastBirth || undefined
                 })}
-                lines={motherLines(m)}
-                figure={motherPicked.includes('litters') ? m.litters.toLocaleString() : undefined}
-                figureSub={motherPicked.includes('litters') ? (m.litters === 1 ? 'litter' : 'litters') : undefined}
+                // her counts = the light StatStrip under the card (user call 2026-12-16)
+                lines={[m.probable > 0 && <ToneText tone='accent'>Probable {m.probable}</ToneText>]}
+                stats={[
+                  { label: 'Litters', value: m.litters, tone: 'info' },
+                  { label: 'Born', value: m.born },
+                  { label: 'Alive', value: m.alive, tone: 'good' },
+                  { label: 'Lost', value: m.lost, tone: 'critical' }
+                ]}
                 onClick={() => setOpenMother(m.antzId)}
               />
             ))}

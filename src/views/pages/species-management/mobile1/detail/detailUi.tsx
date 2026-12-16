@@ -2422,12 +2422,15 @@ export const AnimalIdCard: React.FC<{
    *  "Mortality: <date>" row); `birthDate` → a "Birth: <date>" row. The card owns how
    *  they look; a screen only passes the date. */
   birthDate?: string
+  /** A mother's latest birth (2026-12-16, Live Birth mothers) → a "Last birth: <date>" row
+   *  in the Birth row's place; no age pill (it is not her own birth). */
+  lastBirthDate?: string
   mortalityDate?: string
   /** Mortality facts — raw values; the card formats + places them (age pill on the photo,
    *  age + cause in the expanded details). */
   ageAtDeath?: number | null
   causeOfDeath?: string | null
-}> = ({ identifiers, enclosure, site, tag, groupCount, photo, photoPos, size = 94, titleExtra, name, age, weight, topLine, probable, birthDate, mortalityDate, ageAtDeath, causeOfDeath }) => {
+}> = ({ identifiers, enclosure, site, tag, groupCount, photo, photoPos, size = 94, titleExtra, name, age, weight, topLine, probable, birthDate, lastBirthDate, mortalityDate, ageAtDeath, causeOfDeath }) => {
   const theme = useTheme() as any
   const c = cc(theme)
   const ids = identifiers.slice(0, 2)
@@ -2467,7 +2470,13 @@ export const AnimalIdCard: React.FC<{
         showSite={!!site && !sitePicked}
         // a dead animal → the app's mortality look; the card owns it, screens only say 'mortality'
         mortality={tag === 'mortality' || mortalityDate ? { date: mortalityDate, age: deathAgeText(ageAtDeath), cause: causeOfDeath } : false}
-        birth={birthDate ? { date: birthFactsOf(birthDate)?.date, age: birthFactsOf(birthDate)?.age } : false}
+        birth={
+          birthDate
+            ? { date: birthFactsOf(birthDate)?.date, age: birthFactsOf(birthDate)?.age }
+            : lastBirthDate
+              ? { date: birthFactsOf(lastBirthDate)?.date, label: 'Last birth' }
+              : false
+        }
         animal={{
           animal_id: aidVal,
           sex: tag === 'indetermined' ? 'indeterminate' : tag === 'group' || tag === 'mortality' ? '' : tag,
@@ -5104,7 +5113,7 @@ export const pressProps = (fn?: () => void, stop?: boolean) =>
    chevron on the label row (no mark). `bare` = no own white fill / padding (cells
    inside a padded card grid, e.g. ProfileStatsCard). ── */
 export type StatTone = 'critical' | 'neutral' | 'good' | 'warn' | 'info'
-const statToneInk = (tone?: StatTone) =>
+export const statToneInk = (tone?: StatTone) =>
   tone === 'neutral' ? skin.VALUE : tone === 'good' ? skin.ACCENT_FILL : tone === 'info' ? skin.ADD_PRIMARY : tone === 'warn' ? skin.strokeOf(skin.TONE_FILL.warn) : skin.CORAL
 
 export const StatCell: React.FC<{
