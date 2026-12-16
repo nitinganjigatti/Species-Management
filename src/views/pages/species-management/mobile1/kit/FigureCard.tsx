@@ -116,34 +116,64 @@ export const sexSplitCells = (r: { male: number; female: number; ud: number; ind
  *  FIELD_BG fill, no dividers, no border (user call 2026-12-16, Live Birth mother cards —
  *  light green read wrong, dividers not needed). Tone = the meaning of the number (good green, critical red…). */
 export type StatStripCell = { label: string; value: number; tone?: StatTone }
-export const StatStrip: React.FC<{ cells: StatStripCell[] }> = ({ cells }) => (
-  <Box
-    sx={{
-      display: 'grid',
-      gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))`,
-      bgcolor: skin.FIELD_BG,
-      borderRadius: `${skin.RADIUS}px`
-    }}
-  >
-    {cells.map(c => (
-      <Box key={c.label} sx={{ minWidth: 0, px: `${skin.GAP_SM}px`, py: `${skin.GAP_SM}px` }}>
-        <Typography sx={{ ...skin.subSx, ...skin.ellipsisSx, display: 'block' }}>{c.label}</Typography>
-        <Typography
-          sx={{
-            fontSize: `${skin.FS_BODY}px`,
-            fontWeight: c.value > 0 ? 600 : 400,
-            lineHeight: 1.4,
-            mt: '2px',
-            fontVariantNumeric: 'tabular-nums',
-            color: c.value > 0 ? (c.tone ? statToneInk(c.tone) : skin.INK2) : skin.DASH_INK
-          }}
-        >
-          {c.value > 0 ? c.value.toLocaleString() : '—'}
+export type StatStripProps = {
+  cells: StatStripCell[]
+  /** Shown INSTEAD of the cells when every cell is 0 (e.g. "No confirmed births"). */
+  empty?: string
+  /** A side fact that lives in the box (e.g. Probable N): after the empty message on the
+   *  same line, or on its own line under the cells. */
+  aside?: React.ReactNode
+}
+/** The bigger separator dot (user call 2026-12-16) — a 5px circle, not a "·" glyph. */
+const SepDot = () => (
+  <Box component='span' aria-hidden sx={{ display: 'inline-block', width: 5, height: 5, borderRadius: '50%', bgcolor: skin.DASH_INK, mx: '8px', verticalAlign: 'middle' }} />
+)
+export const StatStrip: React.FC<StatStripProps> = ({ cells, empty, aside }) => {
+  const allZero = cells.every(c => !(c.value > 0))
+  const hasAside = aside != null && aside !== false
+  const boxSx = { bgcolor: skin.FIELD_BG, borderRadius: `${skin.RADIUS}px`, p: `${skin.GAP_SM}px` }
+
+  // nothing to count → one line, not a row of dashes
+  if (allZero && empty)
+    return (
+      <Box sx={{ ...boxSx, px: `${skin.CARD_PAD}px` }}>
+        <Typography sx={{ ...skin.bodySx, color: skin.MUTED }}>
+          {empty}
+          {hasAside && (
+            <>
+              <SepDot />
+              {aside}
+            </>
+          )}
         </Typography>
       </Box>
-    ))}
-  </Box>
-)
+    )
+
+  return (
+    <Box sx={boxSx}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
+        {cells.map(c => (
+          <Box key={c.label} sx={{ minWidth: 0, px: `${skin.GAP_SM}px` }}>
+            <Typography sx={{ ...skin.subSx, ...skin.ellipsisSx, display: 'block' }}>{c.label}</Typography>
+            <Typography
+              sx={{
+                fontSize: `${skin.FS_BODY}px`,
+                fontWeight: c.value > 0 ? 600 : 400,
+                lineHeight: 1.4,
+                mt: '2px',
+                fontVariantNumeric: 'tabular-nums',
+                color: c.value > 0 ? (c.tone ? statToneInk(c.tone) : skin.INK2) : skin.DASH_INK
+              }}
+            >
+              {c.value > 0 ? c.value.toLocaleString() : '—'}
+            </Typography>
+          </Box>
+        ))}
+      </Box>
+      {hasAside && <Typography sx={{ ...skin.bodySx, color: skin.MUTED, px: `${skin.GAP_SM}px`, mt: `${skin.GAP_SM}px` }}>{aside}</Typography>}
+    </Box>
+  )
+}
 
 export const FigureCard: React.FC<{
   /** Identity line (16/500, one line). Ignored when `head` is given. */
@@ -167,7 +197,7 @@ export const FigureCard: React.FC<{
   details?: React.ReactNode
   /** Counts under the identity as the light StatStrip (no hairline — the strip's own fill
    *  frames it). */
-  stats?: StatStripCell[]
+  stats?: StatStripProps
   onClick?: () => void
   /** Trailing chevron. Default OFF — the figure owns the top-right and the whole card taps
    *  (user call on SpeciesCard: no arrow). CountRows keep their chevron. */
@@ -237,7 +267,7 @@ export const FigureCard: React.FC<{
           </Box>
         )}
       </Box>
-      {stats && stats.length > 0 && <StatStrip cells={stats} />}
+      {stats && stats.cells.length > 0 && <StatStrip {...stats} />}
       {details != null && details !== false && <Box sx={detailsRuleSx}>{details}</Box>}
       {strip != null && strip !== false && (
         <Box sx={{ mx: `-${skin.CARD_PAD}px`, mb: `-${skin.CARD_PAD}px`, borderRadius: `0 0 ${skin.RADIUS}px ${skin.RADIUS}px`, overflow: 'hidden' }}>

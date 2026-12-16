@@ -878,13 +878,17 @@ const LiveBirthTab: React.FC<{ data?: LiveBirths | null }> = ({ data }) => {
                   lastBirth: m.lastBirth || undefined
                 })}
                 // her counts = the light StatStrip under the card (user call 2026-12-16)
-                lines={[m.probable > 0 && <ToneText tone='accent'>Probable {m.probable}</ToneText>]}
-                stats={[
-                  { label: 'Litters', value: m.litters, tone: 'info' },
-                  { label: 'Born', value: m.born },
-                  { label: 'Alive', value: m.alive, tone: 'good' },
-                  { label: 'Lost', value: m.lost, tone: 'critical' }
-                ]}
+                // Probable lives IN the box; no confirmed births → one line (user call 2026-12-16)
+                stats={{
+                  cells: [
+                    { label: 'Litters', value: m.litters, tone: 'info' },
+                    { label: 'Born', value: m.born },
+                    { label: 'Alive', value: m.alive, tone: 'good' },
+                    { label: 'Lost', value: m.lost, tone: 'critical' }
+                  ],
+                  empty: 'No confirmed births',
+                  aside: m.probable > 0 && <ToneText tone='accent'>Probable {m.probable}</ToneText>
+                }}
                 onClick={() => setOpenMother(m.antzId)}
               />
             ))}
