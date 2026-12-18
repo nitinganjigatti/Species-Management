@@ -21,6 +21,7 @@
 import './insecureContextShims'
 
 import { AntzAuthClient } from '@antzsoft/wso2-auth-web'
+import { isWso2AuthEnabled } from 'src/lib/auth/authMode'
 
 // --- v1.4.5: daily expiry handler bridge ---
 // onDailyExpiryWarning is now part of AntzAuthClient config, not useAntzAuth().
@@ -70,5 +71,20 @@ const client = new AntzAuthClient({
   // dailyCheckMinute: 0,             // now SDK default — do not add
   // expiryWarningWindowSeconds: 86400 // now SDK default — do not add
 })
+
+// Company login OFF (the public Vercel demo, PUBLIC_DEMO=true / WSO2_AUTH_ENABLED=false):
+// this client must NEVER navigate. Its redirect URI is the dev one (localhost:3000/callback),
+// so any login()/logout() fired on the Vercel site sent the browser to the user's localhost,
+// where the callback failed with "State mismatch — possible CSRF attack" (2026-12-18).
+// With WSO2 off there is no WSO2 session to start or end, so both become no-ops here.
+// Local dev (.env.local sets WSO2_AUTH_ENABLED=true) is untouched.
+if (!isWso2AuthEnabled()) {
+  client.login = async () => {
+    console.warn('[wso2Client] login() ignored — WSO2 auth is disabled in this build')
+  }
+  client.logout = async () => {
+    console.warn('[wso2Client] logout() ignored — WSO2 auth is disabled in this build')
+  }
+}
 
 export default client
